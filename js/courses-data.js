@@ -61,6 +61,7 @@ function bmMapCourseRow(row) {
     hinweis: row.hinweis || undefined,
     keywords: row.keywords || undefined,
     isPaket: !!row.ist_paket,
+    istEinzelstunden: !!row.ist_einzelstunden,
     maxTeilnehmer: row.max_teilnehmer || undefined
   };
 }

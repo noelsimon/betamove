@@ -87,6 +87,7 @@
             <p style="opacity:0.75;font-size:16px;margin-bottom:22px">Du kannst mehrere Kurse auswählen — Termin und Preis sind hinterlegt, die Kursgebühren werden automatisch addiert.</p>
             <h4 style="margin:0 0 12px;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-600);font-weight:700">Einzelkurse</h4>
             <div id="courseOptions" style="display:flex;flex-direction:column;gap:12px"></div>
+            <div id="stundenBox" style="display:flex;flex-direction:column;gap:14px;margin-top:16px"></div>
             <h4 style="margin:34px 0 6px;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-600);font-weight:700">Jahresausbildung</h4>
             <p style="margin:0 0 12px;font-size:15px;opacity:0.75">Alle Module eines Jahres in einem Paket – ein fester Platz in jedem Kurs. <a href="ausbildung">Programm ansehen</a></p>
             <div id="paketOptions" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -281,7 +282,7 @@
 (function(){
   const escapeHtml = window.bmEscapeHtml;
   let step = 1;
-  const f = { courseIds: [], level: '', gear: [], discount: 'none', discountReason: '', voucher: '', teilnehmer: [] };
+  const f = { courseIds: [], level: '', gear: [], discount: 'none', discountReason: '', voucher: '', teilnehmer: [], stunden: {} };
   let studentenRabattProzent = 15;
   let voucherResult = { code: '', wert: 0, checked: true };
   let voucherDebounceTimer = null;
@@ -340,8 +341,32 @@
     return '<button type="button" class="opt-btn" data-course="'+c.id+'"'+(full?' data-full="true" disabled':'')+' style="text-align:left;cursor:'+(full?'not-allowed':'pointer')+';display:flex;gap:16px;align-items:center;padding:16px 20px;border-radius:calc(var(--radius-lg) * 1.15);border:2px solid var(--color-divider);font:inherit;color:inherit;background:#fff;width:100%;opacity:'+(full?'0.55':'1')+'">'
       + '<span class="opt-dot" style="width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--color-neutral-400);display:grid;place-items:center;font-size:12px;color:#fff"></span>'
       + '<span style="flex:1;min-width:0"><span style="display:block;font-family:var(--font-heading);font-size:19px">'+c.title+'</span><span style="display:block;font-size:14px;opacity:0.7;margin-top:3px">'+c.date+' · '+c.ort+'</span>'+capacityTag+'</span>'
-      + '<span style="font-family:var(--font-heading);font-size:20px;color:var(--color-accent-700);flex:none">'+eur(c.price)+'</span>'
+      + '<span style="font-family:var(--font-heading);font-size:20px;color:var(--color-accent-700);flex:none">'+eur(c.price)+(c.istEinzelstunden?' <span style="font-size:13px;font-family:inherit;opacity:0.7">/ Std.</span>':'')+'</span>'
       + '</button>';
+  }
+
+  // Einzelstunden-Angebote haben keinen Gesamtpreis, sondern einen Preis
+  // pro Stunde — statt der Personenzahl bestimmt hier die gewünschte
+  // Stundenzahl den Preis. Dafür eine eigene Box statt den Stepper in den
+  // Options-Button selbst zu packen, sonst würde ein Klick ins Zahlenfeld
+  // versehentlich die Auswahl des Kurses umschalten.
+  function renderStundenBox() {
+    const box = document.getElementById('stundenBox');
+    const selected = selectedCourses().filter(c => c.istEinzelstunden);
+    box.innerHTML = selected.map(c => {
+      const val = f.stunden[c.id] || 1;
+      return '<div class="field" data-stunden-row data-id="'+c.id+'" style="max-width:320px">'
+        + '<label for="stunden-'+c.id+'">Wie viele Stunden — '+c.title+'?</label>'
+        + '<input id="stunden-'+c.id+'" type="number" min="1" max="20" class="input" value="'+val+'">'
+        + '</div>';
+    }).join('');
+    box.querySelectorAll('[data-stunden-row] input').forEach(input => {
+      const id = input.closest('[data-stunden-row]').dataset.id;
+      input.addEventListener('input', () => {
+        f.stunden[id] = Math.max(1, Number(input.value) || 1);
+        updateAside();
+      });
+    });
   }
 
   function renderOptions() {
@@ -355,8 +380,14 @@
       btn.addEventListener('click', () => {
         const id = btn.dataset.course;
         const i = f.courseIds.indexOf(id);
-        if (i > -1) f.courseIds.splice(i, 1); else f.courseIds.push(id);
+        if (i > -1) { f.courseIds.splice(i, 1); delete f.stunden[id]; }
+        else {
+          f.courseIds.push(id);
+          const c = window.BM_COURSES.find(x => x.id === id);
+          if (c && c.istEinzelstunden) f.stunden[id] = f.stunden[id] || 1;
+        }
         btn.dataset.active = String(f.courseIds.includes(id));
+        renderStundenBox();
         render();
         if (window.innerWidth <= 640) {
           setTimeout(() => {
@@ -366,6 +397,7 @@
         }
       });
     });
+    renderStundenBox();
   }
 
   // ?kurs=id oder ?kurs=id1,id2 aus dem "Anmelden"-Button auf kurse
@@ -391,13 +423,14 @@
     const count = teilnehmerCount();
     document.getElementById('selTitle').textContent = list.length ? (list.length === 1 ? list[0].title : list.length + ' Kurse ausgewählt') : 'Noch kein Kurs gewählt';
     document.getElementById('selMeta').textContent = list.map(c => c.title + ' · ' + c.date).join(' • ') + (count > 1 ? ' · ' + count + ' Personen' : '');
-    const base = list.reduce((sum, c) => sum + c.price, 0) * count;
+    const lineTotal = (c) => c.istEinzelstunden ? c.price * (f.stunden[c.id] || 1) : c.price * count;
+    const base = list.reduce((sum, c) => sum + lineTotal(c), 0);
     const pctDisc = f.discount === 'student' ? Math.round(base * (studentenRabattProzent / 100)) : 0;
     const vDisc = list.length ? voucherDiscount() : 0;
     let rows = '';
     list.forEach(c => {
-      const label = count > 1 ? c.title + ' × ' + count + ' Personen' : c.title;
-      rows += '<div style="display:flex;justify-content:space-between;gap:12px"><span style="opacity:0.75">'+label+'</span><span>'+eur(c.price * count)+'</span></div>';
+      const label = c.istEinzelstunden ? c.title + ' × ' + (f.stunden[c.id] || 1) + ' Std.' : (count > 1 ? c.title + ' × ' + count + ' Personen' : c.title);
+      rows += '<div style="display:flex;justify-content:space-between;gap:12px"><span style="opacity:0.75">'+label+'</span><span>'+eur(lineTotal(c))+'</span></div>';
     });
     if (pctDisc > 0) rows += '<div style="display:flex;justify-content:space-between;gap:12px"><span style="opacity:0.75">Ausbildungsrabatt ('+studentenRabattProzent+' %)</span><span>−'+eur(pctDisc)+'</span></div>';
     if (vDisc > 0) rows += '<div style="display:flex;justify-content:space-between;gap:12px"><span style="opacity:0.75">Gutschein</span><span>−'+eur(vDisc)+'</span></div>';
@@ -415,9 +448,13 @@
 
   function updateSummary() {
     const list = selectedCourses();
+    const stundenListe = list.filter(c => c.istEinzelstunden);
     const rows = [
       ['Kurse', list.length ? list.map(c => c.title).join(', ') : '—'],
       ['Termine', list.length ? list.map(c => c.title + ': ' + c.date).join('<br>') : '—'],
+    ];
+    if (stundenListe.length) rows.push(['Stunden', stundenListe.map(c => c.title + ': ' + (f.stunden[c.id] || 1) + ' Std.').join('<br>')]);
+    rows.push(
       ['Orte', list.length ? Array.from(new Set(list.map(c => c.ort))).join(', ') : '—'],
       ['Name', ((document.getElementById('fn').value||'')+' '+(document.getElementById('ln').value||'')).trim() || '—'],
       ['E-Mail', document.getElementById('em').value || '—'],
@@ -427,8 +464,8 @@
       ['Rabatt', f.discount === 'student' ? ('Studierend / Azubi (' + (f.discountReason || '–') + ')') : 'Kein Rabatt'],
       ['Gutschein', f.voucher.trim() ? (voucherDiscount() > 0 ? f.voucher.trim() + ' (gültig)' : f.voucher.trim() + ' (nicht erkannt)') : '—'],
       ['Anmerkungen', document.getElementById('nt').value || '—'],
-      ['Weitere Teilnehmer*innen', f.teilnehmer.length ? f.teilnehmer.map(t => t.name).join(', ') : '—'],
-    ];
+      ['Weitere Teilnehmer*innen', f.teilnehmer.length ? f.teilnehmer.map(t => t.name).join(', ') : '—']
+    );
     document.getElementById('summaryRows').innerHTML = rows.map(r =>
       '<dt style="padding:13px 0;border-top:1px solid var(--color-divider);opacity:0.6;font-size:14px">'+r[0]+'</dt><dd style="padding:13px 0;border-top:1px solid var(--color-divider);margin:0">'+r[1]+'</dd>'
     ).join('');
@@ -618,6 +655,7 @@
         kurs_id: f.courseIds.join(','),
         kurs_titel: list.map(c => c.title).join(', '),
         kurs_datum: list.map(c => c.title + ': ' + c.date).join(' | '),
+        stunden: list.filter(c => c.istEinzelstunden).reduce((sum, c) => sum + (f.stunden[c.id] || 1), 0) || null,
         level: f.level,
         leihmaterial: f.gear,
         rabatt_typ: f.discount,
@@ -649,7 +687,7 @@
     document.getElementById('successPanel').hidden = true;
     document.getElementById('formPanel').hidden = false;
     step = 1;
-    f.courseIds = []; f.level = ''; f.gear = []; f.discount = 'none'; f.discountReason = ''; f.voucher = ''; f.teilnehmer = [];
+    f.courseIds = []; f.level = ''; f.gear = []; f.discount = 'none'; f.discountReason = ''; f.voucher = ''; f.teilnehmer = []; f.stunden = {};
     if (voucherDebounceTimer) clearTimeout(voucherDebounceTimer);
     voucherResult = { code: '', wert: 0, checked: true };
     renderOptions();

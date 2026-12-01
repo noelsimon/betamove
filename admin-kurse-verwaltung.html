@@ -52,7 +52,7 @@
           <div class="field"><label>Level</label><input id="f-level" class="input" placeholder="z.B. Einstieg Fels"></div>
           <div class="field"><label>Level-Badge (optional)</label><input id="f-levelBadge" class="input" placeholder="z.B. Offen für alle"></div>
           <div class="field"><label>Dauer</label><input id="f-dauer" class="input" placeholder="z.B. 2 Tage"></div>
-          <div class="field"><label>Preis (€)</label><input id="f-price" type="number" min="0" class="input"></div>
+          <div class="field"><label id="f-price-label">Preis (€)</label><input id="f-price" type="number" min="0" class="input"></div>
           <div class="field"><label>Bild-Dateiname</label><input id="f-img" class="input" placeholder="z.B. kurs-halle.jpg"></div>
           <div class="field"><label>Bildposition (optional)</label><input id="f-imgPosition" class="input" placeholder="z.B. center 20%"></div>
           <div class="field"><label>Termin (Anzeigetext)</label><input id="f-date" class="input" placeholder="z.B. 06.06. – 07.06.2026 oder Termin auf Anfrage"></div>
@@ -70,6 +70,7 @@
         <div class="field"><label>Suchbegriffe für den Chatbot (ein Begriff pro Zeile)</label><textarea id="f-keywords" class="input" rows="2"></textarea></div>
         <div style="display:flex;gap:24px;flex-wrap:wrap">
           <label class="radio" style="font-size:15px"><input type="checkbox" id="f-istPaket"><span class="dot"></span><span>Jahresausbildungs-Paket (kein Einzelkurs)</span></label>
+          <label class="radio" style="font-size:15px"><input type="checkbox" id="f-istEinzelstunden"><span class="dot"></span><span>Einzelstunden-Angebot (Preis pro Stunde statt Gesamtpreis)</span></label>
           <label class="radio" style="font-size:15px"><input type="checkbox" id="f-aktiv" checked><span class="dot"></span><span>Aktiv (auf der Website sichtbar)</span></label>
         </div>
         <p id="formError" hidden style="margin:0;font-size:14.5px;color:var(--color-accent-700)"></p>
@@ -144,11 +145,25 @@
 
     const FIELDS = ['id','title','level','levelBadge','dauer','price','img','imgPosition','date','sortDate','ort','maxTeilnehmer','teaser','beschreibung','lernziel','inhalte','voraussetzungen','equipment','hinweis','keywords'];
 
+    function updatePriceLabel() {
+      document.getElementById('f-price-label').textContent = document.getElementById('f-istEinzelstunden').checked ? 'Preis pro Stunde (€)' : 'Preis (€)';
+    }
+    document.getElementById('f-istEinzelstunden').addEventListener('change', (e) => {
+      if (e.target.checked) document.getElementById('f-istPaket').checked = false;
+      updatePriceLabel();
+    });
+    document.getElementById('f-istPaket').addEventListener('change', (e) => {
+      if (e.target.checked) document.getElementById('f-istEinzelstunden').checked = false;
+      updatePriceLabel();
+    });
+
     function clearForm() {
       FIELDS.forEach(f => { const el = document.getElementById('f-' + f); if (el) el.value = ''; });
       document.getElementById('f-istPaket').checked = false;
+      document.getElementById('f-istEinzelstunden').checked = false;
       document.getElementById('f-aktiv').checked = true;
       document.getElementById('f-id').disabled = false;
+      updatePriceLabel();
     }
 
     function fillForm(row) {
@@ -174,7 +189,9 @@
       document.getElementById('f-hinweis').value = row.hinweis || '';
       document.getElementById('f-keywords').value = arrayToLines(row.keywords);
       document.getElementById('f-istPaket').checked = !!row.ist_paket;
+      document.getElementById('f-istEinzelstunden').checked = !!row.ist_einzelstunden;
       document.getElementById('f-aktiv').checked = !!row.aktiv;
+      updatePriceLabel();
     }
 
     function openCreateForm() {
@@ -205,8 +222,8 @@
       const capacity = c.max_teilnehmer ? (booked + '/' + c.max_teilnehmer + ' Plätze' + (booked >= c.max_teilnehmer ? ' · Ausgebucht' : '')) : (booked + ' Buchungen');
       return `<div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:18px 22px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;${c.aktiv ? '' : 'opacity:0.55'}">
         <div style="flex:1;min-width:220px">
-          <div style="font-size:16px;font-weight:600">${escapeHtml(c.title)}${c.ist_paket ? ' <span style="font-weight:400;opacity:0.6">(Paket)</span>' : ''}</div>
-          <div style="font-size:13.5px;opacity:0.7;margin-top:2px">${escapeHtml(c.level)} · ${escapeHtml(c.dauer)} · ${c.price} €</div>
+          <div style="font-size:16px;font-weight:600">${escapeHtml(c.title)}${c.ist_paket ? ' <span style="font-weight:400;opacity:0.6">(Paket)</span>' : ''}${c.ist_einzelstunden ? ' <span style="font-weight:400;opacity:0.6">(Einzelstunden)</span>' : ''}</div>
+          <div style="font-size:13.5px;opacity:0.7;margin-top:2px">${escapeHtml(c.level)} · ${escapeHtml(c.dauer)} · ${c.price} €${c.ist_einzelstunden ? ' / Std.' : ''}</div>
         </div>
         <div style="flex:1;min-width:160px;font-size:13.5px;opacity:0.75">
           <div>${escapeHtml(c.termin_text)}</div>
@@ -285,6 +302,7 @@
         hinweis: document.getElementById('f-hinweis').value.trim() || null,
         keywords: linesToArray(document.getElementById('f-keywords').value),
         ist_paket: document.getElementById('f-istPaket').checked,
+        ist_einzelstunden: document.getElementById('f-istEinzelstunden').checked,
         aktiv: document.getElementById('f-aktiv').checked
       };
 
