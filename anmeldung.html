@@ -709,7 +709,10 @@
     // auf kurse/index.html), ist Schritt 1 ("Kurs wählen") überflüssig —
     // sie hat den Kurs dort ja gerade erst ausgesucht. Direkt mit den
     // Kontaktdaten weitermachen statt die Kursliste nochmal zu zeigen.
-    if (f.courseIds.length) step = 2;
+    // AUSNAHME: bei einem Einzelstunden-Angebot muss Schritt 1 sichtbar
+    // bleiben, weil dort die Stundenzahl gewählt wird — sonst würde sie
+    // stillschweigend auf 1 Stunde voreingestellt bleiben.
+    if (f.courseIds.length && !selectedCourses().some(c => c.istEinzelstunden)) step = 2;
     render();
   });
 })();
