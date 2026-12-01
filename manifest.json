@@ -1,0 +1,14 @@
+{
+  "name": "BETAMOVE",
+  "short_name": "BETAMOVE",
+  "description": "Klettertraining mit System – Kurse, Ausbildung und Konto bei BETAMOVE.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#114A7A",
+  "icons": [
+    { "src": "/assets-min/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets-min/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
