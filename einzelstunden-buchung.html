@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Einzelstunden buchen — BETAMOVE</title>
+<meta name="description" content="Buche eine Einzelstunde/Coaching bei BETAMOVE — wähle die gewünschte Stundenzahl und schick uns deine Kontaktdaten.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div data-r="nav">
+    <a href="/" class="brand"><img src="assets-min/logo.png" alt="BETAMOVE"></a>
+    <nav data-r="navlinks" id="navLinks">
+      <a href="/">Home</a>
+      <a href="kurse">Kurse</a>
+      <a href="ausbildung">Ausbildung</a>
+      <a href="team">Team</a>
+      <a href="ueber-uns">Über uns</a>
+      <a href="wissen">Wissen</a>
+      <a href="kontakt">Kontakt</a>
+    </nav>
+    <div data-r="navactions">
+      <a href="anmeldung" class="btn btn-primary" style="font-size:15px;padding:10px 20px">Kurs buchen</a>
+      <a href="login" class="nav-login">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <span>Anmelden</span>
+      </a>
+      <button type="button" class="nav-toggle" id="navToggle" aria-label="Menü öffnen" aria-expanded="false" aria-controls="navLinks">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main style="max-width:720px;margin:0 auto;padding:56px 28px 96px">
+
+  <div id="esSuccess" hidden style="text-align:center;background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:56px 44px;box-shadow:var(--shadow-md)">
+    <div style="width:72px;height:72px;margin:0 auto 22px;border-radius:50%;background:var(--color-accent-2-500);color:#fff;display:grid;place-items:center;font-size:34px">✓</div>
+    <h1 style="margin:0 0 12px;font-size:36px">Buchung abgeschickt!</h1>
+    <p id="esSuccessText" style="font-size:17px;opacity:0.85"></p>
+    <div id="esAccountNudge" hidden style="text-align:left;background:#ffffff;border:2px dashed var(--color-accent-300);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 26px;margin-top:26px;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+      <p style="margin:0;flex:1;min-width:250px;font-size:15.5px;color:var(--color-accent-900)">Willst du Zugriff auf die Lernplattform und deine gebuchten Kurse sehen? Melde dich mit der gleichen E-Mail-Adresse an, dann verknüpfen wir diese Buchung automatisch mit deinem Konto.</p>
+      <a id="esAccountNudgeLink" href="login" class="btn btn-primary" style="font-size:15px;padding:12px 22px">Konto erstellen</a>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:22px;flex-wrap:wrap">
+      <a href="kurse" class="btn btn-secondary" style="font-size:16px;padding:13px 24px">Weitere Kurse</a>
+    </div>
+  </div>
+
+  <div id="esGate" hidden style="background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px">
+    <p style="margin:0;font-size:15.5px">Dieses Einzelstunden-Angebot wurde nicht gefunden. <a href="kurse">Zurück zu den Kursen</a></p>
+  </div>
+
+  <div id="esArea" hidden>
+    <a href="kurse" style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;margin-bottom:18px;text-decoration:none">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
+      Zurück zu den Kursen
+    </a>
+
+    <div class="card elev-sm" style="gap:10px;margin-bottom:28px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <span class="tag tag-accent" style="font-size:12px">Einzelstunden</span>
+        <span id="esOrt" class="tag tag-neutral" style="font-size:12px"></span>
+        <span id="esPreis" style="margin-left:auto;font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)"></span>
+      </div>
+      <h1 id="esTitel" style="margin:0;font-size:30px"></h1>
+      <p id="esZeit" style="margin:0;font-size:15px;opacity:0.75"></p>
+      <p id="esTeaser" style="margin:6px 0 0;font-size:15.5px;opacity:0.85"></p>
+    </div>
+
+    <form id="esForm" style="display:flex;flex-direction:column;gap:16px">
+      <div class="field">
+        <label for="esStunden">Wie viele Stunden möchtest du buchen?</label>
+        <input id="esStunden" type="number" min="1" max="20" value="1" class="input" style="max-width:140px;min-height:46px;font-size:16px">
+      </div>
+      <div style="background:var(--color-surface);border-radius:var(--radius-md);padding:16px 20px;display:flex;justify-content:space-between;align-items:baseline">
+        <span style="font-size:15px;opacity:0.75">Gesamtpreis</span>
+        <span id="esTotal" style="font-family:var(--font-heading);font-size:26px;color:var(--color-accent-700)">— €</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="field"><label for="esFn">Vorname</label><input id="esFn" class="input" style="min-height:46px;font-size:16px" placeholder="Anna" required></div>
+        <div class="field"><label for="esLn">Nachname</label><input id="esLn" class="input" style="min-height:46px;font-size:16px" placeholder="Muster" required></div>
+        <div class="field"><label for="esEm">E-Mail</label><input id="esEm" type="email" class="input" style="min-height:46px;font-size:16px" placeholder="anna@example.de" required></div>
+        <div class="field"><label for="esPh">Telefon (optional)</label><input id="esPh" type="tel" class="input" style="min-height:46px;font-size:16px" placeholder="+49 …"></div>
+      </div>
+      <div class="field"><label for="esNt">Anmerkungen (optional)</label><textarea id="esNt" class="input" style="min-height:100px;font-size:16px;border-radius:var(--radius-md)" placeholder="Worauf möchtest du dich konzentrieren, Terminwünsche, Erfahrung …"></textarea></div>
+
+      <!-- Honeypot gegen simple Formular-Bots: für Menschen unsichtbar, aus
+           der Tab-Reihenfolge entfernt. Ausgefüllt = vermutlich Bot, siehe
+           Submit-Handler unten. -->
+      <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+        <label for="esHpWebsite">Bitte leer lassen</label>
+        <input type="text" id="esHpWebsite" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <label class="radio" style="font-size:15.5px">
+        <input type="checkbox" id="esAgb"><span class="dot"></span>
+        <span>Ich akzeptiere die <a href="agb">AGB</a> und habe die <a href="datenschutz">Datenschutzerklärung</a> zur Kenntnis genommen. Mir ist bewusst, dass Klettern eine Risikosportart ist.</span>
+      </label>
+
+      <button type="submit" id="esSubmitBtn" class="btn btn-primary" style="align-self:flex-start;font-size:16px;padding:14px 30px">Buchen</button>
+      <p style="margin:0;font-size:13.5px;opacity:0.7">Zahlung erst nach unserer Bestätigung. Wir melden uns innerhalb von 48 Stunden mit einem Terminvorschlag.</p>
+      <div id="esError" class="form-error" role="alert" hidden></div>
+    </form>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <img src="assets-min/logo.png" alt="BETAMOVE" style="height:74px;width:auto">
+      <p style="margin:10px 0 0;font-size:15px;opacity:0.7">Klettertraining mit System – für Einsteiger*innen und Fortgeschrittene.</p>
+    </div>
+    <nav>
+      <a href="kurse">Kurse</a>
+      <a href="ausbildung">Ausbildungsprogramm</a>
+      <a href="anmeldung">Anmeldung</a>
+      <a href="team">Team</a>
+      <a href="ueber-uns">Über uns</a>
+    </nav>
+    <nav>
+      <a href="wissen">Wissen</a>
+      <a href="konto">Mein Konto</a>
+      <a href="kontakt">Kontakt</a>
+      <a href="agb">AGB</a>
+    </nav>
+    <nav>
+      <a href="impressum">Impressum</a>
+      <a href="datenschutz">Datenschutz</a>
+      <a href="widerruf">Vertrag widerrufen</a>
+    </nav>
+  </div>
+  <div class="footer-bottom">© <span id="year">2026</span> BETAMOVE · Alle Rechte vorbehalten</div>
+</footer>
+<div class="chat-fab-wrap">
+  <div class="chat-panel" id="chatPanel" role="dialog" aria-label="BETAMOVE Assistent" hidden>
+    <div class="chat-panel-head">
+      <span style="width:38px;height:38px;flex:none;border-radius:50%;background:rgba(255,255,255,0.18);display:grid;place-items:center;font-size:19px;font-weight:700">?</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-family:var(--font-heading);font-size:17px;line-height:1.2">BETAMOVE Assistent</div>
+        <div style="font-size:12.5px;opacity:0.85">Fragen zu Kursen, Terminen &amp; Material</div>
+      </div>
+      <button type="button" id="chatClose" aria-label="Chat schließen">×</button>
+    </div>
+    <div class="chat-list" id="chatList">
+      <div class="chat-msg bot">Hi! Ich bin der BETAMOVE Assistent. Frag mich nach passenden Kursen, Material, Preisen oder Bildungsurlaub – ich helfe dir weiter.</div>
+    </div>
+    <div class="chat-suggestions">
+      <button type="button">Welche Kurse sind in den nächsten zwei Monaten?</button>
+      <button type="button">Ich bin Einsteiger – welcher Kurs passt?</button>
+      <button type="button">Was brauche ich für „Halle an den Fels“?</button>
+      <button type="button">Wie funktioniert Bildungsurlaub?</button>
+    </div>
+    <form class="chat-input-row" id="chatForm">
+      <textarea aria-label="Deine Frage" id="chatInput" placeholder="Frage schreiben …"></textarea>
+      <button type="submit" aria-label="Senden">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
+      </button>
+    </form>
+    <p class="chat-note">Automatischer Assistent (keine KI) – feste Antworten auf häufige Fragen. Verbindlich sind unsere Kursbeschreibungen.</p>
+  </div>
+  <button type="button" class="chat-fab" id="chatFab" aria-expanded="false" aria-controls="chatPanel" aria-label="Chat mit dem BETAMOVE Assistenten">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+    <span>Chat</span>
+  </button>
+</div>
+<script src="js/main.js"></script>
+<!-- Supabase-JS per CDN (kein Build-Schritt/npm nötig). Version bewusst fest
+     gepinnt statt "@2" (schwimmende Latest-Version), damit sich das Verhalten
+     der Seite nicht unbemerkt ändert, wenn Supabase eine neue Version
+     veröffentlicht. -->
+<script src="js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/supabase-client.js?v=20261020"></script>
+<!-- courses-data.js braucht bmGetSupabaseClient (aus supabase-client.js) schon
+     beim Laden, deshalb muss es NACH den Supabase-Skripten stehen. -->
+<script src="js/courses-data.js"></script>
+<script src="js/qualifikationen-data.js"></script>
+<script src="js/account.js?v=20261103"></script>
+<script>
+(function(){
+  const eur = window.BM_EUR;
+
+  function showGate() {
+    document.getElementById('esGate').hidden = false;
+    document.getElementById('esArea').hidden = true;
+  }
+
+  function renderHeader(c) {
+    document.getElementById('esOrt').textContent = c.ort;
+    document.getElementById('esPreis').textContent = eur(c.price) + ' / Std.';
+    document.getElementById('esTitel').textContent = c.title;
+    document.getElementById('esZeit').textContent = c.date + (c.ort ? ' · ' + c.ort : '');
+    document.getElementById('esTeaser').textContent = c.teaser || c.beschreibung || '';
+  }
+
+  function updateTotal(c) {
+    const stunden = Math.max(1, Number(document.getElementById('esStunden').value) || 1);
+    document.getElementById('esTotal').textContent = eur(c.price * stunden);
+  }
+
+  function showSuccess(c, stunden, email, vorname, loggedIn) {
+    document.getElementById('esSuccessText').textContent = 'Danke, ' + (vorname || '') + '! Wir haben deine Buchung für ' + stunden + ' Stunde' + (stunden > 1 ? 'n' : '') + ' „' + c.title + '" erhalten und melden uns innerhalb von 48 Stunden per E-Mail an ' + email + ' mit einem Terminvorschlag.';
+    const nudge = document.getElementById('esAccountNudge');
+    nudge.hidden = !!loggedIn;
+    document.getElementById('esAccountNudgeLink').href = 'login?next=konto&email=' + encodeURIComponent(email);
+    document.getElementById('esArea').hidden = true;
+    document.getElementById('esSuccess').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function wireForm(c) {
+    document.getElementById('esStunden').addEventListener('input', () => updateTotal(c));
+    updateTotal(c);
+
+    const FALLBACK_EMAIL_HINT = ' Bitte versuch es erneut oder schreib uns direkt eine E-Mail an info@betamove.de.';
+    const errorBox = document.getElementById('esError');
+    function showError(message) { errorBox.textContent = message; errorBox.hidden = false; }
+
+    document.getElementById('esForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.hidden = true;
+
+      const stunden = Math.max(1, Number(document.getElementById('esStunden').value) || 1);
+      const vorname = document.getElementById('esFn').value.trim();
+      const nachname = document.getElementById('esLn').value.trim();
+      const email = document.getElementById('esEm').value.trim();
+      if (!vorname || !nachname || !/.+@.+\..+/.test(email)) {
+        showError('Bitte Vorname, Nachname und eine gültige E-Mail-Adresse angeben.');
+        return;
+      }
+      if (!document.getElementById('esAgb').checked) {
+        showError('Bitte AGB und Datenschutzerklärung bestätigen.');
+        return;
+      }
+
+      // Honeypot ausgefüllt -> vermutlich ein Bot. Buchung wird still
+      // verworfen (kein Insert), dem Absender aber ganz normal der Erfolg
+      // gezeigt — siehe anmeldung.html für das gleiche Prinzip.
+      const honeypot = document.getElementById('esHpWebsite');
+      if (honeypot && honeypot.value.trim()) {
+        showSuccess(c, stunden, email, vorname, false);
+        return;
+      }
+
+      const { client, error: cfgError } = window.bmGetSupabaseClient ? window.bmGetSupabaseClient() : { client: null, error: 'sdk_missing' };
+      if (!client) {
+        showError('Die Buchung ist aktuell noch nicht mit der Datenbank verbunden.' + FALLBACK_EMAIL_HINT);
+        return;
+      }
+
+      const submitBtn = document.getElementById('esSubmitBtn');
+      const originalLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Wird gesendet …';
+
+      try {
+        const userId = window.bmCurrentUserId ? await window.bmCurrentUserId() : null;
+        const anmeldungId = crypto.randomUUID();
+        const { error } = await client.from('kursanmeldungen').insert({
+          id: anmeldungId,
+          user_id: userId,
+          vorname,
+          nachname,
+          email: email.toLowerCase(),
+          telefon: document.getElementById('esPh').value.trim() || null,
+          kurs_id: c.id,
+          kurs_titel: c.title,
+          kurs_datum: c.title + ': ' + c.date,
+          stunden,
+          level: 'Einzelstunden',
+          leihmaterial: [],
+          rabatt_typ: 'none',
+          anmerkungen: document.getElementById('esNt').value.trim() || null,
+          agb_akzeptiert: true,
+        });
+        if (error) throw error;
+        showSuccess(c, stunden, email, vorname, !!userId);
+      } catch (err) {
+        showError('Buchung konnte leider nicht gesendet werden.' + FALLBACK_EMAIL_HINT);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+      }
+    });
+  }
+
+  window.BM_COURSES_READY.then(() => {
+    const id = new URLSearchParams(location.search).get('kurs');
+    const c = id ? window.BM_COURSES.find(x => x.id === id) : null;
+    if (!c) { showGate(); return; }
+    // Falsch verlinkter normaler Kurs -> zur allgemeinen Buchungsseite,
+    // dort stimmt die Preislogik (Personenzahl statt Stunden).
+    if (!c.istEinzelstunden) { location.replace('anmeldung?kurs=' + encodeURIComponent(c.id)); return; }
+    document.getElementById('esGate').hidden = true;
+    document.getElementById('esArea').hidden = false;
+    renderHeader(c);
+    wireForm(c);
+  });
+})();
+</script>
+</body>
+</html>

@@ -224,9 +224,10 @@
     const capacityTag = c.maxTeilnehmer
       ? '<span class="tag '+(c.ausgebucht?'tag-accent':'tag-neutral')+'" style="font-size:12px">'+(c.ausgebucht?'Ausgebucht':(c.plaetzeFrei===1?'1 Platz frei':c.plaetzeFrei+' Plätze frei'))+'</span>'
       : '';
+    const anmeldenHref = (c.istEinzelstunden ? '/einzelstunden-buchung' : '/anmeldung') + '?kurs=' + encodeURIComponent(c.id);
     const anmeldenBtn = c.ausgebucht
       ? '<button type="button" class="btn btn-secondary" disabled style="font-size:15px;padding:12px 22px;opacity:0.6;cursor:not-allowed">Ausgebucht</button>'
-      : '<a href="/anmeldung?kurs='+encodeURIComponent(c.id)+'" class="btn btn-primary" style="font-size:15px;padding:12px 22px">Anmelden</a>';
+      : '<a href="'+anmeldenHref+'" class="btn btn-primary" style="font-size:15px;padding:12px 22px">Anmelden</a>';
     return '<article class="card elev-sm" data-course-card data-r="card" data-id="'+escapeHtml(c.id)+'" data-level="'+escapeHtml(c.level)+'" data-sortdate="'+(c.sortDate||'')+'" data-search="'+escapeHtml(searchBlob)+'" style="padding:0;overflow:hidden;flex-direction:row;gap:0;align-items:stretch">'
       + '<div role="img" aria-label="'+escapeHtml(c.title)+'" style="width:230px;flex:none;align-self:stretch;min-height:200px;background-color:var(--color-neutral-300);background-image:url(\'/assets-min/'+escapeHtml(c.img)+'\');background-size:cover;background-position:'+escapeHtml(c.imgPosition||'center')+'"></div>'
       + '<div style="padding:26px 30px;display:flex;flex-direction:column;gap:14px;flex:1;min-width:0">'
