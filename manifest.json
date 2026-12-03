@@ -4,7 +4,7 @@
   "description": "Klettertraining mit System – Kurse, Ausbildung und Konto bei BETAMOVE.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#ffffff",
   "theme_color": "#114A7A",
   "icons": [
