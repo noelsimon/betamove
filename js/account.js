@@ -3244,15 +3244,17 @@
       listEl.innerHTML = list.map(it => {
         const status = itemStatus(it);
         return `
-        <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" class="card elev-sm hover-border" style="flex-direction:row;align-items:center;gap:16px;text-decoration:none;color:inherit">
+        <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" class="card elev-sm hover-border" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px;text-decoration:none;color:inherit">
           ${itemIcon()}
           <div style="flex:1;min-width:0">
             <div style="font-weight:600;font-size:15.5px">${escapeHtml(itemName(it))}</div>
             <div style="font-size:12.5px;opacity:0.65;margin-top:2px">${escapeHtml(itemMetaLine(it))}</div>
           </div>
-          ${dueDateColumnHtml(status)}
-          ${status ? `<span class="tag" style="background:${status.bg};color:${status.fg}">${status.label}</span>` : (it.ist_psa ? '<span class="tag tag-neutral">keine Prüfung</span>' : '')}
-          ${it.ausleihbar ? '<span class="tag tag-accent-2">ausleihbar</span>' : ''}
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto">
+            ${dueDateColumnHtml(status)}
+            ${status ? `<span class="tag" style="background:${status.bg};color:${status.fg}">${status.label}</span>` : (it.ist_psa ? '<span class="tag tag-neutral">keine Prüfung</span>' : '')}
+            ${it.ausleihbar ? '<span class="tag tag-accent-2">ausleihbar</span>' : ''}
+          </div>
         </a>`;
       }).join('');
     }

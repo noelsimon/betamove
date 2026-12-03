@@ -235,7 +235,9 @@ textarea.input { resize: vertical; font-family: inherit; }
   .konto-tabbar-more-sheet a, .konto-tabbar-more-sheet button { display: block; width: 100%; text-align: left; padding: 13px 14px; border-radius: var(--radius-md); font: inherit; font-size: 15px; font-weight: 600; color: var(--color-text); background: none; border: 0; cursor: pointer; text-decoration: none; }
   .konto-tabbar-more-sheet a[aria-current="page"] { color: var(--color-accent-700); background: var(--color-accent-100); }
   .konto-tabbar-more-sheet [data-logout-btn] { color: var(--color-accent-700); }
-  [data-r="dash"] { padding-bottom: 84px; }
+  /* Platz für die feste Bottom-Tabbar am Seitenende reservieren — auf allen
+     konto-*.html-Seiten, nicht nur den 5 mit [data-r="dash"]. */
+  .has-konto-tabbar [data-r="pad"] { padding-bottom: 84px; }
   .has-konto-tabbar .chat-fab-wrap { bottom: 86px; }
   .has-konto-tabbar .chat-fab-wrap.lifted { bottom: 150px; }
   [data-r="trust"] { grid-template-columns: minmax(0, 1fr) !important; gap: 20px !important; padding: 24px 26px !important; }

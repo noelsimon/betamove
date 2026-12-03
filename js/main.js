@@ -45,13 +45,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Konto-Nav fürs Handy: feste Bottom-Tabbar mit den vier wichtigsten
   // Bereichen + "Mehr" für den Rest, statt Profilkarte + langer Button-Liste
-  // (siehe .konto-tabbar in css/style.css). Die eigentlichen Links bleiben im
-  // DOM (für Desktop) — Tabbar und "Mehr"-Liste werden nur aus ihnen
-  // abgeleitet, keine doppelte Linkliste.
+  // (siehe .konto-tabbar in css/style.css). Auf JEDER konto-*.html-Seite
+  // aktiv (nicht nur den 5 Seiten mit eigener Sidebar/[data-r="konto-nav"]),
+  // deshalb fest verdrahtet statt aus vorhandenen Links abgeleitet — sonst
+  // hätten Unterseiten wie konto-psa.html oder konto-kunde.html gar keine
+  // mobile Navigation gehabt.
   (function () {
-    const dashside = document.querySelector('[data-r="dashside"]');
-    const kontoNav = document.querySelector('[data-r="konto-nav"]');
-    if (!dashside || !kontoNav) return;
+    let here = location.pathname.split('/').pop() || '';
+    here = here.replace(/\.html$/i, '');
+    if (here.indexOf('konto') !== 0) return;
 
     const ICONS = {
       home: '<path d="M3 9.5 12 3l9 6.5"></path><path d="M5 10.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9.5"></path><path d="M9 21v-6h6v6"></path>',
@@ -63,42 +65,48 @@ document.addEventListener('DOMContentLoaded', () => {
     function iconSvg(name) {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
     }
+    // "match" ist entweder eine genaue Seite oder ein Präfix (für Familien
+    // von Unterseiten, z.B. alle konto-psa-* oder konto-kletterpartner-*).
+    function isActive(entry) {
+      if (here === entry.match) return true;
+      return !!entry.prefix && here.indexOf(entry.match + '-') === 0;
+    }
 
-    // Die vier Reiter, die immer sichtbar bleiben — alles andere aus
-    // [data-r="konto-nav"] (inkl. eines später per JS nachgetragenen
-    // Admin-Links, siehe js/account.js) landet automatisch in "Mehr".
     const PRIMARY = [
-      { href: 'konto', icon: 'home' },
-      { href: 'konto-training', icon: 'activity' },
-      { href: 'konto-kletterpartner-anzeigen', icon: 'users' },
-      { href: 'konto-profil', icon: 'user' }
+      { href: 'konto', match: 'konto', prefix: false, label: 'Übersicht', icon: 'home' },
+      { href: 'konto-training', match: 'konto-training', prefix: false, label: 'Training', icon: 'activity' },
+      { href: 'konto-kletterpartner-anzeigen', match: 'konto-kletterpartner', prefix: true, label: 'Kletterpartner', icon: 'users' },
+      { href: 'konto-profil', match: 'konto-profil', prefix: false, label: 'Profil', icon: 'user' }
     ];
-    const primaryHrefs = PRIMARY.map(p => p.href);
-    const links = Array.from(kontoNav.querySelectorAll('a'));
-    const moreLinks = links.filter(a => primaryHrefs.indexOf(a.getAttribute('href')) === -1);
-
+    // Alles, was nicht in PRIMARY passt, landet hier (inkl. per JS
+    // nachgetragenem Admin-Link, siehe js/account.js).
+    const MORE = [
+      { href: 'konto-qualifikationen', match: 'konto-qualifikationen', prefix: false, label: 'Qualifikationen' },
+      { href: 'konto-trainerscheine', match: 'konto-trainerscheine', prefix: false, label: 'Trainerscheine' },
+      { href: 'konto-lernen', match: 'konto-lernen', prefix: false, label: 'Mein Lernstand' },
+      { href: 'konto-psa', match: 'konto-psa', prefix: true, label: 'PSA-Prüftool' },
+      { href: 'konto-kunden', match: 'konto-kunde', prefix: true, label: 'Kundenmaterial' }
+    ];
     const bar = document.createElement('nav');
     bar.className = 'konto-tabbar';
     bar.setAttribute('aria-label', 'Konto-Navigation');
 
     PRIMARY.forEach(p => {
-      const a = links.find(x => x.getAttribute('href') === p.href);
-      if (!a) return;
       const item = document.createElement('a');
       item.className = 'konto-tabbar-item';
       item.href = p.href;
-      if (a.classList.contains('active')) item.setAttribute('aria-current', 'page');
-      item.innerHTML = iconSvg(p.icon) + '<span>' + a.textContent + '</span>';
+      if (isActive(p)) item.setAttribute('aria-current', 'page');
+      item.innerHTML = iconSvg(p.icon) + '<span>' + p.label + '</span>';
       bar.appendChild(item);
     });
 
     const sheet = document.createElement('div');
     sheet.className = 'konto-tabbar-more-sheet';
-    moreLinks.forEach(a => {
+    MORE.forEach(m => {
       const link = document.createElement('a');
-      link.href = a.getAttribute('href');
-      link.textContent = a.textContent;
-      if (a.classList.contains('active')) link.setAttribute('aria-current', 'page');
+      link.href = m.href;
+      link.textContent = m.label;
+      if (isActive(m)) link.setAttribute('aria-current', 'page');
       sheet.appendChild(link);
     });
     const logoutBtn = document.createElement('button');
@@ -112,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     moreBtn.className = 'konto-tabbar-item';
     moreBtn.setAttribute('aria-haspopup', 'true');
     moreBtn.setAttribute('aria-expanded', 'false');
-    if (moreLinks.some(a => a.classList.contains('active'))) moreBtn.setAttribute('aria-current', 'page');
+    if (MORE.some(isActive)) moreBtn.setAttribute('aria-current', 'page');
     moreBtn.innerHTML = iconSvg('more') + '<span>Mehr</span>';
     moreBtn.addEventListener('click', (e) => {
       e.stopPropagation();
