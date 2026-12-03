@@ -249,6 +249,11 @@ textarea.input { resize: vertical; font-family: inherit; }
 @media (max-width: 560px) {
   [data-r="pad"] { padding-left: 18px !important; padding-right: 18px !important; }
 
+  /* Feste 3-Spalten-Stammdaten-Raster (Material-/Kundendetail, Zertifikat)
+     quetschten lange Labels/Werte wie "Herstellungsdatum"/"20.10.2026" auf
+     schmalen Screens ineinander — auf Mobile nur noch 2 Spalten. */
+  #pdStammdaten, #kundeStammdaten, #zKunde { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
   /* Startseiten-Hero: auf schmalen Screens war der Inhalt per flex-end nach
      unten gedrückt (funktioniert bei breiten Desktop-Bildern, auf hohen
      Handy-Screens landet dadurch das Badge sehr weit unten und die Buttons

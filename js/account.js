@@ -3115,7 +3115,7 @@
     const usedMs = Date.now() - start;
     const pct = Math.max(0, Math.min(100, Math.round((usedMs / totalMs) * 100)));
     return `
-      <div style="display:flex;justify-content:space-between;font-size:13px;opacity:0.65">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;opacity:0.65">
         <span>Herstellungsdatum: ${psaFmtDate(material.herstellungsdatum)}</span>
         <span>spätestes Aussonderungsdatum: ${psaFmtDate(end.toISOString().slice(0, 10))}</span>
       </div>
@@ -3612,21 +3612,21 @@
 
     document.getElementById('vAusgeliehenEmpty').hidden = ausgeliehen.length > 0;
     document.getElementById('vAusgeliehenList').innerHTML = ausgeliehen.map(({ it, laufend }) => `
-      <div class="card elev-sm" style="flex-direction:row;align-items:center;gap:16px">
+      <div class="card elev-sm" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px">
         ${itemIcon()}
         <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" style="flex:1;min-width:0;text-decoration:none;color:inherit">
           <div style="font-weight:600;font-size:14.5px">${escapeHtml(itemName(it))}</div>
           <div style="font-size:12.5px;opacity:0.65">an ${escapeHtml(laufend.ausgeliehen_an)} · seit ${psaFmtDate(laufend.ausgegeben_am)}</div>
         </a>
-        <button type="button" class="btn btn-secondary" data-return="${laufend.id}" style="font-size:13px;padding:9px 16px">Zurückgeben</button>
+        <button type="button" class="btn btn-secondary" data-return="${laufend.id}" style="font-size:13px;padding:9px 16px;margin-left:auto">Zurückgeben</button>
       </div>`).join('');
 
     document.getElementById('vVerfuegbarEmpty').hidden = verfuegbar.length > 0;
     document.getElementById('vVerfuegbarList').innerHTML = verfuegbar.map(it => `
-      <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" class="card elev-sm hover-border" style="flex-direction:row;align-items:center;gap:16px;text-decoration:none;color:inherit">
+      <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" class="card elev-sm hover-border" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px;text-decoration:none;color:inherit">
         ${itemIcon()}
-        <div style="flex:1;font-weight:600;font-size:14.5px">${escapeHtml(itemName(it))}</div>
-        <span class="tag tag-accent-2">im Lager</span>
+        <div style="flex:1;min-width:0;font-weight:600;font-size:14.5px">${escapeHtml(itemName(it))}</div>
+        <span class="tag tag-accent-2" style="margin-left:auto">im Lager</span>
       </a>`).join('');
 
     document.querySelectorAll('[data-return]').forEach(btn => {
@@ -3648,13 +3648,13 @@
 
     document.getElementById('iEmpty').hidden = items.length > 0;
     document.getElementById('iList').innerHTML = items.map(it => `
-      <div class="card elev-sm" style="flex-direction:row;align-items:center;gap:16px">
+      <div class="card elev-sm" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px">
         ${itemIcon()}
         <a href="konto-psa-detail?id=${encodeURIComponent(it.id)}" style="flex:1;min-width:0;text-decoration:none;color:inherit">
           <div style="font-weight:600;font-size:14.5px">${escapeHtml(itemName(it))}</div>
           <div style="font-size:12.5px;opacity:0.65">${escapeHtml(itemMetaLine(it))}</div>
         </a>
-        <button type="button" class="btn btn-secondary" data-reactivate="${it.id}" style="font-size:13px;padding:9px 16px">Wieder aktivieren</button>
+        <button type="button" class="btn btn-secondary" data-reactivate="${it.id}" style="font-size:13px;padding:9px 16px;margin-left:auto">Wieder aktivieren</button>
       </div>`).join('');
 
     document.querySelectorAll('[data-reactivate]').forEach(btn => {
@@ -4172,15 +4172,17 @@
       const listEl = document.getElementById('kundenList');
       document.getElementById('kundenEmpty').hidden = rows.length > 0;
       listEl.innerHTML = rows.map(r => `
-        <a href="${r.href}" class="card elev-sm hover-border" style="gap:0;flex-direction:row;align-items:center;gap:16px;text-decoration:none;color:inherit">
+        <a href="${r.href}" class="card elev-sm hover-border" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px;text-decoration:none;color:inherit">
           ${initialsAvatar(r.name, 44)}
           <div style="flex:1;min-width:0">
             <div style="font-weight:600;font-size:15.5px">${escapeHtml(r.name)}</div>
             <div style="font-size:12.5px;opacity:0.65;margin-top:2px">${escapeHtml(r.meta)}</div>
           </div>
-          ${r.kind === 'verbunden' ? '<span class="tag tag-accent-2">eigenes Konto</span>' : ''}
-          <span class="tag tag-neutral">${r.count} Gegenstände</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;opacity:0.5"><path d="m9 18 6-6-6-6"></path></svg>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto">
+            ${r.kind === 'verbunden' ? '<span class="tag tag-accent-2">eigenes Konto</span>' : ''}
+            <span class="tag tag-neutral">${r.count} Gegenstände</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;opacity:0.5"><path d="m9 18 6-6-6-6"></path></svg>
+          </div>
         </a>`).join('');
     }
 
