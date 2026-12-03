@@ -153,12 +153,15 @@ textarea.input { resize: vertical; font-family: inherit; }
 .konto-nav-link { text-decoration: none; font-size: 15.5px; font-weight: 500; padding: 13px 18px; border-radius: 999px; background: #ffffff; color: var(--color-text); border: 2px solid var(--color-divider); display: flex; align-items: center; gap: 10px; }
 .konto-nav-link.active { background: var(--color-accent); color: #ffffff; border-color: var(--color-accent); }
 
-/* Kompakte Konto-Navigation für schmale Screens (von js/main.js eingefügt):
-   kleiner Abmelden-Button + Dropdown statt Profilkarte + Button-Liste.
-   Standardmäßig versteckt, auf Mobile per Media Query eingeblendet. */
-.konto-mobile-row { display: none; gap: 10px; align-items: center; margin-bottom: 18px; }
-.konto-mobile-row select { flex: 1; min-width: 0; font: inherit; font-size: 15px; font-weight: 600; padding: 12px 16px; border-radius: 999px; border: 2px solid var(--color-divider); background: #ffffff; color: var(--color-text); }
-.konto-mobile-row [data-logout-btn] { cursor: pointer; font: inherit; flex: none; font-size: 14px; font-weight: 600; padding: 12px 16px; border-radius: 999px; border: 2px solid var(--color-divider); background: transparent; color: var(--color-text); }
+/* Bottom-Tabbar fürs Konto auf dem Handy (von js/main.js aus
+   [data-r="konto-nav"] gebaut, siehe dort) — ersetzt die vorherige
+   Dropdown-Lösung. Standardmäßig versteckt, auf Mobile per Media Query
+   eingeblendet. */
+.konto-tabbar { display: none; }
+.konto-tabbar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 6px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; color: var(--color-neutral-600); text-decoration: none; border-radius: var(--radius-md); }
+.konto-tabbar-item svg { width: 22px; height: 22px; flex: none; }
+.konto-tabbar-item[aria-current="page"], .konto-tabbar-item[aria-expanded="true"] { color: var(--color-accent-700); }
+.konto-tabbar-more-sheet { display: none; }
 
 .site-footer { background: var(--color-neutral-900); color: var(--color-neutral-200); }
 .site-footer a { color: var(--color-neutral-200); text-decoration: none; }
@@ -220,13 +223,21 @@ textarea.input { resize: vertical; font-family: inherit; }
   [data-r="dashside"] { position: static !important; top: auto !important; }
   /* Konto-Nav auf schmalen Screens: Profilkarte (Name steht eh schon in der
      Überschrift "Hallo ...") und die lange Button-Liste ausblenden, statt
-     dessen ein kompaktes Dropdown + kleiner Abmelden-Button (von js/main.js
-     eingefügt, siehe .konto-mobile-row) — sonst scrollt man erst an der
-     Profilkarte und 5-6 Buttons vorbei, bevor der Inhalt kommt. */
+     dessen eine feste Bottom-Tabbar (von js/main.js eingefügt, siehe
+     .konto-tabbar) — sonst scrollt man erst an der Profilkarte und 5-6
+     Buttons vorbei, bevor der Inhalt kommt. */
   [data-r="dashside"] > div:first-child { display: none !important; }
   [data-r="konto-nav"] { display: none !important; }
   [data-r="dashside"] > #logoutBtn { display: none !important; }
-  .konto-mobile-row { display: flex !important; }
+  .konto-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: #ffffff; border-top: 1px solid var(--color-divider); box-shadow: 0 -2px 10px rgba(0,0,0,0.06); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .konto-tabbar-more-sheet { position: fixed; left: 12px; right: 12px; bottom: 74px; z-index: 89; background: #ffffff; border-radius: calc(var(--radius-lg) * 1.1); box-shadow: var(--shadow-md); padding: 8px; display: none; flex-direction: column; gap: 2px; }
+  .konto-tabbar-more-sheet.open { display: flex; }
+  .konto-tabbar-more-sheet a, .konto-tabbar-more-sheet button { display: block; width: 100%; text-align: left; padding: 13px 14px; border-radius: var(--radius-md); font: inherit; font-size: 15px; font-weight: 600; color: var(--color-text); background: none; border: 0; cursor: pointer; text-decoration: none; }
+  .konto-tabbar-more-sheet a[aria-current="page"] { color: var(--color-accent-700); background: var(--color-accent-100); }
+  .konto-tabbar-more-sheet [data-logout-btn] { color: var(--color-accent-700); }
+  [data-r="dash"] { padding-bottom: 84px; }
+  .has-konto-tabbar .chat-fab-wrap { bottom: 86px; }
+  .has-konto-tabbar .chat-fab-wrap.lifted { bottom: 150px; }
   [data-r="trust"] { grid-template-columns: minmax(0, 1fr) !important; gap: 20px !important; padding: 24px 26px !important; }
   [data-r="hero"] h1 { font-size: 34px !important; }
   [data-r="summary"] { grid-template-columns: minmax(0, 1fr) !important; }
@@ -259,6 +270,8 @@ textarea.input { resize: vertical; font-family: inherit; }
   .chat-fab span { display: none; }
   .chat-fab { padding: 14px; border-radius: 50%; }
   .chat-fab-wrap.lifted { bottom: 116px; }
+  .has-konto-tabbar .chat-fab-wrap { bottom: 78px; }
+  .has-konto-tabbar .chat-fab-wrap.lifted { bottom: 170px; }
 
   /* Auf sehr schmalen Screens den "Mehr dazu"-Link ausblenden, damit der
      einzeilige Hinweistext mehr Platz hat, statt noch stärker per Ellipsis
