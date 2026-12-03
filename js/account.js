@@ -418,15 +418,17 @@
       adminLink.style.cssText = 'text-decoration:none;font-size:15.5px;font-weight:500;padding:13px 18px;border-radius:999px;background:#ffffff;color:var(--color-accent-700);border:2px dashed var(--color-accent-300);display:flex;align-items:center;gap:10px';
       adminLink.textContent = 'Kursverwaltung (Admin)';
       navEl.appendChild(adminLink);
-      // js/main.js hat das Mobile-Dropdown schon aus den vorhandenen Links
-      // gebaut, bevor dieser (asynchrone) Admin-Link dazukam — hier nachtragen.
-      const mobileSelect = document.querySelector('.konto-mobile-row select');
-      if (mobileSelect && !mobileSelect.querySelector('[data-admin-link]')) {
-        const opt = document.createElement('option');
-        opt.value = adminLink.getAttribute('href');
-        opt.textContent = adminLink.textContent;
-        opt.dataset.adminLink = 'true';
-        mobileSelect.appendChild(opt);
+      // js/main.js hat die Tabbar/"Mehr"-Liste schon aus den vorhandenen
+      // Links gebaut, bevor dieser (asynchrone) Admin-Link dazukam — hier
+      // in die "Mehr"-Liste nachtragen (vor dem Abmelden-Button).
+      const moreSheet = document.querySelector('.konto-tabbar-more-sheet');
+      if (moreSheet && !moreSheet.querySelector('[data-admin-link]')) {
+        const link = document.createElement('a');
+        link.href = adminLink.getAttribute('href');
+        link.textContent = adminLink.textContent;
+        link.dataset.adminLink = 'true';
+        const logoutBtn = moreSheet.querySelector('[data-logout-btn]');
+        moreSheet.insertBefore(link, logoutBtn);
       }
     }
 

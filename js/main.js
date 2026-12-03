@@ -43,39 +43,93 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Konto-Nav fürs Handy: Dropdown + kompakter Abmelden-Button statt
-  // Profilkarte + langer Button-Liste (siehe .konto-mobile-row in
-  // css/style.css). Die eigentlichen Links bleiben im DOM (für Desktop) —
-  // das Dropdown wird nur aus ihnen abgeleitet, keine doppelte Linkliste.
+  // Konto-Nav fürs Handy: feste Bottom-Tabbar mit den vier wichtigsten
+  // Bereichen + "Mehr" für den Rest, statt Profilkarte + langer Button-Liste
+  // (siehe .konto-tabbar in css/style.css). Die eigentlichen Links bleiben im
+  // DOM (für Desktop) — Tabbar und "Mehr"-Liste werden nur aus ihnen
+  // abgeleitet, keine doppelte Linkliste.
   (function () {
     const dashside = document.querySelector('[data-r="dashside"]');
     const kontoNav = document.querySelector('[data-r="konto-nav"]');
     if (!dashside || !kontoNav) return;
 
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', 'Konto-Bereich wählen');
-    kontoNav.querySelectorAll('a').forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = a.getAttribute('href');
-      opt.textContent = a.textContent;
-      if (a.classList.contains('active')) opt.selected = true;
-      select.appendChild(opt);
-    });
-    select.addEventListener('change', () => { location.href = select.value; });
+    const ICONS = {
+      home: '<path d="M3 9.5 12 3l9 6.5"></path><path d="M5 10.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9.5"></path><path d="M9 21v-6h6v6"></path>',
+      activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>',
+      users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+      user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+      more: '<circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle>'
+    };
+    function iconSvg(name) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+    }
 
+    // Die vier Reiter, die immer sichtbar bleiben — alles andere aus
+    // [data-r="konto-nav"] (inkl. eines später per JS nachgetragenen
+    // Admin-Links, siehe js/account.js) landet automatisch in "Mehr".
+    const PRIMARY = [
+      { href: 'konto', icon: 'home' },
+      { href: 'konto-training', icon: 'activity' },
+      { href: 'konto-kletterpartner-anzeigen', icon: 'users' },
+      { href: 'konto-profil', icon: 'user' }
+    ];
+    const primaryHrefs = PRIMARY.map(p => p.href);
+    const links = Array.from(kontoNav.querySelectorAll('a'));
+    const moreLinks = links.filter(a => primaryHrefs.indexOf(a.getAttribute('href')) === -1);
+
+    const bar = document.createElement('nav');
+    bar.className = 'konto-tabbar';
+    bar.setAttribute('aria-label', 'Konto-Navigation');
+
+    PRIMARY.forEach(p => {
+      const a = links.find(x => x.getAttribute('href') === p.href);
+      if (!a) return;
+      const item = document.createElement('a');
+      item.className = 'konto-tabbar-item';
+      item.href = p.href;
+      if (a.classList.contains('active')) item.setAttribute('aria-current', 'page');
+      item.innerHTML = iconSvg(p.icon) + '<span>' + a.textContent + '</span>';
+      bar.appendChild(item);
+    });
+
+    const sheet = document.createElement('div');
+    sheet.className = 'konto-tabbar-more-sheet';
+    moreLinks.forEach(a => {
+      const link = document.createElement('a');
+      link.href = a.getAttribute('href');
+      link.textContent = a.textContent;
+      if (a.classList.contains('active')) link.setAttribute('aria-current', 'page');
+      sheet.appendChild(link);
+    });
     const logoutBtn = document.createElement('button');
     logoutBtn.type = 'button';
     logoutBtn.setAttribute('data-logout-btn', '');
     logoutBtn.textContent = 'Abmelden';
+    sheet.appendChild(logoutBtn);
 
-    const row = document.createElement('div');
-    row.className = 'konto-mobile-row';
-    row.appendChild(select);
-    row.appendChild(logoutBtn);
-    // Vor die Nav einfügen (nicht als allererstes Kind), damit die
-    // Profilkarte davor ihr :first-child-Selektor in der mobilen CSS-Regel
-    // behält und nicht stattdessen diese neue Zeile trifft.
-    dashside.insertBefore(row, kontoNav);
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'konto-tabbar-item';
+    moreBtn.setAttribute('aria-haspopup', 'true');
+    moreBtn.setAttribute('aria-expanded', 'false');
+    if (moreLinks.some(a => a.classList.contains('active'))) moreBtn.setAttribute('aria-current', 'page');
+    moreBtn.innerHTML = iconSvg('more') + '<span>Mehr</span>';
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = sheet.classList.toggle('open');
+      moreBtn.setAttribute('aria-expanded', String(isOpen));
+    });
+    document.addEventListener('click', (e) => {
+      if (sheet.classList.contains('open') && !sheet.contains(e.target) && e.target !== moreBtn) {
+        sheet.classList.remove('open');
+        moreBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    bar.appendChild(moreBtn);
+
+    document.body.classList.add('has-konto-tabbar');
+    document.body.appendChild(sheet);
+    document.body.appendChild(bar);
   })();
 
   // Dezenter Hinweis auf lokale Speicherung (kein Cookie-Consent-Banner,
