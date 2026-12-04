@@ -18,6 +18,17 @@
 <meta name="theme-color" content="#114A7A">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
+<style>
+  .chip { cursor:pointer; font:inherit; font-size:14.5px; font-weight:500; padding:9px 17px; border-radius:999px; border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); }
+  .chip[data-active="true"] { border-color: var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-800); }
+  #filterExtra { display:flex; }
+  #filterToggle { display:none; }
+  @media (max-width: 640px) {
+    #filterToggle { display:inline-flex; }
+    #filterExtra { display:none; }
+    #filterExtra[data-open="true"] { display:flex; }
+  }
+</style>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -125,100 +136,133 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:44px 28px 0">
+      <div style="background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 30px;display:flex;flex-direction:column;gap:18px">
+        <div style="background:#ffffff;border-radius:999px;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-sm)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent)" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="lexSearch" aria-label="Lexikon durchsuchen" placeholder="Suche nach Begriff: Crimp, Fangstoß, Maximalkraft …" style="flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:16.5px;color:var(--color-text);padding:11px 0">
+          <button type="button" id="filterToggle" aria-label="Filter anzeigen" aria-expanded="false" aria-controls="filterExtra" style="cursor:pointer;flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--color-surface);color:var(--color-accent-800);align-items:center;justify-content:center">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M7 12h10M10 19h4"></path></svg>
+          </button>
+          <button type="button" id="lexClear" aria-label="Filter zurücksetzen" style="cursor:pointer;flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--color-surface);color:var(--color-accent-800);display:flex;align-items:center;justify-content:center">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
+        </div>
+        <div id="filterExtra" style="flex-wrap:wrap;gap:10px;align-items:center">
+        <button type="button" class="chip cat-chip" data-cat="alle" data-active="true">Alle</button>
+        <button type="button" class="chip cat-chip" data-cat="bewegung">Bewegung & Griffe</button>
+        <button type="button" class="chip cat-chip" data-cat="sicherung">Sicherungstechnik & Material</button>
+        <button type="button" class="chip cat-chip" data-cat="stil">Stil & Begehung</button>
+        <button type="button" class="chip cat-chip" data-cat="grade">Grade & Systeme</button>
+        <button type="button" class="chip cat-chip" data-cat="training">Training & Methodik</button>
+        <button type="button" class="chip cat-chip" data-cat="ausruestung">Ausrüstung</button>
+        </div>
+      </div>
+      <p id="lexResultLabel" style="margin:20px 0 0;font-size:15.5px;font-weight:600;opacity:0.65">61 Begriffe</p>
+      <div id="lexNoResults" hidden style="margin-top:16px;background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:40px 36px;text-align:center">
+        <h3 style="margin:0 0 8px;font-size:22px">Dazu haben wir noch nichts</h3>
+        <p style="margin:0 0 18px;font-size:15.5px;opacity:0.8">Setz die Filter zurück oder schreib uns, welcher Begriff dir fehlt.</p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+          <button type="button" id="lexClear2" class="btn btn-primary" style="font-size:14.5px;padding:11px 20px">Filter zurücksetzen</button>
+          <a href="kontakt" class="btn btn-secondary" style="font-size:14.5px;padding:11px 20px">Begriff vorschlagen</a>
+        </div>
+      </div>
+    </section>
+
+    <section data-r="pad" data-cat-section="bewegung" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Bewegung & Griffe</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-crimp" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-crimp" class="hover-border" data-term-card data-cat="bewegung" data-search="crimp ein crimp ist eine kleine, meist scharfkantige griffleiste, auf der nur die fingerspitzen bzw. die vorderen fingerglieder platz finden." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Crimp</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Crimp ist eine kleine, meist scharfkantige Griffleiste, auf der nur die Fingerspitzen bzw. die vorderen Fingerglieder Platz finden.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-halfcrimp" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-halfcrimp" class="hover-border" data-term-card data-cat="bewegung" data-search="halfcrimp (halbgriff) beim halfcrimp stehen die finger im rechten winkel auf dem griff, der daumen liegt locker an oder bleibt frei, ohne zusätzlich aufzuliegen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Halfcrimp (Halbgriff)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Halfcrimp stehen die Finger im rechten Winkel auf dem Griff, der Daumen liegt locker an oder bleibt frei, ohne zusätzlich aufzuliegen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-fullcrimp" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-fullcrimp" class="hover-border" data-term-card data-cat="bewegung" data-search="fullcrimp (vollgriff) beim fullcrimp wird der daumen zusätzlich über den zeigefinger gelegt, was mehr haltekraft erzeugt, aber auch mehr zug auf die ringbänder der finger bringt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Fullcrimp (Vollgriff)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Fullcrimp wird der Daumen zusätzlich über den Zeigefinger gelegt, was mehr Haltekraft erzeugt, aber auch mehr Zug auf die Ringbänder der Finger bringt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-offener-griff" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-offener-griff" class="hover-border" data-term-card data-cat="bewegung" data-search="offener griff (open hand) beim offenen griff liegen die finger gestreckter und flacher auf dem griff auf als beim crimpen, mit deutlich weniger abwinkelung in den fingerendgliedern." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Offener Griff (Open Hand)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim offenen Griff liegen die Finger gestreckter und flacher auf dem Griff auf als beim Crimpen, mit deutlich weniger Abwinkelung in den Fingerendgliedern.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-sloper" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-sloper" class="hover-border" data-term-card data-cat="bewegung" data-search="sloper ein sloper ist ein runder, kantenloser griff, der nicht durch fingerkraft, sondern fast ausschließlich über reibung und körperspannung gehalten wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Sloper</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Sloper ist ein runder, kantenloser Griff, der nicht durch Fingerkraft, sondern fast ausschließlich über Reibung und Körperspannung gehalten wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-pinch" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-pinch" class="hover-border" data-term-card data-cat="bewegung" data-search="pinch beim pinch wird ein griff zwischen daumen und den restlichen fingern zusammengedrückt, ähnlich einer zange." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Pinch</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Pinch wird ein Griff zwischen Daumen und den restlichen Fingern zusammengedrückt, ähnlich einer Zange.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-gaston" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-gaston" class="hover-border" data-term-card data-cat="bewegung" data-search="gaston beim gaston zeigt die handfläche nach außen, der griff wird mit hohem ellbogen seitlich auseinandergedrückt statt zu sich herangezogen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Gaston</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Gaston zeigt die Handfläche nach außen, der Griff wird mit hohem Ellbogen seitlich auseinandergedrückt statt zu sich herangezogen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-sidepull" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-sidepull" class="hover-border" data-term-card data-cat="bewegung" data-search="sidepull ein sidepull ist ein seitlich ausgerichteter griff, an dem seitwärts statt nach unten gezogen wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Sidepull</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Sidepull ist ein seitlich ausgerichteter Griff, an dem seitwärts statt nach unten gezogen wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-undercling" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-undercling" class="hover-border" data-term-card data-cat="bewegung" data-search="undercling ein undercling wird von unten gegriffen, die zugrichtung verläuft nach oben statt nach unten." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Undercling</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Undercling wird von unten gegriffen, die Zugrichtung verläuft nach oben statt nach unten.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-heelhook" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-heelhook" class="hover-border" data-term-card data-cat="bewegung" data-search="heelhook (fersenhook) beim heelhook wird die ferse aktiv in einen tritt oder an ein volumen gehakt, um zugkraft aufzubauen und die arme zu entlasten." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Heelhook (Fersenhook)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Heelhook wird die Ferse aktiv in einen Tritt oder an ein Volumen gehakt, um Zugkraft aufzubauen und die Arme zu entlasten.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-toehook" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-toehook" class="hover-border" data-term-card data-cat="bewegung" data-search="toehook (zehenhook) beim toehook wird die fußspitze bzw. der fußrücken hinter einen vorsprung oder ein volumen gehakt, meist zur stabilisierung bei seitlichen oder überhängenden bewegungen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Toehook (Zehenhook)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Toehook wird die Fußspitze bzw. der Fußrücken hinter einen Vorsprung oder ein Volumen gehakt, meist zur Stabilisierung bei seitlichen oder überhängenden Bewegungen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-kneebar" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-kneebar" class="hover-border" data-term-card data-cat="bewegung" data-search="kneebar ein kneebar entsteht, wenn das knie zwischen einem tritt und einer gegenüberliegenden struktur (wand oder volumen) eingeklemmt wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Kneebar</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Kneebar entsteht, wenn das Knie zwischen einem Tritt und einer gegenüberliegenden Struktur (Wand oder Volumen) eingeklemmt wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-dyno" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-dyno" class="hover-border" data-term-card data-cat="bewegung" data-search="dyno (dynamischer zug) ein dyno ist ein dynamischer, meist beidhändiger sprung zu einem entfernten griff, bei dem der körper kurzzeitig komplett von der wand abhebt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Dyno (dynamischer Zug)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Dyno ist ein dynamischer, meist beidhändiger Sprung zu einem entfernten Griff, bei dem der Körper kurzzeitig komplett von der Wand abhebt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-deadpoint" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-deadpoint" class="hover-border" data-term-card data-cat="bewegung" data-search="deadpoint ein deadpoint ist ein kontrollierter dynamischer zug, bei dem der zielgriff genau am höchsten, kurzzeitig schwerelosen punkt der bewegung gegriffen wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Deadpoint</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Deadpoint ist ein kontrollierter dynamischer Zug, bei dem der Zielgriff genau am höchsten, kurzzeitig schwerelosen Punkt der Bewegung gegriffen wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-flag" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-flag" class="hover-border" data-term-card data-cat="bewegung" data-search="flag (flagging) beim flagging wird ein bein ohne trittkontakt seitlich ausgestreckt, um den körper als gegengewicht zu balancieren." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Flag (Flagging)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Flagging wird ein Bein ohne Trittkontakt seitlich ausgestreckt, um den Körper als Gegengewicht zu balancieren.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-mantle" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-mantle" class="hover-border" data-term-card data-cat="bewegung" data-search="mantle (mantling) beim mantle drückt man sich über einen absatz oder eine kante nach oben, ähnlich der bewegung beim aussteigen aus einem schwimmbecken." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Mantle (Mantling)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Mantle drückt man sich über einen Absatz oder eine Kante nach oben, ähnlich der Bewegung beim Aussteigen aus einem Schwimmbecken.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-topout" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-topout" class="hover-border" data-term-card data-cat="bewegung" data-search="topout (top-out) als topout bezeichnet man den ausstieg über die oberste kante eines boulders, meist ohne seil und oft mit einer mantle-ähnlichen bewegung." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Topout (Top-Out)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Als Topout bezeichnet man den Ausstieg über die oberste Kante eines Boulders, meist ohne Seil und oft mit einer Mantle-ähnlichen Bewegung.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-crux" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-crux" class="hover-border" data-term-card data-cat="bewegung" data-search="crux die crux ist die schwierigste einzelstelle oder bewegungssequenz einer route oder eines boulders." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Crux</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Die Crux ist die schwierigste Einzelstelle oder Bewegungssequenz einer Route oder eines Boulders.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-pump" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-pump" class="hover-border" data-term-card data-cat="bewegung" data-search="pump pump bezeichnet die vorübergehende übersäuerung der unterarmmuskulatur durch anhaltende belastung — die unterarme fühlen sich prall und kraftlos an." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Pump</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Pump bezeichnet die vorübergehende Übersäuerung der Unterarmmuskulatur durch anhaltende Belastung — die Unterarme fühlen sich prall und kraftlos an.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -226,60 +270,60 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" data-cat-section="sicherung" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Sicherungstechnik & Material</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-halbautomat" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-halbautomat" class="hover-border" data-term-card data-cat="sicherung" data-search="halbautomat ein halbautomat ist ein sicherungsgerät mit zusätzlicher mechanischer blockierfunktion, die bei einem plötzlichen, schnellen seilzug unterstützend greift." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Halbautomat</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Halbautomat ist ein Sicherungsgerät mit zusätzlicher mechanischer Blockierfunktion, die bei einem plötzlichen, schnellen Seilzug unterstützend greift.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-tube" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-tube" class="hover-border" data-term-card data-cat="sicherung" data-search="tube (tuber) ein tube ist ein einfaches sicherungsgerät ohne mechanische blockierung, das die bremswirkung allein durch seilumlenkung und reibung erzeugt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Tube (Tuber)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Tube ist ein einfaches Sicherungsgerät ohne mechanische Blockierung, das die Bremswirkung allein durch Seilumlenkung und Reibung erzeugt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-fangstoss" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-fangstoss" class="hover-border" data-term-card data-cat="sicherung" data-search="fangstoß der fangstoß ist die kraft, die beim abfangen eines sturzes auf kletternde, sicherungskette und seil wirkt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Fangstoß</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Fangstoß ist die Kraft, die beim Abfangen eines Sturzes auf Kletternde, Sicherungskette und Seil wirkt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-umlenker" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-umlenker" class="hover-border" data-term-card data-cat="sicherung" data-search="umlenker ein umlenker ist ein fixierter punkt am ende einer route, meist aus zwei haken mit ring oder karabiner, über den das seil zum ablassen oder abseilen umgelenkt wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Umlenker</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Umlenker ist ein fixierter Punkt am Ende einer Route, meist aus zwei Haken mit Ring oder Karabiner, über den das Seil zum Ablassen oder Abseilen umgelenkt wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-expressschlinge" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-expressschlinge" class="hover-border" data-term-card data-cat="sicherung" data-search="expressschlinge (exe) eine expressschlinge (kurz „exe“) besteht aus zwei karabinern, verbunden durch eine kurze, feste schlinge, und wird im vorstieg genutzt, um das seil in die zwischensicherungen einzuhängen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Expressschlinge (Exe)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Eine Expressschlinge (kurz „Exe“) besteht aus zwei Karabinern, verbunden durch eine kurze, feste Schlinge, und wird im Vorstieg genutzt, um das Seil in die Zwischensicherungen einzuhängen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-standplatz" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-standplatz" class="hover-border" data-term-card data-cat="sicherung" data-search="standplatz ein standplatz ist eine gesicherte position an fixpunkten, an der eine seilschaft beim mehrseillängenklettern halt macht, um den nächsten abschnitt zu sichern." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Standplatz</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Standplatz ist eine gesicherte Position an Fixpunkten, an der eine Seilschaft beim Mehrseillängenklettern Halt macht, um den nächsten Abschnitt zu sichern.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-partnercheck" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-partnercheck" class="hover-border" data-term-card data-cat="sicherung" data-search="partnercheck beim partnercheck kontrollieren sich kletterpartner*innen gegenseitig gurt, anseilknoten, sicherungsgerät und karabiner, bevor es losgeht." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Partnercheck</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beim Partnercheck kontrollieren sich Kletterpartner*innen gegenseitig Gurt, Anseilknoten, Sicherungsgerät und Karabiner, bevor es losgeht.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-bremshand" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-bremshand" class="hover-border" data-term-card data-cat="sicherung" data-search="bremshand die bremshand ist die hand am bremsstrang des seils, die beim sichern niemals komplett geöffnet werden darf." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Bremshand</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Die Bremshand ist die Hand am Bremsstrang des Seils, die beim Sichern niemals komplett geöffnet werden darf.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-achterknoten" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-achterknoten" class="hover-border" data-term-card data-cat="sicherung" data-search="achterknoten der achterknoten ist der weltweit verbreitete standardknoten zum anseilen am klettergurt, benannt nach seiner form." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Achterknoten</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Achterknoten ist der weltweit verbreitete Standardknoten zum Anseilen am Klettergurt, benannt nach seiner Form.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-prusik" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-prusik" class="hover-border" data-term-card data-cat="sicherung" data-search="prusik der prusik ist ein reibungsknoten aus einer dünnen reepschnur um das hauptseil, der sich unter zug selbst blockiert, sich unbelastet aber verschieben lässt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Prusik</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Prusik ist ein Reibungsknoten aus einer dünnen Reepschnur um das Hauptseil, der sich unter Zug selbst blockiert, sich unbelastet aber verschieben lässt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-hms-karabiner" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-hms-karabiner" class="hover-border" data-term-card data-cat="sicherung" data-search="hms-karabiner ein hms-karabiner ist ein birnenförmiger karabiner mit verschlusssicherung, dessen breite form speziell für den halbmastwurf (daher „hms“) geeignet ist." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">HMS-Karabiner</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein HMS-Karabiner ist ein birnenförmiger Karabiner mit Verschlusssicherung, dessen breite Form speziell für den Halbmastwurf (daher „HMS“) geeignet ist.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -287,35 +331,35 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" data-cat-section="stil" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Stil & Begehung</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-beta" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-beta" class="hover-border" data-term-card data-cat="stil" data-search="beta beta bezeichnet insider-informationen zur bewegungslösung einer route oder eines boulders — welche griffe, in welcher reihenfolge, mit welcher technik." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Beta</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Beta bezeichnet Insider-Informationen zur Bewegungslösung einer Route oder eines Boulders — welche Griffe, in welcher Reihenfolge, mit welcher Technik.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-onsight" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-onsight" class="hover-border" data-term-card data-cat="stil" data-search="onsight ein onsight ist der durchstieg einer route im allerersten versuch, komplett ohne vorherige informationen — kein beta, keine beobachtung anderer kletternder." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Onsight</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Onsight ist der Durchstieg einer Route im allerersten Versuch, komplett ohne vorherige Informationen — kein Beta, keine Beobachtung anderer Kletternder.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-flash" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-flash" class="hover-border" data-term-card data-cat="stil" data-search="flash ein flash ist der durchstieg einer route im ersten versuch — allerdings mit vorherigem beta, etwa durch zuschauen oder erklärung." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Flash</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Flash ist der Durchstieg einer Route im ersten Versuch — allerdings mit vorherigem Beta, etwa durch Zuschauen oder Erklärung.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-rotpunkt" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-rotpunkt" class="hover-border" data-term-card data-cat="stil" data-search="rotpunkt rotpunkt bezeichnet den fehlerfreien durchstieg einer route von unten bis oben ohne sturz oder hängen im seil — nach vorherigem üben einzelner stellen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Rotpunkt</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Rotpunkt bezeichnet den fehlerfreien Durchstieg einer Route von unten bis oben ohne Sturz oder Hängen im Seil — nach vorherigem Üben einzelner Stellen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-projektieren" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-projektieren" class="hover-border" data-term-card data-cat="stil" data-search="projektieren projektieren bedeutet, gezielt und wiederholt an einer einzelnen, meist sehr schweren route oder einem boulder über mehrere sessions hinweg zu arbeiten." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Projektieren</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Projektieren bedeutet, gezielt und wiederholt an einer einzelnen, meist sehr schweren Route oder einem Boulder über mehrere Sessions hinweg zu arbeiten.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-ausbouldern" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-ausbouldern" class="hover-border" data-term-card data-cat="stil" data-search="ausbouldern ausbouldern heißt, einzelne schwierige stellen einer route isoliert am seil zu üben, bevor man sie im zusammenhang von unten klettert." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Ausbouldern</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ausbouldern heißt, einzelne schwierige Stellen einer Route isoliert am Seil zu üben, bevor man sie im Zusammenhang von unten klettert.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -323,30 +367,30 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" data-cat-section="grade" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Grade & Systeme</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-fb-skala" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-fb-skala" class="hover-border" data-term-card data-cat="grade" data-search="fb-skala (fontainebleau-skala) die fb-skala ist eine schwierigkeitsskala für boulder, benannt nach dem französischen klettergebiet fontainebleau, und in kletterhallen weltweit verbreitet." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Fb-Skala (Fontainebleau-Skala)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Die Fb-Skala ist eine Schwierigkeitsskala für Boulder, benannt nach dem französischen Klettergebiet Fontainebleau, und in Kletterhallen weltweit verbreitet.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-v-skala" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-v-skala" class="hover-border" data-term-card data-cat="grade" data-search="v-skala die v-skala ist eine vor allem in den usa verbreitete schwierigkeitsskala für boulder, die von v0 bis v17 reicht." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">V-Skala</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Die V-Skala ist eine vor allem in den USA verbreitete Schwierigkeitsskala für Boulder, die von V0 bis V17 reicht.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-uiaa-skala" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-uiaa-skala" class="hover-border" data-term-card data-cat="grade" data-search="uiaa-skala die uiaa-skala ist eine schwierigkeitsskala für routen im seilklettern, vor allem im deutschsprachigen raum verbreitet, und reicht von i (sehr leicht) bis xii+ (extrem schwer)." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">UIAA-Skala</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Die UIAA-Skala ist eine Schwierigkeitsskala für Routen im Seilklettern, vor allem im deutschsprachigen Raum verbreitet, und reicht von I (sehr leicht) bis XII+ (extrem schwer).</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-ape-index" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-ape-index" class="hover-border" data-term-card data-cat="grade" data-search="ape-index (affen-index) der ape-index beschreibt das verhältnis von armspannweite zu körpergröße — ein positiver wert bedeutet, dass die spannweite größer ist als die eigene körpergröße." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Ape-Index (Affen-Index)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Ape-Index beschreibt das Verhältnis von Armspannweite zu Körpergröße — ein positiver Wert bedeutet, dass die Spannweite größer ist als die eigene Körpergröße.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-gradtabelle" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-gradtabelle" class="hover-border" data-term-card data-cat="grade" data-search="gradtabelle: boulder- und routen-grade im vergleich eine übersichtstabelle, die gängige boulder- und routen-schwierigkeitsskalen einander gegenüberstellt — als grobe orientierung, nicht als exakte umrechnung." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Gradtabelle: Boulder- und Routen-Grade im Vergleich</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Eine Übersichtstabelle, die gängige Boulder- und Routen-Schwierigkeitsskalen einander gegenüberstellt — als grobe Orientierung, nicht als exakte Umrechnung.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -354,65 +398,65 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" data-cat-section="training" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Training & Methodik</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-maximalkraft" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-maximalkraft" class="hover-border" data-term-card data-cat="training" data-search="maximalkraft maximalkraft ist die größte kraft, die ein muskel oder eine muskelgruppe bei einer einzelnen willkürlichen kontraktion aufbringen kann." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Maximalkraft</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Maximalkraft ist die größte Kraft, die ein Muskel oder eine Muskelgruppe bei einer einzelnen willkürlichen Kontraktion aufbringen kann.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-kraftausdauer" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-kraftausdauer" class="hover-border" data-term-card data-cat="training" data-search="kraftausdauer (ausdauerkraft) kraftausdauer — teils auch ausdauerkraft genannt — ist die fähigkeit, eine kraftleistung über einen längeren zeitraum oder über viele wiederholungen aufrechtzuerhalten, ohne vorzeitig zu ermüden." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Kraftausdauer (Ausdauerkraft)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Kraftausdauer — teils auch Ausdauerkraft genannt — ist die Fähigkeit, eine Kraftleistung über einen längeren Zeitraum oder über viele Wiederholungen aufrechtzuerhalten, ohne vorzeitig zu ermüden.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-schnellkraft" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-schnellkraft" class="hover-border" data-term-card data-cat="training" data-search="schnellkraft schnellkraft ist die fähigkeit, in möglichst kurzer zeit einen möglichst hohen kraftimpuls zu erzeugen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Schnellkraft</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Schnellkraft ist die Fähigkeit, in möglichst kurzer Zeit einen möglichst hohen Kraftimpuls zu erzeugen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-fingerkraft" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-fingerkraft" class="hover-border" data-term-card data-cat="training" data-search="fingerkraft fingerkraft bezeichnet die fähigkeit der finger- und unterarmmuskulatur, gewicht über kleine kontaktflächen zu halten." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Fingerkraft</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Fingerkraft bezeichnet die Fähigkeit der Finger- und Unterarmmuskulatur, Gewicht über kleine Kontaktflächen zu halten.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-koerperspannung" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-koerperspannung" class="hover-border" data-term-card data-cat="training" data-search="körperspannung körperspannung ist die aktive anspannung von rumpf-, hüft- und schultermuskulatur, die den körper beim klettern stabil an der wand hält." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Körperspannung</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Körperspannung ist die aktive Anspannung von Rumpf-, Hüft- und Schultermuskulatur, die den Körper beim Klettern stabil an der Wand hält.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-antagonistentraining" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-antagonistentraining" class="hover-border" data-term-card data-cat="training" data-search="antagonistentraining antagonistentraining bezeichnet gezieltes training der muskelgruppen, die beim klettern selbst kaum beansprucht werden — vor allem streckmuskulatur in schulter, ellbogen und fingern." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Antagonistentraining</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Antagonistentraining bezeichnet gezieltes Training der Muskelgruppen, die beim Klettern selbst kaum beansprucht werden — vor allem Streckmuskulatur in Schulter, Ellbogen und Fingern.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-fingerboard" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-fingerboard" class="hover-border" data-term-card data-cat="training" data-search="fingerboard (hangboard) ein fingerboard (auch hangboard) ist ein trainingsbrett mit unterschiedlich großen leisten und löchern, an dem gezielt fingerkraft trainiert wird, ohne klettern zu müssen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Fingerboard (Hangboard)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Fingerboard (auch Hangboard) ist ein Trainingsbrett mit unterschiedlich großen Leisten und Löchern, an dem gezielt Fingerkraft trainiert wird, ohne klettern zu müssen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-campusboard-training" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-campusboard-training" class="hover-border" data-term-card data-cat="training" data-search="campusboard-training campusboard-training ist explosives training an einem brett mit leisten, bei dem ausschließlich mit den armen und ohne füße dynamisch zwischen griffen gewechselt wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Campusboard-Training</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Campusboard-Training ist explosives Training an einem Brett mit Leisten, bei dem ausschließlich mit den Armen und ohne Füße dynamisch zwischen Griffen gewechselt wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-periodisierung" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-periodisierung" class="hover-border" data-term-card data-cat="training" data-search="periodisierung periodisierung bedeutet, training systematisch in phasen mit unterschiedlichen schwerpunkten zu gliedern, statt dauerhaft gleich zu trainieren." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Periodisierung</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Periodisierung bedeutet, Training systematisch in Phasen mit unterschiedlichen Schwerpunkten zu gliedern, statt dauerhaft gleich zu trainieren.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-regeneration" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-regeneration" class="hover-border" data-term-card data-cat="training" data-search="regeneration regeneration bezeichnet die erholungsphase, in der sich muskulatur, sehnen und nervensystem nach einer trainingsbelastung anpassen und erholen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Regeneration</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Regeneration bezeichnet die Erholungsphase, in der sich Muskulatur, Sehnen und Nervensystem nach einer Trainingsbelastung anpassen und erholen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-deload" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-deload" class="hover-border" data-term-card data-cat="training" data-search="deload (entlastungswoche) ein deload ist eine bewusst eingeplante phase mit reduziertem trainingsumfang oder reduzierter intensität, meist für ein bis zwei wochen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Deload (Entlastungswoche)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Deload ist eine bewusst eingeplante Phase mit reduziertem Trainingsumfang oder reduzierter Intensität, meist für ein bis zwei Wochen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-aufwaermen" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-aufwaermen" class="hover-border" data-term-card data-cat="training" data-search="aufwärmen (warm-up) aufwärmen bereitet muskulatur, sehnen und kreislauf gezielt auf die bevorstehende kletterbelastung vor, meist über leichtes klettern an großen griffen und steigende intensität." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Aufwärmen (Warm-up)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Aufwärmen bereitet Muskulatur, Sehnen und Kreislauf gezielt auf die bevorstehende Kletterbelastung vor, meist über leichtes Klettern an großen Griffen und steigende Intensität.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -420,45 +464,45 @@
       </div>
     </section>
 
-    <section data-r="pad" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+    <section data-r="pad" data-cat-section="ausruestung" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
       <h2 style="margin:0 0 20px;font-size:28px">Ausrüstung</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
-        <a href="lexikon-chalk" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-chalk" class="hover-border" data-term-card data-cat="ausruestung" data-search="chalk chalk ist ein magnesiumcarbonat-pulver, das handschweiß bindet und dadurch die reibung zwischen haut und griff erhöht." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Chalk</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Chalk ist ein Magnesiumcarbonat-Pulver, das Handschweiß bindet und dadurch die Reibung zwischen Haut und Griff erhöht.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-chalkbag" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-chalkbag" class="hover-border" data-term-card data-cat="ausruestung" data-search="chalkbag ein chalkbag ist ein kleiner beutel, der griffbereit am gurt oder separat an der hüfte getragen wird und chalk während des kletterns aufnimmt." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Chalkbag</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Chalkbag ist ein kleiner Beutel, der griffbereit am Gurt oder separat an der Hüfte getragen wird und Chalk während des Kletterns aufnimmt.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-crashpad" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-crashpad" class="hover-border" data-term-card data-cat="ausruestung" data-search="crashpad (bouldermatte) ein crashpad ist eine transportable, gepolsterte matte, die beim bouldern unter dem boulder ausgelegt wird, um stürze abzufedern." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Crashpad (Bouldermatte)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Crashpad ist eine transportable, gepolsterte Matte, die beim Bouldern unter dem Boulder ausgelegt wird, um Stürze abzufedern.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-kletterschuh" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-kletterschuh" class="hover-border" data-term-card data-cat="ausruestung" data-search="kletterschuh ein kletterschuh ist speziell für reibung und präzision konzipiert, mit klebfähiger gummisohle und meist enger, formender passform." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Kletterschuh</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Kletterschuh ist speziell für Reibung und Präzision konzipiert, mit klebfähiger Gummisohle und meist enger, formender Passform.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-klettergurt" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-klettergurt" class="hover-border" data-term-card data-cat="ausruestung" data-search="klettergurt der klettergurt wird um hüfte und oberschenkel getragen und stellt über anseilschlaufe und sicherungsgerät die verbindung zum seil her." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Klettergurt</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Klettergurt wird um Hüfte und Oberschenkel getragen und stellt über Anseilschlaufe und Sicherungsgerät die Verbindung zum Seil her.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-einfachseil" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-einfachseil" class="hover-border" data-term-card data-cat="ausruestung" data-search="einfachseil ein einfachseil wird allein, nicht im doppelstrang, geklettert und ist der standard beim sportklettern in halle und an kurzen routen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Einfachseil</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Einfachseil wird allein, nicht im Doppelstrang, geklettert und ist der Standard beim Sportklettern in Halle und an kurzen Routen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-halbseil" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-halbseil" class="hover-border" data-term-card data-cat="ausruestung" data-search="halbseil ein halbseil ist ein dünneres kletterseil, das im doppelstrang — also mit zwei separaten seilsträngen — geklettert wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Halbseil</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Ein Halbseil ist ein dünneres Kletterseil, das im Doppelstrang — also mit zwei separaten Seilsträngen — geklettert wird.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
-        <a href="lexikon-helm" class="hover-border" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+        <a href="lexikon-helm" class="hover-border" data-term-card data-cat="ausruestung" data-search="helm der kletterhelm schützt gegen stein- und gegenstandsschlag sowie gegen kopfverletzungen bei stürzen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Helm</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Der Kletterhelm schützt gegen Stein- und Gegenstandsschlag sowie gegen Kopfverletzungen bei Stürzen.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
@@ -541,5 +585,61 @@
 <script src="js/qualifikationen-data.js"></script>
 <script src="js/main.js"></script>
 <script src="js/account.js?v=20261106"></script>
+<script>
+(function(){
+  var cards = Array.from(document.querySelectorAll('[data-term-card]'));
+  var sections = Array.from(document.querySelectorAll('[data-cat-section]'));
+  var search = document.getElementById('lexSearch');
+  var catChips = Array.from(document.querySelectorAll('.cat-chip'));
+  var resultLabel = document.getElementById('lexResultLabel');
+  var noResults = document.getElementById('lexNoResults');
+  var cat = 'alle';
+
+  function apply() {
+    var q = (search.value || '').trim().toLowerCase();
+    var visible = 0;
+    var visibleByCat = {};
+    cards.forEach(function(card) {
+      var show = (cat === 'alle' || card.dataset.cat === cat) && (!q || card.dataset.search.indexOf(q) > -1);
+      card.style.display = show ? '' : 'none';
+      if (show) {
+        visible++;
+        visibleByCat[card.dataset.cat] = (visibleByCat[card.dataset.cat] || 0) + 1;
+      }
+    });
+    sections.forEach(function(sec) {
+      sec.hidden = !visibleByCat[sec.dataset.catSection];
+    });
+    resultLabel.textContent = visible + (visible === 1 ? ' Begriff' : ' Begriffe');
+    noResults.hidden = visible !== 0;
+  }
+
+  search.addEventListener('input', apply);
+  catChips.forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      cat = chip.dataset.cat;
+      catChips.forEach(function(c) { c.dataset.active = String(c === chip); });
+      apply();
+    });
+  });
+
+  function reset() {
+    search.value = '';
+    cat = 'alle';
+    catChips.forEach(function(c) { c.dataset.active = String(c.dataset.cat === 'alle'); });
+    apply();
+  }
+  document.getElementById('lexClear').addEventListener('click', reset);
+  document.getElementById('lexClear2').addEventListener('click', reset);
+
+  var filterToggle = document.getElementById('filterToggle');
+  var filterExtra = document.getElementById('filterExtra');
+  filterToggle.addEventListener('click', function() {
+    var open = filterExtra.dataset.open === 'true';
+    filterExtra.dataset.open = String(!open);
+    filterToggle.setAttribute('aria-expanded', String(!open));
+  });
+})();
+</script>
 </body>
 </html>
