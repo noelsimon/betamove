@@ -52,6 +52,12 @@
     <loc>https://betamove.de/datenschutz</loc>
   </url>
   <url>
+    <loc>https://betamove.de/einzelstunden-buchung</loc>
+  </url>
+  <url>
+    <loc>https://betamove.de/funktionen</loc>
+  </url>
+  <url>
     <loc>https://betamove.de/impressum</loc>
   </url>
   <url>
@@ -61,25 +67,19 @@
     <loc>https://betamove.de/kontakt</loc>
   </url>
   <url>
-    <loc>https://betamove.de/konto-lernen</loc>
-  </url>
-  <url>
-    <loc>https://betamove.de/konto-profil</loc>
-  </url>
-  <url>
-    <loc>https://betamove.de/konto-qualifikationen</loc>
-  </url>
-  <url>
-    <loc>https://betamove.de/konto</loc>
-  </url>
-  <url>
     <loc>https://betamove.de/kurse/</loc>
   </url>
   <url>
-    <loc>https://betamove.de/login</loc>
+    <loc>https://betamove.de/pruefung-mehrseillaengen</loc>
+  </url>
+  <url>
+    <loc>https://betamove.de/pruefung-naturfels</loc>
   </url>
   <url>
     <loc>https://betamove.de/pruefung-sicherungsschein</loc>
+  </url>
+  <url>
+    <loc>https://betamove.de/pruefung-sturztraining</loc>
   </url>
   <url>
     <loc>https://betamove.de/quiz-fels</loc>

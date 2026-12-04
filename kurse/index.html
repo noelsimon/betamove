@@ -327,7 +327,35 @@
     filterToggle.setAttribute('aria-expanded', String(!open));
   });
 
-  window.BM_COURSES_READY.then(renderList);
+  function injectCourseSchema() {
+    try {
+      const upcoming = window.BM_COURSES.filter(c => !c.isPaket && (!c.sortDate || c.sortDate >= todayIso));
+      if (!upcoming.length) return;
+      const items = upcoming.slice(0, 30).map(c => {
+        const offerUrl = 'https://betamove.de/' + (c.istEinzelstunden ? 'einzelstunden-buchung' : 'anmeldung') + '?kurs=' + encodeURIComponent(c.id);
+        const instance = {
+          '@type': 'CourseInstance',
+          courseMode: 'Onsite',
+          location: { '@type': 'Place', name: c.ort || 'Leipzig' },
+          offers: { '@type': 'Offer', price: c.price, priceCurrency: 'EUR', url: offerUrl }
+        };
+        if (c.sortDate) instance.startDate = c.sortDate;
+        return {
+          '@type': 'Course',
+          name: c.title,
+          description: c.teaser || c.beschreibung || '',
+          provider: { '@type': 'Organization', name: 'BETAMOVE', sameAs: 'https://betamove.de/' },
+          hasCourseInstance: instance
+        };
+      });
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': items });
+      document.head.appendChild(script);
+    } catch (e) {}
+  }
+
+  window.BM_COURSES_READY.then(() => { renderList(); injectCourseSchema(); });
 })();
 </script>
 </body>
