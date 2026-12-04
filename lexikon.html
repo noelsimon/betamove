@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kletter-Lexikon — Begriffe einfach erklärt — BETAMOVE</title>
-<meta name="description" content="Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training und Ausrüstung einfach erklärt.">
+<meta name="description" content="Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training, Material und Ausrüstung einfach erklärt.">
 <meta property="og:title" content="Kletter-Lexikon — Begriffe einfach erklärt — BETAMOVE">
-<meta property="og:description" content="Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training und Ausrüstung einfach erklärt.">
+<meta property="og:description" content="Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training, Material und Ausrüstung einfach erklärt.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://betamove.de/lexikon">
 <meta property="og:image" content="https://betamove.de/assets-min/og-default.jpg">
@@ -34,7 +34,7 @@
   "@context": "https://schema.org",
   "@type": "DefinedTermSet",
   "name": "BETAMOVE Kletter-Lexikon",
-  "description": "Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training und Ausrüstung einfach erklärt.",
+  "description": "Kletter-Lexikon von BETAMOVE: die wichtigsten Begriffe aus Bewegung, Sicherungstechnik, Stil, Graden, Training, Material und Ausrüstung einfach erklärt.",
   "url": "https://betamove.de/lexikon",
   "hasDefinedTerm": [
     { "@type": "DefinedTerm", "name": "Crimp", "url": "https://betamove.de/lexikon-crimp" },
@@ -90,6 +90,14 @@
     { "@type": "DefinedTerm", "name": "Regeneration", "url": "https://betamove.de/lexikon-regeneration" },
     { "@type": "DefinedTerm", "name": "Deload (Entlastungswoche)", "url": "https://betamove.de/lexikon-deload" },
     { "@type": "DefinedTerm", "name": "Aufwärmen (Warm-up)", "url": "https://betamove.de/lexikon-aufwaermen" },
+    { "@type": "DefinedTerm", "name": "Polyamid (Nylon)", "url": "https://betamove.de/lexikon-polyamid" },
+    { "@type": "DefinedTerm", "name": "Dyneema / Spectra (UHMWPE)", "url": "https://betamove.de/lexikon-dyneema-uhmwpe" },
+    { "@type": "DefinedTerm", "name": "Polyester (PES)", "url": "https://betamove.de/lexikon-polyester" },
+    { "@type": "DefinedTerm", "name": "Aramid (z. B. Kevlar, Technora)", "url": "https://betamove.de/lexikon-aramid" },
+    { "@type": "DefinedTerm", "name": "Kernmantel (Kernmantelkonstruktion)", "url": "https://betamove.de/lexikon-kernmantel" },
+    { "@type": "DefinedTerm", "name": "Aluminium (z. B. 7075-T6)", "url": "https://betamove.de/lexikon-aluminium-klettern" },
+    { "@type": "DefinedTerm", "name": "Stahl &amp; Edelstahl", "url": "https://betamove.de/lexikon-stahl-edelstahl" },
+    { "@type": "DefinedTerm", "name": "Helm-Materialien (Hartschale, In-Mold, Hybrid)", "url": "https://betamove.de/lexikon-helmmaterialien" },
     { "@type": "DefinedTerm", "name": "Chalk", "url": "https://betamove.de/lexikon-chalk" },
     { "@type": "DefinedTerm", "name": "Chalkbag", "url": "https://betamove.de/lexikon-chalkbag" },
     { "@type": "DefinedTerm", "name": "Crashpad (Bouldermatte)", "url": "https://betamove.de/lexikon-crashpad" },
@@ -151,14 +159,15 @@
         <div id="filterExtra" style="flex-wrap:wrap;gap:10px;align-items:center">
         <button type="button" class="chip cat-chip" data-cat="alle" data-active="true">Alle</button>
         <button type="button" class="chip cat-chip" data-cat="bewegung">Bewegung & Griffe</button>
-        <button type="button" class="chip cat-chip" data-cat="sicherung">Sicherungstechnik & Material</button>
+        <button type="button" class="chip cat-chip" data-cat="sicherung">Sicherungstechnik</button>
         <button type="button" class="chip cat-chip" data-cat="stil">Stil & Begehung</button>
         <button type="button" class="chip cat-chip" data-cat="grade">Grade & Systeme</button>
         <button type="button" class="chip cat-chip" data-cat="training">Training & Methodik</button>
+        <button type="button" class="chip cat-chip" data-cat="werkstoffe">Material & Werkstoffe</button>
         <button type="button" class="chip cat-chip" data-cat="ausruestung">Ausrüstung</button>
         </div>
       </div>
-      <p id="lexResultLabel" style="margin:20px 0 0;font-size:15.5px;font-weight:600;opacity:0.65">61 Begriffe</p>
+      <p id="lexResultLabel" style="margin:20px 0 0;font-size:15.5px;font-weight:600;opacity:0.65">69 Begriffe</p>
       <div id="lexNoResults" hidden style="margin-top:16px;background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:40px 36px;text-align:center">
         <h3 style="margin:0 0 8px;font-size:22px">Dazu haben wir noch nichts</h3>
         <p style="margin:0 0 18px;font-size:15.5px;opacity:0.8">Setz die Filter zurück oder schreib uns, welcher Begriff dir fehlt.</p>
@@ -271,7 +280,7 @@
     </section>
 
     <section data-r="pad" data-cat-section="sicherung" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
-      <h2 style="margin:0 0 20px;font-size:28px">Sicherungstechnik & Material</h2>
+      <h2 style="margin:0 0 20px;font-size:28px">Sicherungstechnik</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
         <a href="lexikon-halbautomat" class="hover-border" data-term-card data-cat="sicherung" data-search="halbautomat ein halbautomat ist ein sicherungsgerät mit zusätzlicher mechanischer blockierfunktion, die bei einem plötzlichen, schnellen seilzug unterstützend greift." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Halbautomat</h3>
@@ -459,6 +468,52 @@
         <a href="lexikon-aufwaermen" class="hover-border" data-term-card data-cat="training" data-search="aufwärmen (warm-up) aufwärmen bereitet muskulatur, sehnen und kreislauf gezielt auf die bevorstehende kletterbelastung vor, meist über leichtes klettern an großen griffen und steigende intensität." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
           <h3 style="margin:0;font-size:19px">Aufwärmen (Warm-up)</h3>
           <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Aufwärmen bereitet Muskulatur, Sehnen und Kreislauf gezielt auf die bevorstehende Kletterbelastung vor, meist über leichtes Klettern an großen Griffen und steigende Intensität.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+      </div>
+    </section>
+
+    <section data-r="pad" data-cat-section="werkstoffe" style="max-width:1160px;margin:0 auto;padding:56px 28px 0">
+      <h2 style="margin:0 0 20px;font-size:28px">Material & Werkstoffe</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
+        <a href="lexikon-polyamid" class="hover-border" data-term-card data-cat="werkstoffe" data-search="polyamid (nylon) polyamid — besser bekannt als nylon — ist die kunstfaser, aus der die meisten dynamischen kletterseile, bandschlingen und gurtbänder hergestellt werden." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Polyamid (Nylon)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Polyamid — besser bekannt als Nylon — ist die Kunstfaser, aus der die meisten dynamischen Kletterseile, Bandschlingen und Gurtbänder hergestellt werden.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-dyneema-uhmwpe" class="hover-border" data-term-card data-cat="werkstoffe" data-search="dyneema / spectra (uhmwpe) dyneema (markenname von dsm/avient) und spectra (markenname von honeywell) sind handelsnamen für uhmwpe — ultrahochmolekulares polyethylen —, eine extrem reißfeste, aber kaum dehnbare faser, aus der vor allem bandschlingen und reepschnur-ummantelungen bestehen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Dyneema / Spectra (UHMWPE)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Dyneema (Markenname von DSM/Avient) und Spectra (Markenname von Honeywell) sind Handelsnamen für UHMWPE — ultrahochmolekulares Polyethylen —, eine extrem reißfeste, aber kaum dehnbare Faser, aus der vor allem Bandschlingen und Reepschnur-Ummantelungen bestehen.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-polyester" class="hover-border" data-term-card data-cat="werkstoffe" data-search="polyester (pes) polyester ist eine kunstfaser, die vor allem in seilmänteln, statischen seilen und manchen bandschlingen eingesetzt wird." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Polyester (PES)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Polyester ist eine Kunstfaser, die vor allem in Seilmänteln, statischen Seilen und manchen Bandschlingen eingesetzt wird.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-aramid" class="hover-border" data-term-card data-cat="werkstoffe" data-search="aramid (z. b. kevlar, technora) aramidfasern wie kevlar oder technora sind extrem hitzebeständig und reißfest, werden in kletterausrüstung aber meist nur geschützt oder in spezialanwendungen eingesetzt — nicht als freiliegender seilkern." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Aramid (z. B. Kevlar, Technora)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Aramidfasern wie Kevlar oder Technora sind extrem hitzebeständig und reißfest, werden in Kletterausrüstung aber meist nur geschützt oder in Spezialanwendungen eingesetzt — nicht als freiliegender Seilkern.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-kernmantel" class="hover-border" data-term-card data-cat="werkstoffe" data-search="kernmantel (kernmantelkonstruktion) kernmantel bezeichnet den aufbau moderner kletterseile aus einem lastaufnehmenden kern (kern) und einer schützenden, geflochtenen außenhülle (mantel)." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Kernmantel (Kernmantelkonstruktion)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Kernmantel bezeichnet den Aufbau moderner Kletterseile aus einem lastaufnehmenden Kern (Kern) und einer schützenden, geflochtenen Außenhülle (Mantel).</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-aluminium-klettern" class="hover-border" data-term-card data-cat="werkstoffe" data-search="aluminium (z. b. 7075-t6) aluminiumlegierungen wie 7075-t6 sind das standardmaterial für karabiner, klemmgeräte und keile, weil sie bei geringem gewicht hohe festigkeit bieten." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Aluminium (z. B. 7075-T6)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Aluminiumlegierungen wie 7075-T6 sind das Standardmaterial für Karabiner, Klemmgeräte und Keile, weil sie bei geringem Gewicht hohe Festigkeit bieten.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-stahl-edelstahl" class="hover-border" data-term-card data-cat="werkstoffe" data-search="stahl &amp; edelstahl stahl kommt in der kletterausrüstung dort zum einsatz, wo aluminium zu schnell verschleißen würde — etwa bei klettersteig-drahtseilen, manchen bohrhaken und stark beanspruchten verschleißteilen." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Stahl & Edelstahl</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Stahl kommt in der Kletterausrüstung dort zum Einsatz, wo Aluminium zu schnell verschleißen würde — etwa bei Klettersteig-Drahtseilen, manchen Bohrhaken und stark beanspruchten Verschleißteilen.</p>
+          <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
+        </a>
+        <a href="lexikon-helmmaterialien" class="hover-border" data-term-card data-cat="werkstoffe" data-search="helm-materialien (hartschale, in-mold, hybrid) kletterhelme gibt es in drei bauweisen — hartschale, in-mold und hybrid —, die sich vor allem in robustheit und gewicht unterscheiden, nicht zwingend im schutzniveau." style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:22px 24px">
+          <h3 style="margin:0;font-size:19px">Helm-Materialien (Hartschale, In-Mold, Hybrid)</h3>
+          <p style="margin:0;font-size:14px;opacity:0.8;flex:1">Kletterhelme gibt es in drei Bauweisen — Hartschale, In-Mold und Hybrid —, die sich vor allem in Robustheit und Gewicht unterscheiden, nicht zwingend im Schutzniveau.</p>
           <span style="font-size:13.5px;font-weight:600;color:var(--color-accent-700)">Ansehen →</span>
         </a>
       </div>
