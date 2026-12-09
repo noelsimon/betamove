@@ -3125,6 +3125,42 @@
       <div style="font-size:12.5px;opacity:0.65">${pct} % der maximalen Lebensdauer verbraucht — automatisch berechnet aus dem Herstellungsdatum.</div>`;
   }
 
+  // Richtwert-Tabelle für die Lebensdauer nach Nutzungshäufigkeit (BETAMOVE-
+  // interne Einschätzung, orientiert an Herstellerangaben für PSA/Textilprodukte).
+  // nutzungshaeufigkeit_pro_monat hat ein Minimum von 1 ("Gelegentlich"); die
+  // selteneren Stufen der Tabelle (unbenutzt / 1-2x pro Jahr) lassen sich mit
+  // dem Feld nicht abbilden und werden daher hier nicht unterschieden.
+  function usageLifespanInfo(n) {
+    if (!n) return null;
+    if (n === 1) return { jahre: 5, text: 'bis 5 Jahre' };
+    if (n <= 3) return { jahre: 3, text: 'bis 3 Jahre' };
+    if (n <= 19) return { jahre: 1, text: 'bis 1 Jahr' };
+    return { jahre: 1, text: 'weniger als 1 Jahr' };
+  }
+
+  function usageLifespanHtml(material) {
+    const info = usageLifespanInfo(material.nutzungshaeufigkeit_pro_monat);
+    if (!info) return '';
+    const startStr = material.erste_nutzung || material.kaufdatum;
+    let barHtml = '';
+    if (startStr) {
+      const start = new Date(startStr + 'T00:00:00');
+      const end = new Date(start);
+      end.setFullYear(end.getFullYear() + info.jahre);
+      const totalMs = end - start;
+      const usedMs = Date.now() - start;
+      const pct = Math.max(0, Math.min(100, Math.round((usedMs / totalMs) * 100)));
+      barHtml = `
+      <div style="height:10px;border-radius:999px;background:var(--color-surface);overflow:hidden">
+        <div style="width:${pct}%;height:100%;background:var(--color-accent)"></div>
+      </div>`;
+    }
+    return `
+      <div style="font-size:13px;opacity:0.65">Nutzungshäufigkeit: ${escapeHtml(nutzungshaeufigkeitLabel(material.nutzungshaeufigkeit_pro_monat))}</div>
+      ${barHtml}
+      <div style="font-size:12.5px;opacity:0.65">Voraussichtliche Lebensdauer nach Gebrauch: ${info.text} — Richtwert, kein Hersteller- oder Prüfkriterium.</div>`;
+  }
+
   function ownerBadgeHtml(material, kundeName) {
     if (material.eigentuemer_name) {
       return `<span class="tag tag-accent-2">Kundenmaterial</span><span style="font-size:12px;opacity:0.65">— gehört ${escapeHtml(material.eigentuemer_name)}, nicht dir${kundeName ? ' oder ' + escapeHtml(kundeName) : ''}.</span>`;
@@ -3138,6 +3174,7 @@
   function itemMetaLine(it) {
     const parts = [];
     if (it.materialnummer) parts.push(it.materialnummer);
+    if (it.seriennummer) parts.push('S/N ' + it.seriennummer);
     parts.push(it.kategorie);
     if (it.materialart) parts.push(materialartLabel(it.materialart));
     if (it.hersteller) parts.push(it.hersteller);
@@ -3183,9 +3220,18 @@
 
     function matchesSearch(it) {
       if (!search) return true;
-      const q = search.toLowerCase();
-      return [it.materialnummer, it.seriennummer, it.chargennummer, it.hersteller, it.modellbezeichnung, it.kategorie]
-        .filter(Boolean).some(v => String(v).toLowerCase().includes(q));
+      const q = search.toLowerCase().trim();
+      const fields = [it.materialnummer, it.seriennummer, it.chargennummer, it.hersteller, it.modellbezeichnung, it.kategorie, it.eigentuemer_name]
+        .filter(Boolean).map(String);
+      // Erst als zusammenhängender Text prüfen (z.B. "Edelrid Sports Line Tower",
+      // wie es im Listeneintrag angezeigt wird, aber in zwei Feldern gespeichert ist) …
+      if (fields.join(' ').toLowerCase().includes(q)) return true;
+      // … dann ohne Trenner (Leerzeichen/Bindestrich/Punkt), für Seriennummern,
+      // die anders geschrieben eingegeben werden als sie gespeichert sind.
+      const normalize = s => s.toLowerCase().replace(/[\s\-_.\/]/g, '');
+      const qNorm = normalize(q);
+      if (!qNorm) return false;
+      return fields.some(v => normalize(v).includes(qNorm));
     }
 
     function visibleItems() {
@@ -3380,7 +3426,9 @@
 
       const lebensdauerBox = document.getElementById('pdLebensdauerBox');
       const lebensdauerHtml = lifespanBarHtml(it);
-      if (lebensdauerHtml) { lebensdauerBox.hidden = false; lebensdauerBox.innerHTML = lebensdauerHtml; }
+      const gebrauchHtml = usageLifespanHtml(it);
+      const kombiniertHtml = lebensdauerHtml + (gebrauchHtml ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--color-surface)">${gebrauchHtml}</div>` : '');
+      if (lebensdauerHtml || gebrauchHtml) { lebensdauerBox.hidden = false; lebensdauerBox.innerHTML = kombiniertHtml; }
       else { lebensdauerBox.hidden = true; }
 
       const stammdaten = [
