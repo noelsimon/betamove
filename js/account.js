@@ -3218,8 +3218,8 @@
       const status = itemStatus(it);
       if (statusFilter === 'offen') return !status;
       if (statusFilter === 'ueberfaellig') return !!status && (status.label === 'ÜBERFÄLLIG' || status.label === 'Nicht bestanden');
-      if (statusFilter === 'baldfaellig') return !!status && (status.label === 'bald fällig' || status.label === 'Beobachten');
-      if (statusFilter === 'geprueft') return !!status && status.label === 'in Ordnung';
+      if (statusFilter === 'baldfaellig') return !!status && status.label === 'bald fällig';
+      if (statusFilter === 'geprueft') return !!status && (status.label === 'in Ordnung' || status.label === 'Beobachten');
       return true;
     }
 
@@ -3269,8 +3269,8 @@
       if (!statsEl) return;
       const aktive = getItems().filter(i => i.aktiv && i.ist_psa);
       const statuses = aktive.map(itemStatus);
-      const ok = statuses.filter(s => s && s.label === 'in Ordnung').length;
-      const soon = statuses.filter(s => s && (s.label === 'bald fällig' || s.label === 'Beobachten')).length;
+      const ok = statuses.filter(s => s && (s.label === 'in Ordnung' || s.label === 'Beobachten')).length;
+      const soon = statuses.filter(s => s && s.label === 'bald fällig').length;
       const late = statuses.filter(s => s && (s.label === 'ÜBERFÄLLIG' || s.label === 'Nicht bestanden')).length;
       statsEl.innerHTML = [
         [String(getItems().filter(i => i.aktiv).length), 'Gegenstände gesamt', 'var(--color-surface)', 'var(--color-text)'],
