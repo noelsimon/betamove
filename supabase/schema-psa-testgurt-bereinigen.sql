@@ -1,11 +1,17 @@
--- BETAMOVE — PSA-Prüftool: Test-Gurt löschen + Artikelnummern korrigieren
+-- BETAMOVE — PSA-Prüftool: Test-Gurte löschen + Artikelnummern korrigieren
 -- ============================================================================
--- Hintergrund: beim ersten echten Einsatz des Tools ist aufgefallen, dass ein
--- Test-Eintrag ("Edelrid — Noba13", Artikel-Nr. P-G-0001) in der echten
--- Gurt-Liste steckt. Dadurch beginnen die echten Gurte erst bei P-G-0002
--- statt bei P-G-0001 (wie in der Excel-Liste). Dieses Skript löscht genau diesen
--- einen Test-Eintrag und nummeriert danach die übrigen Gurte neu durch,
--- in der Reihenfolge, in der sie angelegt wurden (also wieder ab P-G-0001).
+-- Hintergrund: beim ersten echten Einsatz des Tools ist aufgefallen, dass ZWEI
+-- Test-Einträge ("Edelrifd — Lola13" und "Ederid — Noba13", beide am 21.10.
+-- angelegt, beide mit der Artikel-Nr. P-G-0001) in der echten Gurt-Liste
+-- stecken. Dadurch beginnen die echten Gurte erst bei P-G-0002/0003 statt bei
+-- P-G-0001 (wie in der Excel-Liste). Dieses Skript löscht genau diese zwei,
+-- über ihre jeweils eigene, eindeutige ID identifizierten Test-Einträge und
+-- nummeriert danach die übrigen Gurte neu durch, in der Reihenfolge, in der
+-- sie angelegt wurden (also wieder ab P-G-0001).
+--
+-- Die beiden IDs wurden vorher per Vorschau-Abfrage bestätigt:
+--   e2d37d72-7634-4879-8614-13461c5f0009  — "Edelrifd — Lola13"
+--   b3b42e3d-061a-44d9-a453-b7f2d8598c8d  — "Ederid — Noba13"
 --
 -- WICHTIG — was dabei NICHT passiert:
 -- * Prüfprotokolle (psa_pruefprotokoll) und Ausleihen (psa_ausleihe) hängen
@@ -13,76 +19,55 @@
 --   internen, unsichtbaren ID des Gegenstands (material_id). Das Umnummerieren
 --   ändert nur die Artikelnummer-Spalte bei den echten Gurten — ihre
 --   Prüfungen bleiben exakt so bestehen, wie sie eingetragen wurden.
--- * Gelöscht wird ausschließlich der eine Test-Eintrag, identifiziert über
---   seine eigene Artikelnummer P-G-0001 UND Kategorie "Gurt" UND ist_psa=true.
---   Falls dieser Eintrag inzwischen schon Prüfungen hat, würden NUR dessen
---   eigene (Test-)Prüfungen mitgelöscht — die aller anderen Gegenstände sind
---   davon komplett unberührt, weil jede Prüfung an ihren eigenen Gegenstand
---   gebunden ist, nicht an die Artikelnummer.
+-- * Gelöscht werden ausschließlich diese zwei, über ihre feste ID
+--   identifizierten Zeilen — keine Suche über Name/Nummer mehr, die war ja
+--   genau das Problem (beide teilten sich P-G-0001). Deren eigene
+--   (Test-)Prüfungen/Ausleihen werden mitgelöscht (per on delete cascade,
+--   nur für diese zwei Zeilen) — alle anderen Gegenstände und deren
+--   Prüfungen bleiben komplett unberührt.
 -- * Es werden nur Gurte (Kategorie "Gurt", ist_psa=true) desselben Kontos und
---   derselben kunde_id wie der Test-Eintrag neu nummeriert — andere
+--   derselben kunde_id wie die Test-Einträge neu nummeriert — andere
 --   Kategorien (Helm, Seile, …) und anderes Material bleiben unangetastet.
 --
--- So ausführen (zwei Schritte):
+-- So ausführen: den ganzen Block unten in Supabase-Dashboard -> SQL Editor ->
+-- New query einfügen -> Run.
 --
--- SCHRITT 1 — ZUERST nur das hier ausführen und das Ergebnis ansehen:
---   (siehe "Schritt 1" unten). Es muss GENAU EINE Zeile zurückkommen, mit
---   Hersteller "Edelrid" und Modellbezeichnung "Noba13". Wenn das nicht so
---   aussieht, NICHT weitermachen, sondern melden.
---
--- SCHRITT 2 — danach den ganzen "Schritt 2"-Block ausführen (löscht den
--- Test-Eintrag und nummeriert die restlichen Gurte neu). Das Skript bricht
--- mit einer Fehlermeldung ab, falls nicht genau ein Eintrag zum Löschen
--- gefunden wird — es löscht also nie "irgendetwas", nur genau diesen einen.
---
--- Mehrfach ausführbar: läuft Schritt 2 ein zweites Mal, findet er den
--- Test-Eintrag nicht mehr (schon gelöscht) und bricht kontrolliert mit einer
--- Meldung ab, ohne etwas zu verändern.
+-- Mehrfach ausführbar: existieren diese beiden IDs nicht mehr (schon
+-- gelöscht), meldet das Skript das und bricht kontrolliert ab, ohne etwas
+-- zu verändern.
 -- ============================================================================
 
-
--- ============================================================================
--- SCHRITT 1 — Vorschau: das hier zuerst ausführen und prüfen
--- ============================================================================
-select id, materialnummer, kategorie, hersteller, modellbezeichnung, seriennummer,
-       created_at,
-       (select count(*) from public.psa_pruefprotokoll p where p.material_id = m.id) as anzahl_pruefungen,
-       (select count(*) from public.psa_ausleihe a where a.material_id = m.id) as anzahl_ausleihen
-from public.psa_material m
-where materialnummer = 'P-G-0001' and kategorie = 'Gurt' and ist_psa = true;
-
-
--- ============================================================================
--- SCHRITT 2 — Test-Eintrag löschen + echte Gurte neu nummerieren
--- ============================================================================
 do $$
 declare
-  v_test_id    uuid;
+  v_ids        uuid[] := array['e2d37d72-7634-4879-8614-13461c5f0009', 'b3b42e3d-061a-44d9-a453-b7f2d8598c8d']::uuid[];
+  v_gefunden   int;
   v_user_id    uuid;
   v_kunde_id   uuid;
-  v_anzahl     int;
+  v_distinct_scopes int;
 begin
-  select count(*) into v_anzahl
-  from public.psa_material
-  where materialnummer = 'P-G-0001' and kategorie = 'Gurt' and ist_psa = true;
+  select count(*) into v_gefunden from public.psa_material where id = any(v_ids);
 
-  if v_anzahl = 0 then
-    raise notice 'Kein Eintrag mit P-G-0001/Gurt gefunden — nichts zu tun (evtl. schon gelöscht).';
+  if v_gefunden = 0 then
+    raise notice 'Keine der beiden Test-IDs mehr vorhanden — nichts zu tun (vermutlich schon gelöscht).';
     return;
   end if;
 
-  if v_anzahl > 1 then
-    raise exception 'Sicherheits-Abbruch: % Einträge mit P-G-0001/Gurt gefunden, nicht genau 1 — bitte manuell prüfen, es wurde nichts gelöscht.', v_anzahl;
+  -- Sicherheitscheck: beide Zeilen müssen zum selben Konto/derselben
+  -- kunde_id gehören, sonst stimmt etwas nicht mit den IDs — abbrechen.
+  select count(distinct (user_id, kunde_id)) into v_distinct_scopes
+  from public.psa_material where id = any(v_ids);
+
+  if v_distinct_scopes > 1 then
+    raise exception 'Sicherheits-Abbruch: die gefundenen Zeilen gehören zu unterschiedlichen Konten/Kunden — bitte manuell prüfen, es wurde nichts gelöscht.';
   end if;
 
-  select id, user_id, kunde_id into v_test_id, v_user_id, v_kunde_id
-  from public.psa_material
-  where materialnummer = 'P-G-0001' and kategorie = 'Gurt' and ist_psa = true;
+  select user_id, kunde_id into v_user_id, v_kunde_id
+  from public.psa_material where id = any(v_ids) limit 1;
 
-  -- Löscht NUR diesen einen Gegenstand (und, per on delete cascade, nur
-  -- dessen eigene Prüfungen/Ausleihen — die aller anderen Gurte bleiben,
+  -- Löscht NUR diese zwei Gegenstände (und, per on delete cascade, nur
+  -- deren eigene Prüfungen/Ausleihen — die aller anderen Gurte bleiben,
   -- weil jede Prüfung an ihre eigene material_id gebunden ist).
-  delete from public.psa_material where id = v_test_id;
+  delete from public.psa_material where id = any(v_ids);
 
   -- Übrige echte Gurte (gleiches Konto, gleiche kunde_id) in Anlage-
   -- Reihenfolge neu durchnummerieren, ab P-G-0001. Ändert ausschließlich
@@ -99,14 +84,14 @@ begin
   from ranked
   where m.id = ranked.id;
 
-  raise notice 'Test-Eintrag gelöscht, Gurte neu nummeriert.';
+  raise notice 'Beide Test-Einträge gelöscht (% Zeile(n) gefunden und entfernt), Gurte neu nummeriert.', v_gefunden;
 end $$;
 
 
 -- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> psa_material -> Filter kategorie=Gurt, ist_psa=true ->
--- Artikelnummern laufen lückenlos ab P-G-0001, "Noba13" ist weg.
+-- Artikelnummern laufen lückenlos ab P-G-0001, "Lola13"/"Noba13" sind weg.
 -- Table Editor -> psa_pruefprotokoll -> Anzahl Zeilen unverändert bis auf
--- evtl. die des gelöschten Test-Eintrags.
+-- die der zwei gelöschten Test-Einträge.
 -- ============================================================================
