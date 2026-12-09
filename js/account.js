@@ -3139,6 +3139,10 @@
   }
 
   function usageLifespanHtml(material) {
+    // Die Richtwert-Tabelle gilt nur für Textilprodukte (Gurte, Seile,
+    // Schlingen, …) — bei reinen Metallprodukten (Karabiner, Sicherungsgerät)
+    // hängt der Verschleiß nicht in dieser Form von der Nutzungshäufigkeit ab.
+    if (material.materialart !== 'textil' && material.materialart !== 'textil_metall') return '';
     const info = usageLifespanInfo(material.nutzungshaeufigkeit_pro_monat);
     if (!info) return '';
     const startStr = material.erste_nutzung || material.kaufdatum;
@@ -3213,8 +3217,9 @@
       if (statusFilter === 'alle') return true;
       const status = itemStatus(it);
       if (statusFilter === 'offen') return !status;
-      if (statusFilter === 'ueberfaellig') return !!status && status.label === 'ÜBERFÄLLIG';
-      if (statusFilter === 'geprueft') return !!status && status.label !== 'ÜBERFÄLLIG';
+      if (statusFilter === 'ueberfaellig') return !!status && (status.label === 'ÜBERFÄLLIG' || status.label === 'Nicht bestanden');
+      if (statusFilter === 'baldfaellig') return !!status && (status.label === 'bald fällig' || status.label === 'Beobachten');
+      if (statusFilter === 'geprueft') return !!status && status.label === 'in Ordnung';
       return true;
     }
 
@@ -3404,6 +3409,7 @@
 
     let pruef = [];
     let leihe = [];
+    let pruefBildUrls = {};
     let historyTab = 'pruef';
 
     async function loadAll() {
@@ -3413,6 +3419,14 @@
       ]);
       pruef = p || [];
       leihe = l || [];
+      pruefBildUrls = {};
+      await Promise.all(pruef.filter(p => p.bild_pfade && p.bild_pfade.length).map(async p => {
+        const urls = await Promise.all(p.bild_pfade.map(async pfad => {
+          const { data } = await client.storage.from('psa-pruefung-bilder').createSignedUrl(pfad, 3600);
+          return data ? data.signedUrl : null;
+        }));
+        pruefBildUrls[p.id] = urls.filter(Boolean);
+      }));
     }
 
     function renderHeader() {
@@ -3488,9 +3502,18 @@
       document.querySelectorAll('#pdTabs [data-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === historyTab && !btn.hidden));
       const content = document.getElementById('pdTabContent');
       if (historyTab === 'pruef') {
-        content.innerHTML = pruef.length ? pruef.map(p => `
-          <div style="padding:12px 0;border-top:1px solid var(--color-divider);display:flex;align-items:center;gap:12px">${pruefCheckIcon(p.ergebnis)}<span><strong>${psaFmtDate(p.pruefdatum)}</strong> · ${escapeHtml(PSA_ERGEBNIS_LABEL[p.ergebnis] || p.ergebnis)}${p.notiz ? ' — ' + escapeHtml(p.notiz) : ''}</span></div>`
-        ).join('') : '<p style="margin:0;font-size:14.5px;opacity:0.65">Noch keine Prüfung eingetragen.</p>';
+        content.innerHTML = pruef.length ? pruef.map(p => {
+          const bilder = pruefBildUrls[p.id] || [];
+          const bilderHtml = bilder.length ? `
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0 40px">
+            ${bilder.map(url => `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" style="width:64px;height:64px;object-fit:cover;border-radius:var(--radius-md)"></a>`).join('')}
+          </div>` : '';
+          return `
+          <div style="padding:12px 0;border-top:1px solid var(--color-divider)">
+            <div style="display:flex;align-items:center;gap:12px">${pruefCheckIcon(p.ergebnis)}<span><strong>${psaFmtDate(p.pruefdatum)}</strong> · ${escapeHtml(PSA_ERGEBNIS_LABEL[p.ergebnis] || p.ergebnis)}${p.notiz ? ' — ' + escapeHtml(p.notiz) : ''}</span></div>
+            ${bilderHtml}
+          </div>`;
+        }).join('') : '<p style="margin:0;font-size:14.5px;opacity:0.65">Noch keine Prüfung eingetragen.</p>';
       } else {
         content.innerHTML = leihe.length ? leihe.map(l => `
           <div style="padding:12px 0;border-top:1px solid var(--color-divider);display:flex;align-items:center;gap:12px">${pruefCheckIcon(l.zurueckgegeben_am ? 'gut' : 'mangel')}<span>${escapeHtml(l.ausgeliehen_an)} · ${psaFmtDate(l.ausgegeben_am)} → ${l.zurueckgegeben_am ? psaFmtDate(l.zurueckgegeben_am) : 'offen'}</span></div>`
@@ -3611,11 +3634,59 @@
     renderErgebnisButtons();
     renderBestaetigungBox();
 
+    // Fotos — reine Auswahl im Browser, hochgeladen wird erst beim Absenden
+    // der Prüfung (zusammen mit ihr, nicht einzeln vorab).
+    const MAX_FOTOS = 6;
+    const MAX_FOTO_MB = 8;
+    let fotoFiles = [];
+    function renderFotosVorschau() {
+      document.getElementById('pFotosVorschau').innerHTML = fotoFiles.map((f, i) => `
+        <div style="position:relative;width:72px;height:72px">
+          <img src="${URL.createObjectURL(f)}" style="width:72px;height:72px;object-fit:cover;border-radius:var(--radius-md)">
+          <button type="button" data-remove-foto="${i}" aria-label="Foto entfernen" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--color-text);color:#fff;border:none;font-size:13px;line-height:1;cursor:pointer">×</button>
+        </div>`).join('');
+      document.querySelectorAll('[data-remove-foto]').forEach(btn => {
+        btn.addEventListener('click', () => { fotoFiles.splice(Number(btn.dataset.removeFoto), 1); renderFotosVorschau(); });
+      });
+    }
+    document.getElementById('pFotos').addEventListener('change', (e) => {
+      const errBox = document.getElementById('pFormError');
+      errBox.hidden = true;
+      const neu = Array.from(e.target.files || []);
+      e.target.value = '';
+      for (const f of neu) {
+        if (fotoFiles.length >= MAX_FOTOS) { errBox.hidden = false; errBox.textContent = 'Maximal ' + MAX_FOTOS + ' Fotos pro Prüfung.'; break; }
+        if (f.size > MAX_FOTO_MB * 1024 * 1024) { errBox.hidden = false; errBox.textContent = '"' + f.name + '" ist größer als ' + MAX_FOTO_MB + ' MB und wurde nicht hinzugefügt.'; continue; }
+        fotoFiles.push(f);
+      }
+      renderFotosVorschau();
+    });
+
     document.getElementById('pForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const errBox = document.getElementById('pFormError');
+      errBox.hidden = true;
       const notiz = document.getElementById('pNotiz').value.trim();
-      const { error } = await client.from('psa_pruefprotokoll').insert({ material_id: it.id, geprueft_von: userId, ergebnis, notiz: notiz || null });
-      if (error) return;
+
+      let bildPfade = null;
+      if (fotoFiles.length) {
+        try {
+          bildPfade = await Promise.all(fotoFiles.map(async (f, i) => {
+            const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+            const path = it.id + '/' + Date.now() + '-' + i + '.' + ext;
+            const { error: upErr } = await client.storage.from('psa-pruefung-bilder').upload(path, f);
+            if (upErr) throw upErr;
+            return path;
+          }));
+        } catch (upErr) {
+          errBox.hidden = false;
+          errBox.textContent = 'Fotos konnten nicht hochgeladen werden — Prüfung wurde nicht gespeichert. Bitte erneut versuchen.';
+          return;
+        }
+      }
+
+      const { error } = await client.from('psa_pruefprotokoll').insert({ material_id: it.id, geprueft_von: userId, ergebnis, notiz: notiz || null, bild_pfade: bildPfade });
+      if (error) { errBox.hidden = false; errBox.textContent = 'Prüfung konnte nicht gespeichert werden. Bitte erneut versuchen.'; return; }
 
       const zertHref = kundeId ? 'konto-zertifikat?kunde=' + encodeURIComponent(kundeId) + '&material=' + encodeURIComponent(it.id)
         : verbundenId ? 'konto-zertifikat?verbunden=' + encodeURIComponent(verbundenId) + '&material=' + encodeURIComponent(it.id)

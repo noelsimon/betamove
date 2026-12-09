@@ -77,9 +77,18 @@
             <textarea id="pNotiz" class="input" rows="3" maxlength="1000" placeholder="Auffälligkeiten, besondere Vorkommnisse seit der letzten Prüfung …"></textarea>
           </div>
 
+          <!-- Fotos -->
+          <div class="field" style="margin-bottom:22px">
+            <label for="pFotos">Fotos (optional, z.B. bei Auffälligkeiten)</label>
+            <input type="file" id="pFotos" accept="image/*" multiple>
+            <div id="pFotosVorschau" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px"></div>
+            <p style="margin:6px 0 0;font-size:12px;opacity:0.6">Bis zu 6 Fotos, je max. 8 MB. Werden zusammen mit der Prüfung gespeichert und sind danach wie diese nicht mehr veränderbar.</p>
+          </div>
+
           <!-- Bestätigung -->
           <form id="pForm">
             <div id="pBestaetigungBox" class="card elev-sm" style="gap:4px"></div>
+            <div id="pFormError" class="form-error" hidden style="margin-top:12px"></div>
           </form>
 
           <div id="pConfirmedBox" hidden class="card elev-sm" style="background:#dcebe0;flex-direction:row;align-items:flex-start;gap:14px"></div>
@@ -121,6 +130,6 @@
 <script src="js/courses-data.js"></script>
 <script src="js/qualifikationen-data.js"></script>
 <script src="js/main.js"></script>
-<script src="js/account.js?v=20261209"></script>
+<script src="js/account.js?v=20261209b"></script>
 </body>
 </html>
