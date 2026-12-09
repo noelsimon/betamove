@@ -10,8 +10,13 @@
 -- sie angelegt wurden (also wieder ab P-G-0001).
 --
 -- Die beiden IDs wurden vorher per Vorschau-Abfrage bestätigt:
---   e2d37d72-7634-4879-8614-13461c5f0009  — "Edelrifd — Lola13"
---   b3b42e3d-061a-44d9-a453-b7f2d8598c8d  — "Ederid — Noba13"
+--   e2d37d72-7634-4879-8614-13461c5f0009  — "Edelrifd — Lola13"  (eigenes Material, kunde_id = null)
+--   b3b42e3d-061a-44d9-a453-b7f2d8598c8d  — "Ederid — Noba13"    (Material eines Kunden, eigener Nummernkreis)
+--
+-- Beide teilen sich zwar die Artikelnummer P-G-0001, aber in zwei getrennten
+-- Nummernkreisen (eigenes Material vs. ein bestimmter Kunde — jede Liste
+-- zählt für sich ab 0001). Das Skript löscht beide und nummeriert danach
+-- JEDE der betroffenen Listen für sich neu durch.
 --
 -- WICHTIG — was dabei NICHT passiert:
 -- * Prüfprotokolle (psa_pruefprotokoll) und Ausleihen (psa_ausleihe) hängen
@@ -25,9 +30,11 @@
 --   (Test-)Prüfungen/Ausleihen werden mitgelöscht (per on delete cascade,
 --   nur für diese zwei Zeilen) — alle anderen Gegenstände und deren
 --   Prüfungen bleiben komplett unberührt.
--- * Es werden nur Gurte (Kategorie "Gurt", ist_psa=true) desselben Kontos und
---   derselben kunde_id wie die Test-Einträge neu nummeriert — andere
---   Kategorien (Helm, Seile, …) und anderes Material bleiben unangetastet.
+-- * Es werden nur Gurte (Kategorie "Gurt", ist_psa=true) in genau den
+--   Listen neu nummeriert, in denen die beiden Test-Einträge steckten
+--   (eigenes Material UND/ODER die jeweilige Kundenliste) — andere
+--   Kategorien (Helm, Seile, …), andere Kunden und anderes Material
+--   bleiben unangetastet.
 --
 -- So ausführen: den ganzen Block unten in Supabase-Dashboard -> SQL Editor ->
 -- New query einfügen -> Run.
@@ -41,9 +48,8 @@ do $$
 declare
   v_ids        uuid[] := array['e2d37d72-7634-4879-8614-13461c5f0009', 'b3b42e3d-061a-44d9-a453-b7f2d8598c8d']::uuid[];
   v_gefunden   int;
-  v_user_id    uuid;
-  v_kunde_id   uuid;
-  v_distinct_scopes int;
+  v_scopes     jsonb;
+  r            record;
 begin
   select count(*) into v_gefunden from public.psa_material where id = any(v_ids);
 
@@ -52,39 +58,37 @@ begin
     return;
   end if;
 
-  -- Sicherheitscheck: beide Zeilen müssen zum selben Konto/derselben
-  -- kunde_id gehören, sonst stimmt etwas nicht mit den IDs — abbrechen.
-  select count(distinct (user_id, kunde_id)) into v_distinct_scopes
+  -- Betroffene Listen (Konto + Kunde) VOR dem Löschen merken — es können
+  -- bis zu zwei unterschiedliche sein (eigenes Material + ein Kunde),
+  -- jede mit ihrem eigenen, unabhängigen Nummernkreis.
+  select jsonb_agg(distinct jsonb_build_object('user_id', user_id, 'kunde_id', kunde_id))
+    into v_scopes
   from public.psa_material where id = any(v_ids);
-
-  if v_distinct_scopes > 1 then
-    raise exception 'Sicherheits-Abbruch: die gefundenen Zeilen gehören zu unterschiedlichen Konten/Kunden — bitte manuell prüfen, es wurde nichts gelöscht.';
-  end if;
-
-  select user_id, kunde_id into v_user_id, v_kunde_id
-  from public.psa_material where id = any(v_ids) limit 1;
 
   -- Löscht NUR diese zwei Gegenstände (und, per on delete cascade, nur
   -- deren eigene Prüfungen/Ausleihen — die aller anderen Gurte bleiben,
   -- weil jede Prüfung an ihre eigene material_id gebunden ist).
   delete from public.psa_material where id = any(v_ids);
 
-  -- Übrige echte Gurte (gleiches Konto, gleiche kunde_id) in Anlage-
-  -- Reihenfolge neu durchnummerieren, ab P-G-0001. Ändert ausschließlich
-  -- die Artikelnummer-Spalte, keine andere Spalte und keine Prüfungen.
-  with ranked as (
-    select id, row_number() over (order by created_at asc) as rn
-    from public.psa_material
-    where ist_psa = true and kategorie = 'Gurt'
-      and user_id = v_user_id
-      and kunde_id is not distinct from v_kunde_id
-  )
-  update public.psa_material m
-  set materialnummer = 'P-G-' || lpad(ranked.rn::text, 4, '0')
-  from ranked
-  where m.id = ranked.id;
+  -- Jede betroffene Liste für sich neu durchnummerieren (gleiches Konto,
+  -- gleiche kunde_id), in Anlage-Reihenfolge, ab P-G-0001. Ändert
+  -- ausschließlich die Artikelnummer-Spalte, keine andere Spalte und
+  -- keine Prüfungen.
+  for r in select * from jsonb_to_recordset(v_scopes) as x(user_id uuid, kunde_id uuid) loop
+    with ranked as (
+      select id, row_number() over (order by created_at asc) as rn
+      from public.psa_material
+      where ist_psa = true and kategorie = 'Gurt'
+        and user_id = r.user_id
+        and kunde_id is not distinct from r.kunde_id
+    )
+    update public.psa_material m
+    set materialnummer = 'P-G-' || lpad(ranked.rn::text, 4, '0')
+    from ranked
+    where m.id = ranked.id;
+  end loop;
 
-  raise notice 'Beide Test-Einträge gelöscht (% Zeile(n) gefunden und entfernt), Gurte neu nummeriert.', v_gefunden;
+  raise notice 'Beide Test-Einträge gelöscht, % betroffene Liste(n) neu nummeriert.', jsonb_array_length(v_scopes);
 end $$;
 
 
