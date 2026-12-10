@@ -362,6 +362,58 @@
             </div>
           </div>
 
+          <div id="sessionWrapupBox" hidden class="card elev-sm" style="gap:16px;margin-bottom:26px">
+            <div>
+              <h3 style="margin:0 0 4px;font-size:19px">Wie lief's?</h3>
+              <p style="margin:0;font-size:13.5px;opacity:0.65">Optional — hilft dir (und deiner Trainer*in, falls im Kader) bei der Trainingssteuerung.</p>
+            </div>
+            <div class="field">
+              <label>Tageszeit</label>
+              <div id="wuTageszeit" style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" data-tageszeit="vormittag" class="konto-nav-link" style="padding:9px 16px;font-size:13.5px">Vormittag</button>
+                <button type="button" data-tageszeit="mittag" class="konto-nav-link" style="padding:9px 16px;font-size:13.5px">Mittag</button>
+                <button type="button" data-tageszeit="nachmittag" class="konto-nav-link" style="padding:9px 16px;font-size:13.5px">Nachmittag</button>
+                <button type="button" data-tageszeit="abend" class="konto-nav-link" style="padding:9px 16px;font-size:13.5px">Abend</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Wie hast du geschlafen?</label>
+              <div id="wuSchlafguete" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+            </div>
+            <div class="field">
+              <label>Energielevel vor dem Training</label>
+              <div id="wuEnergieVor" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+            </div>
+            <div class="field">
+              <label>Energielevel nach dem Training</label>
+              <div id="wuEnergieNach" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+            </div>
+            <div class="field">
+              <label>Muskelkater?</label>
+              <div style="display:flex;gap:8px">
+                <button type="button" data-muskelkater="ja" class="konto-nav-link" style="padding:9px 18px;font-size:13.5px">Ja</button>
+                <button type="button" data-muskelkater="nein" class="konto-nav-link" style="padding:9px 18px;font-size:13.5px">Nein</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Aktuelle Verletzungen oder Beschwerden</label>
+              <p style="margin:0 0 6px;font-size:12.5px;opacity:0.6">Bleiben hier gelistet, bis du sie selbst entfernst.</p>
+              <div id="wuVerletzungenTags" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>
+              <div style="display:flex;gap:8px">
+                <input id="wuVerletzungNeu" class="input" style="flex:1" placeholder="z.B. Rücken, Schulter …" maxlength="60">
+                <button type="button" id="wuVerletzungAddBtn" class="btn btn-secondary" style="font-size:13.5px;padding:9px 16px">+ Hinzufügen</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="wuNotiz">Notizen</label>
+              <textarea id="wuNotiz" class="input" rows="2" maxlength="1000" placeholder="Zusätzliche Notizen zu deinem Training …"></textarea>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button type="button" id="wuSaveBtn" class="btn btn-primary" style="font-size:14.5px;padding:11px 20px">Speichern</button>
+              <button type="button" id="wuSkipBtn" style="cursor:pointer;font:inherit;font-size:13.5px;opacity:0.65;background:none;border:none">Überspringen</button>
+            </div>
+          </div>
+
           <div id="sessionExercisesBox" hidden style="margin-bottom:26px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px">
               <h3 style="margin:0;font-size:21px">Übungen in dieser Einheit</h3>
@@ -517,7 +569,7 @@
 <script src="js/courses-data.js"></script>
 <script src="js/qualifikationen-data.js"></script>
 <script src="js/main.js"></script>
-<script src="js/account.js?v=20261209c"></script>
+<script src="js/account.js?v=20261209d"></script>
 <script>
 // Plan/Logbuch-Umschalter: rein clientseitig, unabhängig vom Konto-Laden.
 (function () {

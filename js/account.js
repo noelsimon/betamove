@@ -2536,6 +2536,120 @@
     const sessionAddUebungSelect = document.getElementById('sessionAddUebungSelect');
     const sessionAddUebungConfirm = document.getElementById('sessionAddUebungConfirm');
 
+    // ---- Wrap-up: "Wie lief's?" (Wellness-Check nach dem Training) ----
+    const wrapupBox = document.getElementById('sessionWrapupBox');
+    const wuTageszeitEl = document.getElementById('wuTageszeit');
+    const wuSchlafguete = document.getElementById('wuSchlafguete');
+    const wuEnergieVor = document.getElementById('wuEnergieVor');
+    const wuEnergieNach = document.getElementById('wuEnergieNach');
+    const wuVerletzungenTags = document.getElementById('wuVerletzungenTags');
+    const wuVerletzungNeu = document.getElementById('wuVerletzungNeu');
+    const wuVerletzungAddBtn = document.getElementById('wuVerletzungAddBtn');
+    const wuNotiz = document.getElementById('wuNotiz');
+    const wuSaveBtn = document.getElementById('wuSaveBtn');
+    const wuSkipBtn = document.getElementById('wuSkipBtn');
+
+    const wu = { einheitId: null, tageszeit: null, schlafguete: null, energieVor: null, energieNach: null, muskelkater: null };
+    let wuVerletzungen = Array.isArray(profile && profile.aktuelle_verletzungen) ? profile.aktuelle_verletzungen.slice() : [];
+
+    function renderScaleButtons(container, key, labels) {
+      if (!container) return;
+      container.innerHTML = labels.map((l, i) => {
+        const val = i + 1;
+        return `<button type="button" data-val="${val}" class="konto-nav-link" style="padding:9px 4px;font-size:11px;display:flex;flex-direction:column;gap:2px;line-height:1.25"><span style="font-size:15px;font-weight:700">${val}</span><span style="opacity:0.75">${escapeHtml(l)}</span></button>`;
+      }).join('');
+      container.querySelectorAll('[data-val]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          wu[key] = Number(btn.dataset.val);
+          container.querySelectorAll('[data-val]').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+    }
+    renderScaleButtons(wuSchlafguete, 'schlafguete', ['Sehr schlecht', 'Schlecht', 'Gut', 'Sehr gut']);
+    renderScaleButtons(wuEnergieVor, 'energieVor', ['Total erschöpft', 'Müde', 'Fit', 'Voller Energie']);
+    renderScaleButtons(wuEnergieNach, 'energieNach', ['Total erschöpft', 'Müde', 'Fit', 'Voller Energie']);
+
+    if (wuTageszeitEl) wuTageszeitEl.querySelectorAll('[data-tageszeit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        wu.tageszeit = btn.dataset.tageszeit;
+        wuTageszeitEl.querySelectorAll('[data-tageszeit]').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+    const wuMuskelkaterBtns = wrapupBox ? wrapupBox.querySelectorAll('[data-muskelkater]') : [];
+    wuMuskelkaterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        wu.muskelkater = btn.dataset.muskelkater === 'ja';
+        wuMuskelkaterBtns.forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    function renderVerletzungenTags() {
+      if (!wuVerletzungenTags) return;
+      wuVerletzungenTags.innerHTML = wuVerletzungen.length
+        ? wuVerletzungen.map((v, i) => `<span class="tag tag-neutral" style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px">${escapeHtml(v)}<button type="button" data-verletzung-remove data-idx="${i}" aria-label="Entfernen" style="cursor:pointer;font:inherit;background:transparent;border:0;opacity:0.6;padding:0">✕</button></span>`).join('')
+        : '<span style="font-size:12.5px;opacity:0.55">Keine aktuellen Verletzungen eingetragen.</span>';
+      wuVerletzungenTags.querySelectorAll('[data-verletzung-remove]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          wuVerletzungen.splice(Number(btn.dataset.idx), 1);
+          renderVerletzungenTags();
+          persistVerletzungen();
+        });
+      });
+    }
+    function persistVerletzungen() {
+      client.from('profiles').update({ aktuelle_verletzungen: wuVerletzungen.length ? wuVerletzungen : null }).eq('id', userId).then(({ error }) => {
+        if (!error && profile) profile.aktuelle_verletzungen = wuVerletzungen.slice();
+      });
+    }
+    renderVerletzungenTags();
+    if (wuVerletzungAddBtn) wuVerletzungAddBtn.addEventListener('click', () => {
+      const val = wuVerletzungNeu.value.trim();
+      if (!val) return;
+      if (!wuVerletzungen.includes(val)) wuVerletzungen.push(val);
+      wuVerletzungNeu.value = '';
+      renderVerletzungenTags();
+      persistVerletzungen();
+    });
+
+    function openWrapup(einheitId) {
+      wu.einheitId = einheitId;
+      wu.tageszeit = null; wu.schlafguete = null; wu.energieVor = null; wu.energieNach = null; wu.muskelkater = null;
+      if (wrapupBox) wrapupBox.querySelectorAll('.active').forEach(b => b.classList.remove('active'));
+      if (wuNotiz) wuNotiz.value = '';
+      wuVerletzungen = Array.isArray(profile && profile.aktuelle_verletzungen) ? profile.aktuelle_verletzungen.slice() : [];
+      renderVerletzungenTags();
+      sessionActiveBox.hidden = true;
+      sessionExercisesBox.hidden = true;
+      sessionAddUebungBox.hidden = true;
+      if (wrapupBox) wrapupBox.hidden = false;
+    }
+    function closeWrapup() {
+      if (wrapupBox) wrapupBox.hidden = true;
+      sessionIdleBox.hidden = false;
+      wu.einheitId = null;
+    }
+    if (wuSaveBtn) wuSaveBtn.addEventListener('click', async () => {
+      const einheitId = wu.einheitId;
+      if (!einheitId) { closeWrapup(); return; }
+      wuSaveBtn.disabled = true;
+      const payload = {
+        tageszeit: wu.tageszeit,
+        schlafguete: wu.schlafguete,
+        energie_vor: wu.energieVor,
+        energie_nach: wu.energieNach,
+        muskelkater: wu.muskelkater,
+        verletzungen: wuVerletzungen.length ? wuVerletzungen : null,
+        notiz: wuNotiz && wuNotiz.value.trim() ? wuNotiz.value.trim() : null
+      };
+      const { data, error } = await client.from('trainingseinheiten').update(payload).eq('id', einheitId).select().single();
+      wuSaveBtn.disabled = false;
+      if (error) { alert('Konnte nicht gespeichert werden. Bitte erneut versuchen.'); return; }
+      if (data) einheiten = einheiten.map(e => e.id === data.id ? data : e);
+      renderLogbuch();
+      closeWrapup();
+    });
+    if (wuSkipBtn) wuSkipBtn.addEventListener('click', closeWrapup);
+
     function populateWorkoutSelect() {
       if (!sessionWorkoutSelect) return;
       const current = sessionWorkoutSelect.value;
@@ -2860,19 +2974,17 @@
       sess.active = false;
       if (sess.rafId) cancelAnimationFrame(sess.rafId);
       const dauer = Math.floor((Date.now() - sess.startedAt) / 1000);
-      client.from('trainingseinheiten').update({ dauer_sekunden: dauer }).eq('id', sess.einheitId).select().single().then(({ data }) => {
+      const einheitId = sess.einheitId;
+      client.from('trainingseinheiten').update({ dauer_sekunden: dauer }).eq('id', einheitId).select().single().then(({ data }) => {
         if (data) einheiten = einheiten.map(e => e.id === data.id ? data : e);
         renderLogbuch();
         renderPlanList();
         renderPlanWocheBanner();
         renderWochenplan();
       });
-      sessionIdleBox.hidden = false;
-      sessionActiveBox.hidden = true;
-      sessionExercisesBox.hidden = true;
-      sessionAddUebungBox.hidden = true;
       sessionExerciseCards.innerHTML = '';
       sess.einheitId = null;
+      openWrapup(einheitId);
     }
 
     if (sessionStartBtn) sessionStartBtn.addEventListener('click', startSession);
