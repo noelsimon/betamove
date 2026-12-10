@@ -432,6 +432,35 @@
       }
     }
 
+    // Kader-Bereich: eigener Nav-Link, nur sichtbar für Regionaltrainer*innen
+    // oder Personen, die in einer Kader-Zuordnung stehen (als Athletin oder
+    // Trainer*in) — siehe supabase/schema-kader.sql.
+    let kaderBerechtigt = false;
+    try {
+      const [{ data: rtRow }, { data: zRows }] = await Promise.all([
+        client.from('kader_regionaltrainer').select('user_id').eq('user_id', session.user.id).maybeSingle(),
+        client.from('kader_zuordnung').select('id').or(`athlet_user_id.eq.${session.user.id},trainer_user_id.eq.${session.user.id}`).limit(1)
+      ]);
+      kaderBerechtigt = !!rtRow || !!(zRows && zRows.length);
+    } catch (e) { /* Kader-Tabellen evtl. noch nicht angelegt — Seite bleibt trotzdem nutzbar */ }
+    if (navEl && kaderBerechtigt && !navEl.querySelector('[data-kader-link]')) {
+      const kaderLink = document.createElement('a');
+      kaderLink.href = '/konto-kader';
+      kaderLink.dataset.kaderLink = 'true';
+      kaderLink.style.cssText = 'text-decoration:none;font-size:15.5px;font-weight:500;padding:13px 18px;border-radius:999px;background:#ffffff;color:var(--color-accent-700);border:2px dashed var(--color-accent-300);display:flex;align-items:center;gap:10px';
+      kaderLink.textContent = 'Kader';
+      navEl.appendChild(kaderLink);
+      const moreSheet = document.querySelector('.konto-tabbar-more-sheet');
+      if (moreSheet && !moreSheet.querySelector('[data-kader-link]')) {
+        const link = document.createElement('a');
+        link.href = kaderLink.getAttribute('href');
+        link.textContent = kaderLink.textContent;
+        link.dataset.kaderLink = 'true';
+        const logoutBtn = moreSheet.querySelector('[data-logout-btn]');
+        moreSheet.insertBefore(link, logoutBtn);
+      }
+    }
+
     const vorname = (profile && profile.vorname) || (session.user.user_metadata || {}).vorname || 'Kletterer*in';
     const nachname = (profile && profile.nachname) || (session.user.user_metadata || {}).nachname || '';
     const email = (profile && profile.email) || session.user.email || '';
@@ -5476,6 +5505,218 @@
       </a>`).join('');
   }
 
+  // --------------------------------------------------------------------
+  // Seite: konto-kader
+  // --------------------------------------------------------------------
+  async function renderKader(ctx) {
+    const { client, session, profile } = ctx;
+    const userId = session.user.id;
+
+    const emptyBox = document.getElementById('kaderEmptyBox');
+    const regioBox = document.getElementById('kaderRegioBox');
+    const zuordnungForm = document.getElementById('kaderZuordnungForm');
+    const kzMsg = document.getElementById('kzMsg');
+    const kzSubmitBtn = document.getElementById('kzSubmitBtn');
+    const zuordnungListEl = document.getElementById('kaderZuordnungListe');
+    const athletenBox = document.getElementById('kaderAthletenBox');
+    const athletenListEl = document.getElementById('kaderAthletenListe');
+    const detailBox = document.getElementById('kaderDetailBox');
+    const detailTitle = document.getElementById('kaderDetailTitle');
+    const feedbackListEl = document.getElementById('kaderFeedbackListe');
+    const feedbackForm = document.getElementById('kaderFeedbackForm');
+    const kfNachricht = document.getElementById('kfNachricht');
+    const planBox = document.getElementById('kaderPlanBox');
+    const planListEl = document.getElementById('kaderPlanListe');
+
+    function fmtDateTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+    }
+
+    async function loadProfilesMap(ids) {
+      const uniqueIds = Array.from(new Set(ids));
+      if (!uniqueIds.length) return {};
+      const { data } = await client.from('profiles').select('id, vorname, nachname, email').in('id', uniqueIds);
+      const map = {};
+      (data || []).forEach(p => { map[p.id] = p; });
+      return map;
+    }
+    function nameOf(map, id) {
+      const p = map[id];
+      if (!p) return '(unbekannt)';
+      return (p.vorname + ' ' + p.nachname).trim() || p.email;
+    }
+
+    const [{ data: rtRow }, { data: alsAthletRow }, { data: alsTrainerRows }] = await Promise.all([
+      client.from('kader_regionaltrainer').select('user_id').eq('user_id', userId).maybeSingle(),
+      client.from('kader_zuordnung').select('*').eq('athlet_user_id', userId).maybeSingle(),
+      client.from('kader_zuordnung').select('*').eq('trainer_user_id', userId)
+    ]);
+    const istRegio = !!rtRow;
+    const meineAthletenAlsTrainer = alsTrainerRows || [];
+
+    if (!istRegio && !alsAthletRow && !meineAthletenAlsTrainer.length) {
+      if (emptyBox) emptyBox.hidden = false;
+      return;
+    }
+
+    async function renderZuordnungListe() {
+      const { data } = await client.from('kader_zuordnung').select('*').order('created_at', { ascending: true });
+      const rows = data || [];
+      const profilesMap = await loadProfilesMap(rows.flatMap(r => [r.athlet_user_id, r.trainer_user_id]));
+      zuordnungListEl.innerHTML = rows.length ? rows.map(r => `
+        <div class="card elev-sm" style="flex-direction:row;align-items:center;justify-content:space-between;gap:14px">
+          <div style="font-size:14px"><strong>${escapeHtml(nameOf(profilesMap, r.athlet_user_id))}</strong> wird betreut von <strong>${escapeHtml(nameOf(profilesMap, r.trainer_user_id))}</strong></div>
+          <button type="button" data-remove-athlet="${r.athlet_user_id}" style="cursor:pointer;font:inherit;font-size:12.5px;padding:7px 14px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Entfernen</button>
+        </div>`).join('') : '<p style="font-size:13.5px;opacity:0.65">Noch keine Zuordnungen angelegt.</p>';
+      zuordnungListEl.querySelectorAll('[data-remove-athlet]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Diese Zuordnung wirklich entfernen?')) return;
+          btn.disabled = true;
+          const { error } = await client.from('kader_zuordnung').delete().eq('athlet_user_id', btn.dataset.removeAthlet);
+          if (error) { alert('Konnte nicht entfernt werden. Bitte erneut versuchen.'); btn.disabled = false; return; }
+          await renderZuordnungListe();
+          await ladeAthletenUndRendere();
+        });
+      });
+    }
+
+    let selectedAthletId = null;
+
+    async function renderFeedbackThread(athletId) {
+      const { data } = await client.from('kader_feedback').select('*').eq('athlet_user_id', athletId).order('created_at', { ascending: true });
+      const rows = data || [];
+      const profilesMap = await loadProfilesMap(rows.map(r => r.autor_user_id));
+      feedbackListEl.innerHTML = rows.length ? rows.map(r => `
+        <div class="card elev-sm" style="gap:4px">
+          <div style="font-size:12.5px;opacity:0.6">${escapeHtml(nameOf(profilesMap, r.autor_user_id))}${r.autor_user_id === athletId ? ' (Athletin)' : ''} · ${fmtDateTime(r.created_at)}</div>
+          <p style="margin:0;font-size:14.5px;white-space:pre-wrap">${escapeHtml(r.nachricht)}</p>
+        </div>`).join('') : '<p style="font-size:13.5px;opacity:0.65">Noch kein Feedback vorhanden.</p>';
+    }
+
+    async function renderPlanFeedback(athletId) {
+      const { data: plaene } = await client.from('trainingsplaene').select('*').eq('user_id', athletId).order('created_at', { ascending: false });
+      const rows = plaene || [];
+      if (!rows.length) { planListEl.innerHTML = '<p style="font-size:13.5px;opacity:0.65">Noch keine Trainingspläne vorhanden.</p>'; return; }
+
+      const { data: fbRows } = await client.from('kader_plan_feedback').select('*').in('trainingsplan_id', rows.map(p => p.id)).order('created_at', { ascending: true });
+      const profilesMap = await loadProfilesMap((fbRows || []).map(f => f.autor_user_id));
+      const fbByPlan = {};
+      (fbRows || []).forEach(f => { (fbByPlan[f.trainingsplan_id] = fbByPlan[f.trainingsplan_id] || []).push(f); });
+
+      planListEl.innerHTML = rows.map(p => {
+        const startFmt = new Date(p.start_datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const fb = fbByPlan[p.id] || [];
+        return `
+        <div class="card elev-sm" style="gap:10px">
+          <div>
+            <strong style="font-size:15.5px">${escapeHtml(p.name)}</strong>${p.aktiv ? ' <span class="tag tag-neutral" style="font-size:11px">aktiv</span>' : ''}
+            <div style="font-size:12.5px;opacity:0.65;margin-top:2px">${[p.zyklus, 'ab ' + startFmt, p.wochen_anzahl + ' Wochen'].filter(Boolean).join(' · ')}</div>
+          </div>
+          <div data-plan-fb-list="${p.id}" style="display:flex;flex-direction:column;gap:8px">
+            ${fb.length ? fb.map(f => `
+              <div style="font-size:13.5px"><span style="opacity:0.6">${escapeHtml(nameOf(profilesMap, f.autor_user_id))} · ${fmtDateTime(f.created_at)}</span><br>${escapeHtml(f.nachricht)}</div>
+            `).join('') : '<p style="margin:0;font-size:13px;opacity:0.55">Noch kein Feedback zu diesem Plan.</p>'}
+          </div>
+          <form data-plan-fb-form="${p.id}" style="display:flex;gap:8px">
+            <input class="input" data-plan-fb-input style="flex:1" maxlength="2000" placeholder="Feedback zu diesem Trainingsplan …">
+            <button type="submit" class="btn btn-secondary" style="font-size:13.5px;padding:9px 16px">Senden</button>
+          </form>
+        </div>`;
+      }).join('');
+
+      planListEl.querySelectorAll('[data-plan-fb-form]').forEach(form => {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const input = form.querySelector('[data-plan-fb-input]');
+          const text = input.value.trim();
+          if (!text) return;
+          const planId = form.dataset.planFbForm;
+          const btn = form.querySelector('button');
+          btn.disabled = true;
+          const { error } = await client.from('kader_plan_feedback').insert({ trainingsplan_id: planId, autor_user_id: userId, nachricht: text });
+          btn.disabled = false;
+          if (error) { alert('Konnte nicht gesendet werden. Bitte erneut versuchen.'); return; }
+          input.value = '';
+          await renderPlanFeedback(athletId);
+        });
+      });
+    }
+
+    async function selectAthlet(athletId, zeigePlan, name) {
+      selectedAthletId = athletId;
+      detailTitle.textContent = athletId === userId ? 'Mein Feedback' : ('Feedback für ' + name);
+      detailBox.hidden = false;
+      await renderFeedbackThread(athletId);
+      if (zeigePlan) { planBox.hidden = false; await renderPlanFeedback(athletId); }
+      else { planBox.hidden = true; }
+      if (athletenListEl) athletenListEl.querySelectorAll('[data-select-athlet]').forEach(el => el.classList.toggle('active', el.dataset.selectAthlet === athletId));
+    }
+
+    async function ladeAthletenUndRendere() {
+      let rows;
+      if (istRegio) {
+        const { data } = await client.from('kader_zuordnung').select('*').order('created_at', { ascending: true });
+        rows = data || [];
+      } else {
+        rows = meineAthletenAlsTrainer;
+      }
+      if (!athletenBox) return;
+      if (!rows.length) { athletenBox.hidden = true; return; }
+      athletenBox.hidden = false;
+      const profilesMap = await loadProfilesMap(rows.flatMap(r => [r.athlet_user_id, r.trainer_user_id]));
+      athletenListEl.innerHTML = rows.map(r => `
+        <button type="button" data-select-athlet="${r.athlet_user_id}" class="card elev-sm hover-border konto-nav-link" style="display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;width:100%;border:1px solid var(--color-divider)">
+          <span style="font-size:14.5px;font-weight:600">${escapeHtml(nameOf(profilesMap, r.athlet_user_id))}</span>
+          ${istRegio ? `<span style="font-size:12.5px;opacity:0.6">betreut von ${escapeHtml(nameOf(profilesMap, r.trainer_user_id))}</span>` : ''}
+        </button>`).join('');
+      athletenListEl.querySelectorAll('[data-select-athlet]').forEach(btn => {
+        btn.addEventListener('click', () => selectAthlet(btn.dataset.selectAthlet, true, btn.querySelector('span').textContent));
+      });
+    }
+
+    if (istRegio && regioBox) {
+      regioBox.hidden = false;
+      await renderZuordnungListe();
+      if (zuordnungForm) zuordnungForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const athletEmail = document.getElementById('kzAthletEmail').value.trim();
+        const trainerEmail = document.getElementById('kzTrainerEmail').value.trim();
+        kzMsg.textContent = '';
+        kzSubmitBtn.disabled = true;
+        const { data, error } = await client.rpc('kader_zuordnung_setzen', { p_athlet_email: athletEmail, p_trainer_email: trainerEmail });
+        kzSubmitBtn.disabled = false;
+        if (error) { kzMsg.style.color = 'var(--color-accent-700)'; kzMsg.textContent = error.message || 'Konnte nicht zugeordnet werden.'; return; }
+        const row = Array.isArray(data) ? data[0] : data;
+        kzMsg.style.color = '#2f6b45';
+        kzMsg.textContent = row ? `${row.athlet_vorname} ${row.athlet_nachname} ist jetzt ${row.trainer_vorname} ${row.trainer_nachname} zugeordnet.` : 'Zuordnung gespeichert.';
+        zuordnungForm.reset();
+        await renderZuordnungListe();
+        await ladeAthletenUndRendere();
+      });
+    }
+
+    await ladeAthletenUndRendere();
+
+    if (alsAthletRow) {
+      await selectAthlet(userId, false);
+    }
+
+    if (feedbackForm) feedbackForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedAthletId) return;
+      const text = kfNachricht.value.trim();
+      if (!text) return;
+      const btn = feedbackForm.querySelector('button');
+      btn.disabled = true;
+      const { error } = await client.from('kader_feedback').insert({ athlet_user_id: selectedAthletId, autor_user_id: userId, nachricht: text });
+      btn.disabled = false;
+      if (error) { alert('Konnte nicht gesendet werden. Bitte erneut versuchen.'); return; }
+      kfNachricht.value = '';
+      await renderFeedbackThread(selectedAthletId);
+    });
+  }
+
   // Seiten ohne eigene Datenlogik (nur Links) — brauchen trotzdem guardAccountPage()
   // für Sidebar/Logout, deshalb hier als no-op in der Seiten-Zuordnung registriert.
   function noop() {}
@@ -5512,7 +5753,8 @@
       'konto-kletterpartner-nachrichten': renderKletterpartnerNachrichten,
       'konto-kletterpartner-chat': renderKletterpartnerChat,
       'konto-kletterpartner-feedback': renderKletterpartnerFeedback,
-      'konto-kletterpartner-support': noop
+      'konto-kletterpartner-support': noop,
+      'konto-kader': renderKader
     };
 
     if (accountPages[page]) {

@@ -311,10 +311,88 @@ create policy "kader_plan_feedback_insert"
 
 
 -- ============================================================================
+-- 7) profiles — Namen sichtbar machen innerhalb einer Kader-Zuordnung, plus
+--    Zuordnung per E-Mail setzen/entfernen (Regionaltrainer*in-Werkzeug)
+-- ============================================================================
+-- profiles erlaubt bisher nur "eigenes Profil oder Admin" (bzw. die anderen,
+-- oben nicht betroffenen Spezialfälle). Für die Kader-Ansicht braucht die
+-- Trainer*in den Namen ihrer Athletin, die Athletin den Namen ihrer
+-- Trainer*in, und die Regionaltrainer*in alle Namen.
+
+drop policy if exists "profiles_select_kader" on public.profiles;
+create policy "profiles_select_kader"
+  on public.profiles for select
+  to authenticated
+  using (
+    public.is_kader_regionaltrainer()
+    or exists (
+      select 1 from public.kader_zuordnung z
+      where z.trainer_user_id = auth.uid() and z.athlet_user_id = profiles.id
+    )
+    or exists (
+      select 1 from public.kader_zuordnung z
+      where z.athlet_user_id = auth.uid() and z.trainer_user_id = profiles.id
+    )
+  );
+
+-- Zuordnungen per E-Mail setzen/ändern: die Regionaltrainer*in kennt nur die
+-- E-Mail-Adressen, nicht die internen user_id's. Läuft mit erhöhten Rechten
+-- (security definer), damit die Zuordnung selbst NICHT per direkter
+-- INSERT/UPDATE-Policy über rohe user_id's offenliegt, sondern nur über
+-- diesen geprüften, einzigen Weg entsteht/sich ändert.
+create or replace function public.kader_zuordnung_setzen(p_athlet_email text, p_trainer_email text)
+returns table (athlet_vorname text, athlet_nachname text, trainer_vorname text, trainer_nachname text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_athlet_id  uuid;
+  v_trainer_id uuid;
+begin
+  if not public.is_kader_regionaltrainer() then
+    raise exception 'Nur Regionaltrainer*innen können Kader-Zuordnungen setzen.';
+  end if;
+
+  select id into v_athlet_id from auth.users where lower(email) = lower(trim(p_athlet_email));
+  if v_athlet_id is null then
+    raise exception 'Kein BETAMOVE-Konto mit der E-Mail "%" gefunden (Athletin).', p_athlet_email;
+  end if;
+
+  select id into v_trainer_id from auth.users where lower(email) = lower(trim(p_trainer_email));
+  if v_trainer_id is null then
+    raise exception 'Kein BETAMOVE-Konto mit der E-Mail "%" gefunden (Trainer*in).', p_trainer_email;
+  end if;
+
+  if v_athlet_id = v_trainer_id then
+    raise exception 'Athletin und Trainer*in dürfen nicht dieselbe Person sein.';
+  end if;
+
+  insert into public.kader_zuordnung (athlet_user_id, trainer_user_id)
+  values (v_athlet_id, v_trainer_id)
+  on conflict (athlet_user_id) do update set trainer_user_id = excluded.trainer_user_id;
+
+  return query
+    select a.vorname, a.nachname, t.vorname, t.nachname
+    from public.profiles a, public.profiles t
+    where a.id = v_athlet_id and t.id = v_trainer_id;
+end;
+$$;
+
+grant execute on function public.kader_zuordnung_setzen(text, text) to authenticated;
+
+-- Entfernen braucht keine eigene Funktion: die direkte DELETE-Policy
+-- "kader_zuordnung_delete" oben (nur is_kader_regionaltrainer()) reicht, die
+-- Oberfläche kennt an dieser Stelle schon die user_id aus der Zeile.
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- kader_regionaltrainer -> dein Konto als Zeile vorhanden.
 -- Table Editor -> kader_zuordnung, kader_feedback, kader_plan_feedback
 -- vorhanden, leer, RLS enabled.
 -- trainingseinheiten -> neue Spalten (tageszeit, schlafguete, ...) vorhanden.
--- profiles -> Spalte aktuelle_verletzungen vorhanden.
+-- profiles -> Spalte aktuelle_verletzungen vorhanden, neue Policy
+-- profiles_select_kader vorhanden.
+-- Database -> Functions -> kader_zuordnung_setzen vorhanden.
 -- ============================================================================
