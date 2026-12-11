@@ -436,13 +436,28 @@
     // oder Personen, die in einer Kader-Zuordnung stehen (als Athletin oder
     // Trainer*in) — siehe supabase/schema-kader.sql.
     let kaderBerechtigt = false;
+    let istKaderAthletin = false;
     try {
-      const [{ data: istRegioRpc }, { data: zRows }] = await Promise.all([
+      const [{ data: istRegioRpc }, { data: alsAthletRow }, { data: alsTrainerRow }] = await Promise.all([
         client.rpc('is_kader_regionaltrainer'),
-        client.from('kader_zuordnung').select('id').or(`athlet_user_id.eq.${session.user.id},trainer_user_id.eq.${session.user.id}`).limit(1)
+        client.from('kader_zuordnung').select('id').eq('athlet_user_id', session.user.id).limit(1),
+        client.from('kader_zuordnung').select('id').eq('trainer_user_id', session.user.id).limit(1)
       ]);
-      kaderBerechtigt = !!istRegioRpc || !!(zRows && zRows.length);
+      istKaderAthletin = !!(alsAthletRow && alsAthletRow.length);
+      kaderBerechtigt = !!istRegioRpc || istKaderAthletin || !!(alsTrainerRow && alsTrainerRow.length);
     } catch (e) { /* Kader-Tabellen evtl. noch nicht angelegt — Seite bleibt trotzdem nutzbar */ }
+
+    // Kader-Athletinnen sehen einen reduzierten Konto-Bereich: die
+    // allgemeinen Ausbildungs-/Vermietungs-Funktionen sind für sie nicht
+    // relevant (sie sind Trainingskinder, keine angehenden Trainer*innen).
+    if (istKaderAthletin) {
+      const AUSGEBLENDET_FUER_KADER_ATHLET = ['konto-psa', 'konto-kunden', 'konto-kletterpartner-anzeigen', 'konto-lernen', 'konto-qualifikationen'];
+      document.querySelectorAll('[data-r="konto-nav"] a[href], .konto-tabbar a[href], .konto-tabbar-more-sheet a[href]').forEach(a => {
+        const href = (a.getAttribute('href') || '').replace(/^\//, '').split('?')[0].replace(/\.html$/i, '');
+        if (AUSGEBLENDET_FUER_KADER_ATHLET.includes(href)) a.remove();
+      });
+    }
+
     if (navEl && kaderBerechtigt && !navEl.querySelector('[data-kader-link]')) {
       const kaderLink = document.createElement('a');
       kaderLink.href = '/konto-kader';
@@ -482,7 +497,7 @@
       });
     });
 
-    return { client, session, profile: profile || { vorname, nachname, email, level }, progress, bookings };
+    return { client, session, profile: profile || { vorname, nachname, email, level }, progress, bookings, istKaderAthletin };
   }
 
   // Kursteilnahme ist nicht mehr klickbar — die Bestätigung kommt von der
@@ -496,11 +511,114 @@
     });
   }
 
+  // Kader-Athletinnen bekommen auf konto.html eine eigene, aufs Training
+  // zugeschnittene Übersicht statt der Ausbildungs-/Qualifikationen-Kacheln
+  // (siehe renderKonto weiter unten, das hierhin verzweigt).
+  async function renderKaderUebersicht({ client, session }) {
+    const userId = session.user.id;
+    const statWocheEl = document.getElementById('kaderStatWoche');
+    const statWocheLabelEl = document.getElementById('kaderStatWocheLabel');
+    const statEinheitenEl = document.getElementById('kaderStatEinheiten');
+    const planEmptyEl = document.getElementById('kaderPlanEmpty');
+    const planContentEl = document.getElementById('kaderPlanContent');
+    const planNameEl = document.getElementById('kaderPlanName');
+    const planPhaseEl = document.getElementById('kaderPlanPhase');
+    const feedbackPreviewEl = document.getElementById('kaderFeedbackPreview');
+
+    const montagDiese = (() => {
+      const d = new Date();
+      const diffZuMontag = (d.getDay() + 6) % 7;
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - diffZuMontag);
+      return d;
+    })();
+    const montagIso = montagDiese.toISOString().slice(0, 10);
+
+    const [{ data: plan }, { data: einheitenWoche }, { data: feedbackRows }] = await Promise.all([
+      client.from('trainingsplaene').select('*').eq('user_id', userId).eq('aktiv', true).maybeSingle(),
+      client.from('trainingseinheiten').select('id').eq('user_id', userId).gte('datum', montagIso),
+      client.from('kader_feedback').select('*').eq('athlet_user_id', userId).order('created_at', { ascending: false }).limit(2)
+    ]);
+
+    if (statEinheitenEl) statEinheitenEl.textContent = String((einheitenWoche || []).length);
+
+    if (plan) {
+      const start = new Date(plan.start_datum + 'T00:00:00');
+      const diffWochen = Math.floor((Date.now() - start.getTime()) / (7 * 86400000)) + 1;
+      const wocheNr = Math.min(Math.max(diffWochen, 1), plan.wochen_anzahl || diffWochen);
+      if (statWocheEl) statWocheEl.textContent = String(wocheNr);
+      if (statWocheLabelEl) statWocheLabelEl.textContent = 'Trainingswoche (von ' + (plan.wochen_anzahl || '–') + ')';
+      if (planEmptyEl) planEmptyEl.hidden = true;
+      if (planContentEl) {
+        planContentEl.hidden = false;
+        if (planNameEl) planNameEl.textContent = plan.name;
+        let phase = null;
+        try {
+          const { data: eintrag } = await client.from('trainingsplan_eintraege').select('phase').eq('plan_id', plan.id).eq('woche_nr', wocheNr).not('phase', 'is', null).limit(1).maybeSingle();
+          phase = eintrag ? eintrag.phase : null;
+        } catch (e) {}
+        if (planPhaseEl) planPhaseEl.textContent = phase ? ('Woche ' + wocheNr + ' · Phase: ' + phase) : ('Woche ' + wocheNr);
+      }
+    } else {
+      if (statWocheEl) statWocheEl.textContent = '–';
+      if (planContentEl) planContentEl.hidden = true;
+      if (planEmptyEl) planEmptyEl.hidden = false;
+    }
+
+    const rows = feedbackRows || [];
+    if (feedbackPreviewEl) {
+      if (!rows.length) {
+        feedbackPreviewEl.innerHTML = '<p style="margin:0;font-size:14px;opacity:0.65">Noch kein Feedback vorhanden.</p>';
+      } else {
+        let profilesMap = {};
+        const autorIds = Array.from(new Set(rows.map(r => r.autor_user_id)));
+        try {
+          const { data } = await client.from('profiles').select('id, vorname, nachname, email').in('id', autorIds);
+          (data || []).forEach(p => { profilesMap[p.id] = p; });
+        } catch (e) {}
+        function autorName(id) {
+          const p = profilesMap[id];
+          if (!p) return (id === userId ? 'Du' : 'Trainer*in');
+          return (p.vorname + ' ' + p.nachname).trim() || p.email;
+        }
+        function sterne(n) {
+          if (!n) return '';
+          return '<span style="color:var(--color-accent-2-500);letter-spacing:1px">' + '★'.repeat(n) + '<span style="opacity:0.3">' + '★'.repeat(5 - n) + '</span></span>';
+        }
+        feedbackPreviewEl.innerHTML = rows.map(r => {
+          const d = new Date(r.created_at);
+          const dateStr = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+          const bits = [];
+          if (r.intensitaet) bits.push('Intensität ' + sterne(r.intensitaet));
+          if (r.fitness) bits.push('Fitness ' + sterne(r.fitness));
+          return `<div style="font-size:14px">
+            <div style="opacity:0.6;font-size:12.5px">${escapeHtml(autorName(r.autor_user_id))} · ${dateStr}</div>
+            ${bits.length ? `<div style="margin-top:2px;display:flex;gap:14px;font-weight:600">${bits.join('')}</div>` : ''}
+            ${r.nachricht ? `<p style="margin:4px 0 0;white-space:pre-wrap">${escapeHtml(r.nachricht)}</p>` : ''}
+          </div>`;
+        }).join('<hr style="border:none;border-top:1px solid var(--color-divider);margin:0">');
+      }
+    }
+  }
+
   // --------------------------------------------------------------------
   // Seite: konto — Übersicht
   // --------------------------------------------------------------------
   async function renderKonto(ctx) {
-    const { progress, bookings } = ctx;
+    const { client, session, profile, progress, bookings, istKaderAthletin } = ctx;
+    const kaderBox = document.getElementById('kaderUebersichtBox');
+    const standardBox = document.getElementById('kontoStandardSections');
+    const subtitleEl = document.getElementById('kontoSubtitle');
+    if (istKaderAthletin) {
+      if (standardBox) standardBox.hidden = true;
+      if (subtitleEl) subtitleEl.textContent = 'Dein Training im Kader auf einen Blick.';
+      if (kaderBox) kaderBox.hidden = false;
+      await renderKaderUebersicht({ client, session });
+      return;
+    }
+    if (kaderBox) kaderBox.hidden = true;
+    if (standardBox) standardBox.hidden = false;
+
     const qualStats = qualifications().map(q => Object.assign({ qual: q }, qualProgress(q, progress)));
     const qualDone = qualStats.filter(q => q.done >= q.total).length;
     const activeBookings = bookings.filter(b => !b.storniert).length;
