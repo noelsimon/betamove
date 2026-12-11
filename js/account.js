@@ -437,11 +437,11 @@
     // Trainer*in) — siehe supabase/schema-kader.sql.
     let kaderBerechtigt = false;
     try {
-      const [{ data: rtRow }, { data: zRows }] = await Promise.all([
-        client.from('kader_regionaltrainer').select('user_id').eq('user_id', session.user.id).maybeSingle(),
+      const [{ data: istRegioRpc }, { data: zRows }] = await Promise.all([
+        client.rpc('is_kader_regionaltrainer'),
         client.from('kader_zuordnung').select('id').or(`athlet_user_id.eq.${session.user.id},trainer_user_id.eq.${session.user.id}`).limit(1)
       ]);
-      kaderBerechtigt = !!rtRow || !!(zRows && zRows.length);
+      kaderBerechtigt = !!istRegioRpc || !!(zRows && zRows.length);
     } catch (e) { /* Kader-Tabellen evtl. noch nicht angelegt — Seite bleibt trotzdem nutzbar */ }
     if (navEl && kaderBerechtigt && !navEl.querySelector('[data-kader-link]')) {
       const kaderLink = document.createElement('a');
@@ -5547,12 +5547,12 @@
       return (p.vorname + ' ' + p.nachname).trim() || p.email;
     }
 
-    const [{ data: rtRow }, { data: alsAthletRow }, { data: alsTrainerRows }] = await Promise.all([
-      client.from('kader_regionaltrainer').select('user_id').eq('user_id', userId).maybeSingle(),
+    const [{ data: istRegioRpc }, { data: alsAthletRow }, { data: alsTrainerRows }] = await Promise.all([
+      client.rpc('is_kader_regionaltrainer'),
       client.from('kader_zuordnung').select('*').eq('athlet_user_id', userId).maybeSingle(),
       client.from('kader_zuordnung').select('*').eq('trainer_user_id', userId)
     ]);
-    const istRegio = !!rtRow;
+    const istRegio = !!istRegioRpc;
     const meineAthletenAlsTrainer = alsTrainerRows || [];
 
     if (!istRegio && !alsAthletRow && !meineAthletenAlsTrainer.length) {
