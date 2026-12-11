@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingsplan (Kader) — BETAMOVE Konto</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Trainingsplan einer Kader-Athletin bearbeiten.">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets-min/favicon-16.png">
+<link rel="apple-touch-icon" href="/assets-min/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#114A7A">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .training-tab { cursor:pointer; font:inherit; font-size:15px; font-weight:600; padding:11px 22px; border-radius:999px; border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); }
+  .training-tab[data-active="true"] { border-color: var(--color-accent); background: var(--color-accent); color: #ffffff; }
+  .wd-pill { cursor:pointer; font:inherit; font-size:13.5px; font-weight:600; padding:8px 14px; border-radius:999px; border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); }
+  .wd-pill[data-active="true"] { border-color: var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-800); }
+  .wp-day { background: var(--color-surface); border-radius: var(--radius-md); padding: 14px 12px; min-height: 90px; }
+  .wp-day[data-today="true"] { background: var(--color-accent-100); }
+  .wp-day h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; }
+  .wp-day-item { font-size: 13.5px; padding: 5px 0; border-top: 1px solid var(--color-divider); }
+  .wp-day-item:first-of-type { border-top: 0; }
+  .tpl-card { position:relative; cursor:pointer; font:inherit; text-align:left; padding:10px 14px; border-radius:var(--radius-md); border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); display:flex; flex-direction:column; gap:2px; min-width:180px; }
+  .tpl-card:hover { border-color: var(--color-accent); }
+  .tpl-card strong { font-size:13.5px; }
+  .tpl-card span { font-size:11.5px; opacity:0.6; }
+  .tpl-card-remove { position:absolute; top:6px; right:8px; cursor:pointer; font:inherit; font-size:12px; background:transparent; border:0; opacity:0.5; padding:2px 4px; }
+  .tpl-card-remove:hover { opacity:0.9; }
+
+  .zyklus-pill { cursor:pointer; font:inherit; font-size:12.5px; font-weight:600; padding:6px 13px; border-radius:999px; border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); opacity:0.7; }
+  .zyklus-pill[data-active="true"] { background: var(--color-accent-2-500); border-color: var(--color-accent-2-500); color:#ffffff; opacity:1; }
+  .zyklus-block-picker { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; margin-bottom:18px; }
+  .zyklus-block-btn { flex:none; cursor:pointer; font:inherit; font-size:13px; font-weight:600; padding:9px 14px; border-radius:12px; border:2px solid var(--color-divider); background:#ffffff; color:var(--color-text); opacity:0.75; white-space:nowrap; position:relative; }
+  .zyklus-block-btn[data-active="true"] { background: var(--color-accent); border-color: var(--color-accent); color:#ffffff; opacity:1; }
+  .zyklus-block-btn .zyklus-now-pip { position:absolute; top:-5px; right:-5px; width:10px; height:10px; border-radius:50%; background: var(--color-warn); border:2px solid var(--color-bg); }
+  .zyklus-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+  .zyklus-week { border-radius:14px; padding:14px 14px 12px; display:flex; flex-direction:column; gap:8px; background:#ffffff; border:2px solid transparent; }
+  .zyklus-week[data-now="true"] { border-color: var(--color-warn); }
+  .zyklus-week-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .zyklus-week-nr { font-size:16px; font-weight:700; }
+  .zyklus-now-badge { font-size:9.5px; font-weight:700; color:#fff; background: var(--color-warn); border-radius:999px; padding:2px 8px; letter-spacing:0.03em; }
+  .zyklus-phase-tag { align-self:flex-start; font-size:11.5px; font-weight:700; letter-spacing:0.03em; text-transform:uppercase; padding:3px 10px; border-radius:999px; color:#fff; }
+  .zyklus-bar-track { height:64px; display:flex; align-items:flex-end; }
+  .zyklus-bar { width:100%; border-radius:7px 7px 0 0; min-height:12px; }
+  .zyklus-pensum { font-size:13px; font-weight:600; }
+  .zyklus-note { font-size:11.5px; opacity:0.65; line-height:1.4; }
+  .zyklus-date { font-size:10.5px; opacity:0.55; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div data-r="nav">
+    <a href="/" class="brand"><img src="assets-min/logo.png" alt="BETAMOVE"></a>
+    <nav data-r="navlinks" id="navLinks">
+      <a href="/">Home</a>
+      <a href="kurse">Kurse</a>
+      <a href="ausbildung">Ausbildung</a>
+      <a href="team">Team</a>
+      <a href="ueber-uns">Über uns</a>
+      <a href="wissen">Wissen</a>
+      <a href="kontakt">Kontakt</a>
+    </nav>
+    <div data-r="navactions">
+      <a href="anmeldung" class="btn btn-primary" style="font-size:15px;padding:10px 20px">Kurs buchen</a>
+      <a href="login" class="nav-login">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <span>Anmelden</span>
+      </a>
+      <button type="button" class="nav-toggle" id="navToggle" aria-label="Menü öffnen" aria-expanded="false" aria-controls="navLinks">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main data-r="pad" style="max-width:1160px;margin:0 auto;padding:48px 28px 96px">
+<div class="preview-banner">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+  <span>Lädt …</span>
+</div>
+
+    <div data-r="dash" style="display:grid;grid-template-columns:264px minmax(0,1fr);gap:36px;align-items:start">
+      <aside data-r="dashside" style="position:sticky;top:96px;display:flex;flex-direction:column;gap:18px">
+        <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.2);padding:24px 22px;text-align:center;box-shadow:var(--shadow-sm)">
+          <div data-acc="initials" style="width:88px;height:88px;margin:0 auto 14px;border-radius:50%;background:var(--color-accent);color:#ffffff;display:grid;place-items:center;font-family:var(--font-heading);font-size:30px">–</div>
+          <div data-acc="name" style="font-family:var(--font-heading);font-size:21px;line-height:1.2">…</div>
+          <div data-acc="email" style="font-size:13.5px;opacity:0.65;margin-top:5px;word-break:break-word"></div>
+          <div data-acc="level" hidden style="margin-top:12px;font-size:12.5px;font-weight:600;color:var(--color-accent-700);background:var(--color-surface);border-radius:999px;padding:7px 12px;display:inline-block"></div>
+        </div>
+        <nav data-r="konto-nav" style="display:flex;flex-direction:column;gap:6px">
+<a href="konto" class="konto-nav-link">Übersicht</a>
+<a href="konto-qualifikationen" class="konto-nav-link">Qualifikationen</a>
+<a href="konto-lernen" class="konto-nav-link">Mein Lernstand</a>
+<a href="konto-training" class="konto-nav-link">Training</a>
+<a href="konto-psa" class="konto-nav-link">PSA-Prüftool</a>
+<a href="konto-kunden" class="konto-nav-link">Kundenmaterial</a>
+<a href="konto-kletterpartner-anzeigen" class="konto-nav-link">Kletterpartner</a>
+<a href="konto-profil" class="konto-nav-link">Profil</a>
+        </nav>
+        <button type="button" id="logoutBtn" style="cursor:pointer;font:inherit;font-size:14.5px;font-weight:600;padding:12px 18px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Abmelden</button>
+      </aside>
+      <div>
+        <a href="/konto-kader" style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--color-accent-700);text-decoration:none;margin-bottom:10px">← Zurück zum Kader</a>
+        <h2 id="kaderTpHeading" style="margin:0 0 8px;font-size:30px">Trainingsplan</h2>
+        <p id="kaderTpSub" style="max-width:60ch;margin:0 0 26px;font-size:17px;opacity:0.82">Lädt Athletin …</p>
+
+        <div id="kaderTpError" hidden style="background:var(--color-accent-100);border:1px solid var(--color-accent-300);border-radius:var(--radius-lg);padding:20px 22px;margin-bottom:26px;font-size:15px"></div>
+
+        <div id="kaderTpContent" hidden>
+          <div id="trainingTabs" style="display:flex;gap:10px;margin-bottom:28px">
+            <button type="button" data-tab="plan" class="training-tab">Plan</button>
+            <button type="button" data-tab="zyklus" class="training-tab">Zyklus</button>
+          </div>
+
+          <div id="tabPlan">
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px;margin-bottom:26px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px">
+                <h3 style="margin:0;font-size:21px">Trainingsplan</h3>
+                <button type="button" id="newPlanBtn" class="btn btn-primary" style="font-size:14.5px;padding:10px 18px">+ Neuer Plan</button>
+              </div>
+              <p style="margin:-8px 0 16px;font-size:14.5px;opacity:0.65">Ein Plan gliedert sich in Wochen (Mesozyklus, z.B. "Hypertrophie"), jede Woche bekommt eine Phase und Workouts an bestimmten Wochentagen.</p>
+
+              <div id="planFormBox" hidden style="background:var(--color-surface);border-radius:var(--radius-lg);padding:22px 24px;margin-bottom:20px">
+                <h4 id="planFormTitle" style="margin:0 0 14px;font-size:17px">Plan anlegen</h4>
+                <form id="planForm" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="field"><label>Name</label><input id="plan-name" class="input" placeholder="z.B. Winter-Hypertrophie" maxlength="200" required></div>
+                  <div>
+                    <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Zyklus</label>
+                    <div id="planZyklusPills" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px">
+                    <div class="field"><label>Start-Datum</label><input id="plan-start" type="date" class="input" required></div>
+                    <div class="field"><label>Anzahl Wochen</label><input id="plan-wochen" type="number" min="1" max="26" class="input" value="4" required></div>
+                  </div>
+                  <div class="field"><label>Notiz (optional)</label><textarea id="plan-notiz" class="input" rows="2" maxlength="1000"></textarea></div>
+                  <p id="planFormError" hidden style="margin:0;font-size:14px;color:var(--color-accent-700)"></p>
+                  <div style="display:flex;gap:12px">
+                    <button type="submit" class="btn btn-primary" style="font-size:15px;padding:12px 24px">Speichern</button>
+                    <button type="button" id="planCancelBtn" style="cursor:pointer;font:inherit;font-size:15px;font-weight:600;padding:12px 24px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Abbrechen</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="planWochenEditorBox" hidden style="background:var(--color-surface);border-radius:var(--radius-lg);padding:22px 24px;margin-bottom:20px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px">
+                  <h4 id="planWochenEditorTitle" style="margin:0;font-size:17px">Wochen bearbeiten</h4>
+                  <button type="button" id="planWochenEditorClose" style="cursor:pointer;font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Speichern &amp; schließen</button>
+                </div>
+                <datalist id="phaseOptions"><option value="Grundlage"><option value="Aufbau"><option value="Maximalkraft"><option value="Peak"><option value="Deload/Regeneration"></datalist>
+                <div id="planWochenList" style="display:flex;flex-direction:column;gap:16px"></div>
+              </div>
+
+              <div id="planList" style="display:flex;flex-direction:column;gap:14px"></div>
+            </div>
+
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px;margin-bottom:26px">
+              <h3 id="wochenplanHeading" style="margin:0 0 4px;font-size:21px">Wochenplan</h3>
+              <p id="wochenplanSub" hidden style="margin:0 0 16px;font-size:13.5px;opacity:0.6"></p>
+              <div id="wochenplanGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px"></div>
+            </div>
+
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px;margin-bottom:26px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px">
+                <h3 style="margin:0;font-size:21px">Übungen</h3>
+                <button type="button" id="newUebungBtn" class="btn btn-primary" style="font-size:14.5px;padding:10px 18px">+ Neue Übung</button>
+              </div>
+
+              <div id="uebungFormBox" hidden style="background:var(--color-surface);border-radius:var(--radius-lg);padding:22px 24px;margin-bottom:20px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+                  <h4 id="uebungFormTitle" style="margin:0;font-size:17px">Übung anlegen</h4>
+                  <button type="button" id="uebungCancelBtnTop" style="cursor:pointer;font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Abbrechen</button>
+                </div>
+
+                <div id="uebungVorlagenBox" style="margin-bottom:20px">
+                  <div id="uebungVorlagenEigenSection" hidden>
+                    <p style="margin:0 0 8px;font-size:12px;font-weight:600;opacity:0.55;text-transform:uppercase;letter-spacing:0.04em">Vorlage: Deine eigenen</p>
+                    <div id="uebungVorlagenEigen" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+                  </div>
+                  <p style="margin:0 0 8px;font-size:12px;font-weight:600;opacity:0.55;text-transform:uppercase;letter-spacing:0.04em">Vorlage: Kletter-Kraftübungen</p>
+                  <div id="uebungVorlagenKraft" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+                  <p style="margin:0 0 8px;font-size:12px;font-weight:600;opacity:0.55;text-transform:uppercase;letter-spacing:0.04em">Vorlage: Antagonisten &amp; Prävention</p>
+                  <div id="uebungVorlagenPraevention" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+                </div>
+
+                <form id="uebungForm" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="field"><label>Name</label><input id="uebung-name" class="input" placeholder="z.B. Fingerhangboard" maxlength="200" required></div>
+
+                  <div>
+                    <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Art</label>
+                    <div id="uebungArtPills" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+                  </div>
+
+                  <div id="uebungMaskeSection" hidden>
+                    <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Übungsmaske</label>
+                    <div id="uebungMaskePills" style="display:flex;gap:8px;flex-wrap:wrap">
+                      <button type="button" class="wd-pill" data-maske="klassisch">Klassische Maske</button>
+                      <button type="button" class="wd-pill" data-maske="kletterroute">Kletterroutenmaske</button>
+                    </div>
+                  </div>
+
+                  <div id="uebungAfterMaske" hidden style="display:flex;flex-direction:column;gap:14px">
+                    <div>
+                      <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Trainingsart</label>
+                      <div id="uebungTrainingsartPills" style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="wd-pill" data-trainingsart="maximalkraft">Maximalkraft</button>
+                        <button type="button" class="wd-pill" data-trainingsart="schnellkraft">Schnellkraft</button>
+                        <button type="button" class="wd-pill" data-trainingsart="ausdauer">Ausdauer</button>
+                        <button type="button" class="wd-pill" data-trainingsart="maximalkraftausdauer">Maximalkraftausdauer</button>
+                      </div>
+                    </div>
+
+                    <div id="uebungFelderKlassisch" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px">
+                      <div class="field"><label>Anzahl Sätze (optional)</label><input id="uebung-saetze" type="number" min="1" max="50" class="input" placeholder="z.B. 3"></div>
+                      <div class="field"><label>Wiederholungen pro Satz (optional)</label><input id="uebung-wiederholungen" type="number" min="1" max="200" class="input" placeholder="z.B. 5"></div>
+                      <div class="field"><label>Einheit für das Ergebnis (optional)</label><input id="uebung-einheit" class="input" placeholder="z.B. kg, Sek., Wdh." maxlength="40"></div>
+                    </div>
+                    <p id="uebungSaetzeHint" style="margin:-6px 0 0;font-size:13px;opacity:0.6">Bei mehr als einem Satz zeigt das Logbuch je Satz eine eigene Zeile für Wiederholungen, Ergebnis und Spezifikation.</p>
+
+                    <div id="uebungFelderKletterroute" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px">
+                      <div class="field"><label>Gerät</label>
+                        <select id="uebung-geraet" class="input">
+                          <option value="Moonboard">Moonboard</option>
+                          <option value="Kilterboard">Kilterboard</option>
+                          <option value="Spraywall">Spraywall</option>
+                          <option value="Andere">Andere</option>
+                        </select>
+                      </div>
+                      <div class="field"><label>Grad-System</label>
+                        <select id="uebung-gradsystem" class="input">
+                          <option value="fontainebleau">Fontainebleau</option>
+                          <option value="uiaa">UIAA</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div id="uebungSpezSection">
+                      <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Spezifikation (optional, mehrere möglich)</label>
+                      <div id="uebungSpezList" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+                      <div style="display:flex;gap:8px">
+                        <input id="uebung-spez-input" list="spezOptions" class="input" style="flex:1" placeholder="z.B. Full Crimp" maxlength="60">
+                        <datalist id="spezOptions"><option value="Full Crimp"><option value="Half Crimp"><option value="Breit"><option value="Eng"><option value="Dreifinger"><option value="Zweifinger"><option value="5 mm"><option value="10 mm"><option value="15 mm"><option value="20 mm"><option value="25 mm"></datalist>
+                        <button type="button" id="uebungSpezAdd" style="cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;padding:9px 16px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text);white-space:nowrap">+ Hinzufügen</button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Wochentage</label>
+                      <div id="uebungWochentage" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+                    </div>
+
+                    <div>
+                      <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Timer (optional)</label>
+                      <div id="uebungTimerPills" style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="wd-pill" data-timer="keiner">Keiner</button>
+                        <button type="button" class="wd-pill" data-timer="pause">Nur Pause</button>
+                        <button type="button" class="wd-pill" data-timer="intervall">Intervall (Start/Pause)</button>
+                      </div>
+                      <div id="uebungTimerPauseField" hidden class="field" style="margin-top:10px"><label>Pausenlänge (Sekunden)</label><input id="uebung-timer-pause" type="number" min="5" max="3600" class="input" placeholder="z.B. 90"></div>
+                      <p id="uebungTimerHint" style="margin:8px 0 0;font-size:13px;opacity:0.6"></p>
+                    </div>
+
+                    <div class="field"><label>Notiz (optional)</label><textarea id="uebung-notiz" class="input" rows="2" maxlength="1000" placeholder="z.B. Zielwert, Ausführungshinweise"></textarea></div>
+                    <p id="uebungFormError" hidden style="margin:0;font-size:14px;color:var(--color-accent-700)"></p>
+                    <div style="display:flex;gap:12px">
+                      <button type="submit" class="btn btn-primary" style="font-size:15px;padding:12px 24px">Speichern</button>
+                      <button type="button" id="uebungCancelBtn" style="cursor:pointer;font:inherit;font-size:15px;font-weight:600;padding:12px 24px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Abbrechen</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div id="uebungenList" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px">
+                <h3 style="margin:0;font-size:21px">Workouts</h3>
+                <button type="button" id="newWorkoutBtn" class="btn btn-primary" style="font-size:14.5px;padding:10px 18px">+ Neues Workout</button>
+              </div>
+
+              <div id="workoutFormBox" hidden style="background:var(--color-surface);border-radius:var(--radius-lg);padding:22px 24px;margin-bottom:20px">
+                <h4 id="workoutFormTitle" style="margin:0 0 14px;font-size:17px">Workout anlegen</h4>
+                <form id="workoutForm" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="field"><label>Name</label><input id="workout-name" class="input" placeholder="z.B. Maximalkraft" maxlength="200" required></div>
+                  <div>
+                    <label style="display:block;font-size:13.5px;font-weight:600;opacity:0.7;margin-bottom:8px">Übungen in diesem Workout</label>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+                      <div>
+                        <p style="margin:0 0 8px;font-size:12.5px;font-weight:600;opacity:0.6;text-transform:uppercase;letter-spacing:0.04em">Verfügbar</p>
+                        <div id="workoutAvailableList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto"></div>
+                      </div>
+                      <div>
+                        <p style="margin:0 0 8px;font-size:12.5px;font-weight:600;opacity:0.6;text-transform:uppercase;letter-spacing:0.04em">Im Workout</p>
+                        <div id="workoutSelectedList" style="display:flex;flex-direction:column;gap:6px"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="field"><label>Notiz (optional)</label><textarea id="workout-notiz" class="input" rows="2" maxlength="1000"></textarea></div>
+                  <p id="workoutFormError" hidden style="margin:0;font-size:14px;color:var(--color-accent-700)"></p>
+                  <div style="display:flex;gap:12px">
+                    <button type="submit" class="btn btn-primary" style="font-size:15px;padding:12px 24px">Speichern</button>
+                    <button type="button" id="workoutCancelBtn" style="cursor:pointer;font:inherit;font-size:15px;font-weight:600;padding:12px 24px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Abbrechen</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="workoutenList" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px;margin-top:26px">
+              <h3 style="margin:0 0 4px;font-size:21px">Trainingsplan exportieren</h3>
+              <p id="planExportHint" style="margin:0 0 16px;font-size:13.5px;opacity:0.6">Erstellt ein professionelles PDF-Dokument mit Zyklus-Übersicht und Wochenplan im BETAMOVE-Design — zum Teilen, z.B. mit der Athletin.</p>
+              <div id="planExportControls" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <select id="planExportSelect" class="input" style="flex:1;min-width:200px"></select>
+                <button type="button" id="planExportBtn" class="btn btn-primary" style="font-size:14.5px;padding:11px 20px">Als PDF exportieren</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="tabZyklus" hidden>
+            <div style="background:#ffffff;border:1px solid var(--color-divider);border-radius:calc(var(--radius-lg) * 1.15);padding:26px 28px">
+              <div id="zyklusEmpty">
+                <h3 style="margin:0 0 8px;font-size:21px">Zyklus</h3>
+                <p style="margin:0;font-size:15px;opacity:0.65">Noch kein aktiver Trainingsplan. Lege unter „Plan" einen Trainingsplan an und aktiviere ihn, um hier die Belastungs-/Entlastungs-Übersicht zu sehen.</p>
+              </div>
+              <div id="zyklusContent" hidden>
+                <h3 id="zyklusPlanName" style="margin:0 0 2px;font-size:21px"></h3>
+                <p id="zyklusPlanHint" style="margin:0 0 16px;font-size:13.5px;opacity:0.6"></p>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+                  <span style="font-size:13px;font-weight:600;opacity:0.65">Mikrozyklus-Länge</span>
+                  <div id="zyklusLaengePills" style="display:flex;gap:6px">
+                    <button type="button" class="zyklus-pill" data-len="3">3 Wochen</button>
+                    <button type="button" class="zyklus-pill" data-len="4">4 Wochen</button>
+                  </div>
+                </div>
+
+                <div class="zyklus-block-picker" id="zyklusBlockPicker"></div>
+                <div class="zyklus-grid" id="zyklusGrid"></div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:18px;font-size:12.5px;opacity:0.65">
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:11px;height:11px;border-radius:3px;background:var(--color-accent-2-300)"></span>Belastung, aufbauend</div>
+                  <div style="display:flex;align-items:center;gap:6px"><span style="width:11px;height:11px;border-radius:3px;background:var(--color-warn)"></span>Entlastung / Pausewoche</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <img src="assets-min/logo.png" alt="BETAMOVE" style="height:74px;width:auto">
+      <p style="margin:10px 0 0;font-size:15px;opacity:0.7">Klettertraining mit System – für Einsteiger*innen und Fortgeschrittene.</p>
+    </div>
+    <nav>
+      <a href="kurse">Kurse</a>
+      <a href="ausbildung">Ausbildungsprogramm</a>
+      <a href="anmeldung">Anmeldung</a>
+      <a href="team">Team</a>
+      <a href="ueber-uns">Über uns</a>
+      <a href="funktionen">Konto-Funktionen</a>
+    </nav>
+    <nav>
+      <a href="wissen">Wissen</a>
+      <a href="lexikon">Lexikon</a>
+      <a href="konto">Mein Konto</a>
+      <a href="kontakt">Kontakt</a>
+      <a href="agb">AGB</a>
+    </nav>
+    <nav>
+      <a href="impressum">Impressum</a>
+      <a href="datenschutz">Datenschutz</a>
+      <a href="widerruf">Vertrag widerrufen</a>
+    </nav>
+  </div>
+  <div class="footer-bottom">© <span id="year">2026</span> BETAMOVE · Alle Rechte vorbehalten</div>
+</footer>
+<div class="chat-fab-wrap">
+  <div class="chat-panel" id="chatPanel" role="dialog" aria-label="BETAMOVE Assistent" hidden>
+    <div class="chat-panel-head">
+      <span style="width:38px;height:38px;flex:none;border-radius:50%;background:rgba(255,255,255,0.18);display:grid;place-items:center;font-size:19px;font-weight:700">?</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-family:var(--font-heading);font-size:17px;line-height:1.2">BETAMOVE Assistent</div>
+        <div style="font-size:12.5px;opacity:0.85">Fragen zu Kursen, Terminen &amp; Material</div>
+      </div>
+      <button type="button" id="chatClose" aria-label="Chat schließen">×</button>
+    </div>
+    <div class="chat-list" id="chatList">
+      <div class="chat-msg bot">Hi! Ich bin der BETAMOVE Assistent. Frag mich nach passenden Kursen, Material, Preisen oder Bildungsurlaub – ich helfe dir weiter.</div>
+    </div>
+    <div class="chat-suggestions">
+      <button type="button">Welche Kurse sind in den nächsten zwei Monaten?</button>
+      <button type="button">Ich bin Einsteiger – welcher Kurs passt?</button>
+      <button type="button">Was brauche ich für „Halle an den Fels“?</button>
+      <button type="button">Wie funktioniert Bildungsurlaub?</button>
+    </div>
+    <form class="chat-input-row" id="chatForm">
+      <textarea aria-label="Deine Frage" id="chatInput" placeholder="Frage schreiben …"></textarea>
+      <button type="submit" aria-label="Senden">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
+      </button>
+    </form>
+    <p class="chat-note">Automatischer Assistent (keine KI) – feste Antworten auf häufige Fragen. Verbindlich sind unsere Kursbeschreibungen.</p>
+  </div>
+  <button type="button" class="chat-fab" id="chatFab" aria-expanded="false" aria-controls="chatPanel" aria-label="Chat mit dem BETAMOVE Assistenten">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+    <span>Chat</span>
+  </button>
+</div>
+<script src="js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="js/vendor/jspdf-4.2.1/jspdf.umd.min.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/supabase-client.js?v=20261020"></script>
+<script src="js/courses-data.js"></script>
+<script src="js/qualifikationen-data.js"></script>
+<script src="js/main.js"></script>
+<script src="js/account.js?v=20261209g"></script>
+<script>
+// Plan/Zyklus-Umschalter: rein clientseitig, unabhängig vom Konto-Laden.
+(function () {
+  const tabs = document.querySelectorAll('.training-tab[data-tab]');
+  const panels = { plan: document.getElementById('tabPlan'), zyklus: document.getElementById('tabZyklus') };
+  function activate(name) {
+    tabs.forEach(t => t.dataset.active = String(t.dataset.tab === name));
+    Object.keys(panels).forEach(k => { if (panels[k]) panels[k].hidden = k !== name; });
+  }
+  tabs.forEach(t => t.addEventListener('click', () => activate(t.dataset.tab)));
+  activate('plan');
+})();
+</script>
+</body>
+</html>

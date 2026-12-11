@@ -387,6 +387,100 @@ grant execute on function public.kader_zuordnung_setzen(text, text) to authentic
 
 
 -- ============================================================================
+-- 8) Trainer*in darf für ihre Kader-Athletinnen Trainingspläne BAUEN, nicht
+--    nur lesen: Pläne/Wochen sowie die Übungen/Workouts/Zyklen, aus denen
+--    ein Plan besteht. Jede neue/geänderte Zeile bleibt im Namen der
+--    Athletin (user_id = Athletin), die Trainer*in bearbeitet nur mit.
+-- ============================================================================
+
+create or replace function public.is_kader_trainer_von(p_athlet_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.is_kader_regionaltrainer()
+    or exists (
+      select 1 from public.kader_zuordnung z
+      where z.athlet_user_id = p_athlet_user_id and z.trainer_user_id = auth.uid()
+    );
+$$;
+
+grant execute on function public.is_kader_trainer_von(uuid) to authenticated;
+
+-- trainingsplaene / trainingsplan_eintraege haben bereits eine Select-Policy
+-- (Abschnitt 3) — hier nur Schreibzugriff ergänzen.
+drop policy if exists "trainingsplaene_kader_insert" on public.trainingsplaene;
+create policy "trainingsplaene_kader_insert" on public.trainingsplaene for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplaene_kader_update" on public.trainingsplaene;
+create policy "trainingsplaene_kader_update" on public.trainingsplaene for update to authenticated using (public.is_kader_trainer_von(user_id)) with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplaene_kader_delete" on public.trainingsplaene;
+create policy "trainingsplaene_kader_delete" on public.trainingsplaene for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+drop policy if exists "trainingsplan_eintraege_kader_insert" on public.trainingsplan_eintraege;
+create policy "trainingsplan_eintraege_kader_insert" on public.trainingsplan_eintraege for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplan_eintraege_kader_update" on public.trainingsplan_eintraege;
+create policy "trainingsplan_eintraege_kader_update" on public.trainingsplan_eintraege for update to authenticated using (public.is_kader_trainer_von(user_id)) with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplan_eintraege_kader_delete" on public.trainingsplan_eintraege;
+create policy "trainingsplan_eintraege_kader_delete" on public.trainingsplan_eintraege for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+-- trainingsworkouts: volles CRUD (Workouts für die Athletin bauen)
+drop policy if exists "trainingsworkouts_kader_select" on public.trainingsworkouts;
+create policy "trainingsworkouts_kader_select" on public.trainingsworkouts for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkouts_kader_insert" on public.trainingsworkouts;
+create policy "trainingsworkouts_kader_insert" on public.trainingsworkouts for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkouts_kader_update" on public.trainingsworkouts;
+create policy "trainingsworkouts_kader_update" on public.trainingsworkouts for update to authenticated using (public.is_kader_trainer_von(user_id)) with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkouts_kader_delete" on public.trainingsworkouts;
+create policy "trainingsworkouts_kader_delete" on public.trainingsworkouts for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+-- trainingsworkout_uebungen: welche Übungen in welchem Workout stecken
+drop policy if exists "trainingsworkout_uebungen_kader_select" on public.trainingsworkout_uebungen;
+create policy "trainingsworkout_uebungen_kader_select" on public.trainingsworkout_uebungen for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkout_uebungen_kader_insert" on public.trainingsworkout_uebungen;
+create policy "trainingsworkout_uebungen_kader_insert" on public.trainingsworkout_uebungen for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkout_uebungen_kader_update" on public.trainingsworkout_uebungen;
+create policy "trainingsworkout_uebungen_kader_update" on public.trainingsworkout_uebungen for update to authenticated using (public.is_kader_trainer_von(user_id)) with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsworkout_uebungen_kader_delete" on public.trainingsworkout_uebungen;
+create policy "trainingsworkout_uebungen_kader_delete" on public.trainingsworkout_uebungen for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+-- trainingsuebungen: Übungen für die Athletin anlegen/bearbeiten
+drop policy if exists "trainingsuebungen_kader_select" on public.trainingsuebungen;
+create policy "trainingsuebungen_kader_select" on public.trainingsuebungen for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebungen_kader_insert" on public.trainingsuebungen;
+create policy "trainingsuebungen_kader_insert" on public.trainingsuebungen for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebungen_kader_update" on public.trainingsuebungen;
+create policy "trainingsuebungen_kader_update" on public.trainingsuebungen for update to authenticated using (public.is_kader_trainer_von(user_id)) with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebungen_kader_delete" on public.trainingsuebungen;
+create policy "trainingsuebungen_kader_delete" on public.trainingsuebungen for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+-- trainingsuebung_arten / trainingsplan_zyklen / trainingsuebung_vorlagen:
+-- eigene Tags/Vorlagen, wie bei den Eigentümer*innen-Policies nur
+-- select/insert/delete (kein update in der Oberfläche vorgesehen).
+drop policy if exists "trainingsuebung_arten_kader_select" on public.trainingsuebung_arten;
+create policy "trainingsuebung_arten_kader_select" on public.trainingsuebung_arten for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebung_arten_kader_insert" on public.trainingsuebung_arten;
+create policy "trainingsuebung_arten_kader_insert" on public.trainingsuebung_arten for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebung_arten_kader_delete" on public.trainingsuebung_arten;
+create policy "trainingsuebung_arten_kader_delete" on public.trainingsuebung_arten for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+drop policy if exists "trainingsplan_zyklen_kader_select" on public.trainingsplan_zyklen;
+create policy "trainingsplan_zyklen_kader_select" on public.trainingsplan_zyklen for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplan_zyklen_kader_insert" on public.trainingsplan_zyklen;
+create policy "trainingsplan_zyklen_kader_insert" on public.trainingsplan_zyklen for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsplan_zyklen_kader_delete" on public.trainingsplan_zyklen;
+create policy "trainingsplan_zyklen_kader_delete" on public.trainingsplan_zyklen for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+drop policy if exists "trainingsuebung_vorlagen_kader_select" on public.trainingsuebung_vorlagen;
+create policy "trainingsuebung_vorlagen_kader_select" on public.trainingsuebung_vorlagen for select to authenticated using (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebung_vorlagen_kader_insert" on public.trainingsuebung_vorlagen;
+create policy "trainingsuebung_vorlagen_kader_insert" on public.trainingsuebung_vorlagen for insert to authenticated with check (public.is_kader_trainer_von(user_id));
+drop policy if exists "trainingsuebung_vorlagen_kader_delete" on public.trainingsuebung_vorlagen;
+create policy "trainingsuebung_vorlagen_kader_delete" on public.trainingsuebung_vorlagen for delete to authenticated using (public.is_kader_trainer_von(user_id));
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- kader_regionaltrainer -> dein Konto als Zeile vorhanden.
 -- Table Editor -> kader_zuordnung, kader_feedback, kader_plan_feedback
