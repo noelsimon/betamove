@@ -481,6 +481,30 @@ create policy "trainingsuebung_vorlagen_kader_delete" on public.trainingsuebung_
 
 
 -- ============================================================================
+-- 9) kader_feedback: Bewertung in Sternen (Intensität, Fitness) statt
+--    Pflicht-Freitext. Bezug auf eine konkrete Trainingseinheit ist bereits
+--    über die Spalte trainingseinheit_id möglich (siehe Abschnitt 5) — die
+--    Oberfläche lässt jetzt gezielt eine Einheit der Athletin auswählen.
+-- ============================================================================
+
+alter table public.kader_feedback add column if not exists intensitaet int;
+alter table public.kader_feedback add column if not exists fitness int;
+alter table public.kader_feedback alter column nachricht drop not null;
+
+alter table public.kader_feedback drop constraint if exists kader_feedback_intensitaet_range;
+alter table public.kader_feedback add constraint kader_feedback_intensitaet_range check (intensitaet is null or intensitaet between 1 and 5);
+
+alter table public.kader_feedback drop constraint if exists kader_feedback_fitness_range;
+alter table public.kader_feedback add constraint kader_feedback_fitness_range check (fitness is null or fitness between 1 and 5);
+
+alter table public.kader_feedback drop constraint if exists kader_feedback_hat_inhalt;
+alter table public.kader_feedback add constraint kader_feedback_hat_inhalt check (nachricht is not null or intensitaet is not null or fitness is not null);
+
+comment on column public.kader_feedback.intensitaet is 'Intensität des Trainings, 1-5 Sterne, optional';
+comment on column public.kader_feedback.fitness is 'Wie fit/erholt die Athletin beim Training war, 1-5 Sterne, optional';
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- kader_regionaltrainer -> dein Konto als Zeile vorhanden.
 -- Table Editor -> kader_zuordnung, kader_feedback, kader_plan_feedback

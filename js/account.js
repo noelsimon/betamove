@@ -7680,12 +7680,52 @@
     const feedbackListEl = document.getElementById('kaderFeedbackListe');
     const feedbackForm = document.getElementById('kaderFeedbackForm');
     const kfNachricht = document.getElementById('kfNachricht');
+    const kfEinheitEl = document.getElementById('kfEinheit');
+    const kfIntensitaetStars = document.getElementById('kfIntensitaetStars');
+    const kfFitnessStars = document.getElementById('kfFitnessStars');
+    const kfError = document.getElementById('kfError');
     const planListEl = document.getElementById('kaderPlanListe');
     const tpLink = document.getElementById('kaderTpLink');
 
     function fmtDateTime(iso) {
       const d = new Date(iso);
       return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+    }
+    function fmtEinheitLabel(e) {
+      const d = new Date(e.datum + 'T00:00:00');
+      const dateStr = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const name = e.workout_name || 'Freies Training';
+      const dauer = e.dauer_sekunden ? ' · ' + Math.round(e.dauer_sekunden / 60) + ' Min.' : '';
+      return dateStr + ' — ' + name + dauer;
+    }
+    function starsHtml(n) {
+      if (!n) return '';
+      return '<span style="color:var(--color-accent-2-500);letter-spacing:1px">' + '★'.repeat(n) + '<span style="opacity:0.3">' + '★'.repeat(5 - n) + '</span></span>';
+    }
+    function setStars(container, rating) {
+      if (!container) return;
+      container.dataset.rating = String(rating);
+      container.querySelectorAll('[data-star]').forEach(b => { b.style.opacity = Number(b.dataset.star) <= rating ? '1' : '0.3'; });
+    }
+    function initStars(container) {
+      if (!container) return;
+      container.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} Sterne" style="cursor:pointer;font-size:22px;line-height:1;background:none;border:none;padding:2px 3px;color:var(--color-accent-2-500)">★</button>`).join('');
+      container.querySelectorAll('[data-star]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = Number(btn.dataset.star);
+          const current = Number(container.dataset.rating || '0');
+          setStars(container, current === n ? 0 : n);
+        });
+      });
+      setStars(container, 0);
+    }
+    initStars(kfIntensitaetStars);
+    initStars(kfFitnessStars);
+    async function populateEinheitenSelect(athletId) {
+      if (!kfEinheitEl) return;
+      const { data } = await client.from('trainingseinheiten').select('id, datum, workout_name, dauer_sekunden').eq('user_id', athletId).order('datum', { ascending: false }).order('created_at', { ascending: false }).limit(25);
+      const rows = data || [];
+      kfEinheitEl.innerHTML = '<option value="">Allgemein, kein bestimmter Tag</option>' + rows.map(e => `<option value="${e.id}">${escapeHtml(fmtEinheitLabel(e))}</option>`).join('');
     }
 
     async function loadProfilesMap(ids) {
@@ -7721,11 +7761,25 @@
       const { data } = await client.from('kader_feedback').select('*').eq('athlet_user_id', athletId).order('created_at', { ascending: true });
       const rows = data || [];
       const profilesMap = await loadProfilesMap(rows.map(r => r.autor_user_id));
-      feedbackListEl.innerHTML = rows.length ? rows.map(r => `
-        <div class="card elev-sm" style="gap:4px">
-          <div style="font-size:12.5px;opacity:0.6">${escapeHtml(nameOf(profilesMap, r.autor_user_id))}${r.autor_user_id === athletId ? ' (Athletin)' : ''} · ${fmtDateTime(r.created_at)}</div>
-          <p style="margin:0;font-size:14.5px;white-space:pre-wrap">${escapeHtml(r.nachricht)}</p>
-        </div>`).join('') : '<p style="font-size:13.5px;opacity:0.65">Noch kein Feedback vorhanden.</p>';
+      const einheitIds = Array.from(new Set(rows.map(r => r.trainingseinheit_id).filter(Boolean)));
+      let einheitenMap = {};
+      if (einheitIds.length) {
+        const { data: eRows } = await client.from('trainingseinheiten').select('id, datum, workout_name, dauer_sekunden').in('id', einheitIds);
+        (eRows || []).forEach(e => { einheitenMap[e.id] = e; });
+      }
+      feedbackListEl.innerHTML = rows.length ? rows.map(r => {
+        const einheit = r.trainingseinheit_id ? einheitenMap[r.trainingseinheit_id] : null;
+        const bezug = einheit ? fmtEinheitLabel(einheit) : null;
+        const ratingBits = [];
+        if (r.intensitaet) ratingBits.push('<span>Intensität ' + starsHtml(r.intensitaet) + '</span>');
+        if (r.fitness) ratingBits.push('<span>Fitness ' + starsHtml(r.fitness) + '</span>');
+        return `
+        <div class="card elev-sm" style="gap:6px">
+          <div style="font-size:12.5px;opacity:0.6">${escapeHtml(nameOf(profilesMap, r.autor_user_id))}${r.autor_user_id === athletId ? ' (Athletin)' : ''} · ${fmtDateTime(r.created_at)}${bezug ? ' · ' + escapeHtml(bezug) : ''}</div>
+          ${ratingBits.length ? `<div style="display:flex;gap:16px;font-size:13px;font-weight:600">${ratingBits.join('')}</div>` : ''}
+          ${r.nachricht ? `<p style="margin:0;font-size:14.5px;white-space:pre-wrap">${escapeHtml(r.nachricht)}</p>` : ''}
+        </div>`;
+      }).join('') : '<p style="font-size:13.5px;opacity:0.65">Noch kein Feedback vorhanden.</p>';
     }
 
     async function renderPlanFeedback(athletId) {
@@ -7799,7 +7853,7 @@
         if (zeigePlan) tpLink.href = '/konto-kader-trainingsplan?athlet=' + encodeURIComponent(athletId);
       }
       setTab('feedback');
-      await renderFeedbackThread(athletId);
+      await Promise.all([renderFeedbackThread(athletId), populateEinheitenSelect(athletId)]);
       if (athletenListEl) athletenListEl.querySelectorAll('[data-select-athlet]').forEach(el => el.classList.toggle('active', el.dataset.selectAthlet === athletId));
     }
 
@@ -7869,13 +7923,30 @@
       e.preventDefault();
       if (!selectedAthletId) return;
       const text = kfNachricht.value.trim();
-      if (!text) return;
+      const intensitaet = Number(kfIntensitaetStars && kfIntensitaetStars.dataset.rating) || null;
+      const fitness = Number(kfFitnessStars && kfFitnessStars.dataset.rating) || null;
+      const einheitId = (kfEinheitEl && kfEinheitEl.value) || null;
+      if (!text && !intensitaet && !fitness) {
+        if (kfError) kfError.hidden = false;
+        return;
+      }
+      if (kfError) kfError.hidden = true;
       const btn = feedbackForm.querySelector('button');
       btn.disabled = true;
-      const { error } = await client.from('kader_feedback').insert({ athlet_user_id: selectedAthletId, autor_user_id: userId, nachricht: text });
+      const { error } = await client.from('kader_feedback').insert({
+        athlet_user_id: selectedAthletId,
+        autor_user_id: userId,
+        trainingseinheit_id: einheitId,
+        nachricht: text || null,
+        intensitaet,
+        fitness
+      });
       btn.disabled = false;
       if (error) { alert('Konnte nicht gesendet werden. Bitte erneut versuchen.'); return; }
       kfNachricht.value = '';
+      if (kfEinheitEl) kfEinheitEl.value = '';
+      setStars(kfIntensitaetStars, 0);
+      setStars(kfFitnessStars, 0);
       await renderFeedbackThread(selectedAthletId);
     });
   }

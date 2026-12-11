@@ -110,8 +110,25 @@
 
             <div id="kaderTabFeedback">
               <div id="kaderFeedbackListe" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px"></div>
-              <form id="kaderFeedbackForm" class="card elev-sm" style="gap:12px">
-                <div class="field" style="margin:0"><label for="kfNachricht">Neues Feedback</label><textarea id="kfNachricht" class="input" rows="3" maxlength="2000" required placeholder="Wie lief das Training, worauf achten, Lob, Hinweise …"></textarea></div>
+              <form id="kaderFeedbackForm" class="card elev-sm" style="gap:14px">
+                <div class="field" style="margin:0">
+                  <label for="kfEinheit">Bezug (optional)</label>
+                  <select id="kfEinheit" class="input">
+                    <option value="">Allgemein, kein bestimmter Tag</option>
+                  </select>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px">
+                  <div class="field" style="margin:0">
+                    <label>Intensität</label>
+                    <div id="kfIntensitaetStars" style="display:flex;gap:2px"></div>
+                  </div>
+                  <div class="field" style="margin:0">
+                    <label>Fitness / Erholung</label>
+                    <div id="kfFitnessStars" style="display:flex;gap:2px"></div>
+                  </div>
+                </div>
+                <div class="field" style="margin:0"><label for="kfNachricht">Anmerkung (optional)</label><textarea id="kfNachricht" class="input" rows="3" maxlength="2000" placeholder="Wie lief das Training, worauf achten, Lob, Hinweise …"></textarea></div>
+                <p id="kfError" hidden style="margin:0;font-size:13.5px;color:var(--color-accent-700)">Bitte mindestens eine Bewertung oder eine Anmerkung angeben.</p>
                 <button type="submit" class="btn btn-primary" style="align-self:flex-start;font-size:14.5px;padding:10px 22px">Senden</button>
               </form>
             </div>
@@ -192,6 +209,6 @@
 <script src="js/courses-data.js"></script>
 <script src="js/qualifikationen-data.js"></script>
 <script src="js/main.js"></script>
-<script src="js/account.js?v=20261209h"></script>
+<script src="js/account.js?v=20261209i"></script>
 </body>
 </html>
