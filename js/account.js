@@ -5514,18 +5514,20 @@
 
     const emptyBox = document.getElementById('kaderEmptyBox');
     const regioBox = document.getElementById('kaderRegioBox');
+    const kzToggleBtn = document.getElementById('kzToggleBtn');
     const zuordnungForm = document.getElementById('kaderZuordnungForm');
     const kzMsg = document.getElementById('kzMsg');
     const kzSubmitBtn = document.getElementById('kzSubmitBtn');
-    const zuordnungListEl = document.getElementById('kaderZuordnungListe');
     const athletenBox = document.getElementById('kaderAthletenBox');
     const athletenListEl = document.getElementById('kaderAthletenListe');
     const detailBox = document.getElementById('kaderDetailBox');
     const detailTitle = document.getElementById('kaderDetailTitle');
+    const tabsEl = document.getElementById('kaderTabs');
+    const tabFeedbackEl = document.getElementById('kaderTabFeedback');
+    const tabPlanEl = document.getElementById('kaderTabPlan');
     const feedbackListEl = document.getElementById('kaderFeedbackListe');
     const feedbackForm = document.getElementById('kaderFeedbackForm');
     const kfNachricht = document.getElementById('kfNachricht');
-    const planBox = document.getElementById('kaderPlanBox');
     const planListEl = document.getElementById('kaderPlanListe');
 
     function fmtDateTime(iso) {
@@ -5558,27 +5560,6 @@
     if (!istRegio && !alsAthletRow && !meineAthletenAlsTrainer.length) {
       if (emptyBox) emptyBox.hidden = false;
       return;
-    }
-
-    async function renderZuordnungListe() {
-      const { data } = await client.from('kader_zuordnung').select('*').order('created_at', { ascending: true });
-      const rows = data || [];
-      const profilesMap = await loadProfilesMap(rows.flatMap(r => [r.athlet_user_id, r.trainer_user_id]));
-      zuordnungListEl.innerHTML = rows.length ? rows.map(r => `
-        <div class="card elev-sm" style="flex-direction:row;align-items:center;justify-content:space-between;gap:14px">
-          <div style="font-size:14px"><strong>${escapeHtml(nameOf(profilesMap, r.athlet_user_id))}</strong> wird betreut von <strong>${escapeHtml(nameOf(profilesMap, r.trainer_user_id))}</strong></div>
-          <button type="button" data-remove-athlet="${r.athlet_user_id}" style="cursor:pointer;font:inherit;font-size:12.5px;padding:7px 14px;border-radius:999px;border:2px solid var(--color-divider);background:transparent;color:var(--color-text)">Entfernen</button>
-        </div>`).join('') : '<p style="font-size:13.5px;opacity:0.65">Noch keine Zuordnungen angelegt.</p>';
-      zuordnungListEl.querySelectorAll('[data-remove-athlet]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          if (!confirm('Diese Zuordnung wirklich entfernen?')) return;
-          btn.disabled = true;
-          const { error } = await client.from('kader_zuordnung').delete().eq('athlet_user_id', btn.dataset.removeAthlet);
-          if (error) { alert('Konnte nicht entfernt werden. Bitte erneut versuchen.'); btn.disabled = false; return; }
-          await renderZuordnungListe();
-          await ladeAthletenUndRendere();
-        });
-      });
     }
 
     let selectedAthletId = null;
@@ -5643,13 +5624,25 @@
       });
     }
 
+    function setTab(tab) {
+      if (tabsEl) tabsEl.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      if (tabFeedbackEl) tabFeedbackEl.hidden = tab !== 'feedback';
+      if (tabPlanEl) tabPlanEl.hidden = tab !== 'plan';
+    }
+    if (tabsEl) tabsEl.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setTab(btn.dataset.tab);
+        if (btn.dataset.tab === 'plan' && selectedAthletId) renderPlanFeedback(selectedAthletId);
+      });
+    });
+
     async function selectAthlet(athletId, zeigePlan, name) {
       selectedAthletId = athletId;
       detailTitle.textContent = athletId === userId ? 'Mein Feedback' : ('Feedback für ' + name);
       detailBox.hidden = false;
+      tabsEl.hidden = !zeigePlan;
+      setTab('feedback');
       await renderFeedbackThread(athletId);
-      if (zeigePlan) { planBox.hidden = false; await renderPlanFeedback(athletId); }
-      else { planBox.hidden = true; }
       if (athletenListEl) athletenListEl.querySelectorAll('[data-select-athlet]').forEach(el => el.classList.toggle('active', el.dataset.selectAthlet === athletId));
     }
 
@@ -5666,18 +5659,32 @@
       athletenBox.hidden = false;
       const profilesMap = await loadProfilesMap(rows.flatMap(r => [r.athlet_user_id, r.trainer_user_id]));
       athletenListEl.innerHTML = rows.map(r => `
-        <button type="button" data-select-athlet="${r.athlet_user_id}" class="card elev-sm hover-border konto-nav-link" style="display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;width:100%;border:1px solid var(--color-divider)">
-          <span style="font-size:14.5px;font-weight:600">${escapeHtml(nameOf(profilesMap, r.athlet_user_id))}</span>
-          ${istRegio ? `<span style="font-size:12.5px;opacity:0.6">betreut von ${escapeHtml(nameOf(profilesMap, r.trainer_user_id))}</span>` : ''}
-        </button>`).join('');
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" data-select-athlet="${r.athlet_user_id}" class="konto-nav-link" style="flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;padding:10px 14px">
+            <span style="font-size:14px;font-weight:600">${escapeHtml(nameOf(profilesMap, r.athlet_user_id))}</span>
+            ${istRegio ? `<span style="font-size:11.5px;opacity:0.65">betreut von ${escapeHtml(nameOf(profilesMap, r.trainer_user_id))}</span>` : ''}
+          </button>
+          ${istRegio ? `<button type="button" data-remove-athlet="${r.athlet_user_id}" title="Zuordnung entfernen" aria-label="Zuordnung entfernen" style="cursor:pointer;font:inherit;flex:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--color-divider);background:transparent;color:var(--color-text);opacity:0.6">✕</button>` : ''}
+        </div>`).join('');
       athletenListEl.querySelectorAll('[data-select-athlet]').forEach(btn => {
         btn.addEventListener('click', () => selectAthlet(btn.dataset.selectAthlet, true, btn.querySelector('span').textContent));
+      });
+      athletenListEl.querySelectorAll('[data-remove-athlet]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Diese Zuordnung wirklich entfernen?')) return;
+          btn.disabled = true;
+          const athletId = btn.dataset.removeAthlet;
+          const { error } = await client.from('kader_zuordnung').delete().eq('athlet_user_id', athletId);
+          if (error) { alert('Konnte nicht entfernt werden. Bitte erneut versuchen.'); btn.disabled = false; return; }
+          if (selectedAthletId === athletId) { detailBox.hidden = true; selectedAthletId = null; }
+          await ladeAthletenUndRendere();
+        });
       });
     }
 
     if (istRegio && regioBox) {
       regioBox.hidden = false;
-      await renderZuordnungListe();
+      if (kzToggleBtn) kzToggleBtn.addEventListener('click', () => { zuordnungForm.hidden = !zuordnungForm.hidden; });
       if (zuordnungForm) zuordnungForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const athletEmail = document.getElementById('kzAthletEmail').value.trim();
@@ -5691,7 +5698,6 @@
         kzMsg.style.color = '#2f6b45';
         kzMsg.textContent = row ? `${row.athlet_vorname} ${row.athlet_nachname} ist jetzt ${row.trainer_vorname} ${row.trainer_nachname} zugeordnet.` : 'Zuordnung gespeichert.';
         zuordnungForm.reset();
-        await renderZuordnungListe();
         await ladeAthletenUndRendere();
       });
     }
