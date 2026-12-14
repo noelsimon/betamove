@@ -35,6 +35,7 @@ Eine Pflicht zur Benennung eines Datenschutzbeauftragten besteht nicht (weniger 
 | V7 | Chat-Assistent | Besucher*innen | Chat-Eingaben | Antworten auf FAQs | — | — (läuft nur im Browser, keine Übertragung) | Endgerät (flüchtig) | beim Schließen der Seite |
 | V8 | Bildungsurlaub-Antrag | Besucher*innen | Formulareingaben | Antragsbrief erzeugen | — | — (aktuell nur im Browser, kein Versand) | Endgerät | flüchtig |
 | V9 | Fotos auf der Website | Team, Teilnehmende | Abbildungen von Personen | Darstellung des Angebots | Art. 6 (1) a (Einwilligung) / § 22 KUG | öffentlich | GitHub | bis Widerruf |
+| V10 | Kader (DAV-Landesverband-Sachsen) | Athletinnen, zugeordnete Trainer*innen, Regionaltrainer*innen | feste Zuordnung Athletin↔Trainer*in (durch Regionaltrainer*in verwaltet); Trainingsplan der Athletin (von zugeordneter Trainer*in mitbearbeitbar); abgeschlossene Trainingseinheiten inkl. optionaler Rückblick-Angaben (Tageszeit, Schlafqualität, Energielevel vor/nach, Muskelkater, aktuelle Verletzungen/Beschwerden als Tags, Notiz); Feedback-Texte und 1–5-Sterne-Bewertungen (Intensität, Fitness), optional einer Einheit zugeordnet; Planfeedback zwischen Trainer*in/Regio (für Athletin nicht sichtbar) | Trainingssteuerung und Betreuung im Kader | Art. 6 (1) b — **Gesundheitsbezug der Wellness-Angaben und mögliche Minderjährigkeit der Athletinnen rechtlich noch nicht abschließend geprüft, siehe O14/O15** | Supabase | EU | bis Kontolöschung; Zuordnungsaufhebung entzieht der bisherigen Trainer*in den Zugriff, Feedback bleibt für Regionaltrainer*innen bestehen |
 
 **Pflege-Regel:** Jede neue Tabelle, jedes neue Formularfeld, jeder neue Dienst → zuerst hier eine Zeile, dann Datenschutzerklärung anpassen, dann live gehen.
 
@@ -126,6 +127,7 @@ Jede Datenschutzerklärung trägt ein „Stand: TT.MM.JJJJ“.
 | `kontaktanfragen` | 12 Mon. nach Eingang | Eingang | quartalsweise / `pg_cron` |
 | Lernkonto (`auth.users`, `profiles`, `lernfortschritt`, `pruefungsfreigaben`, `kommentare`) | auf Anfrage sofort; nach 3 J. Inaktivität nach Ankündigung | Anfrage / Inaktivität | Löschen des Auth-Users im Dashboard — alles hängt per `on delete cascade` daran; `kursanmeldungen.user_id` wird `null` |
 | Bilder | bei Widerruf der Einwilligung sofort | Widerruf | Datei entfernen, Deploy |
+| Kader-Daten (`kader_zuordnung`, `kader_feedback`, `kader_plan_feedback`, Wellness-Felder in `trainingseinheiten`/`profiles.aktuelle_verletzungen`) | mit Kontolöschung; Zuordnung einzeln durch Regionaltrainer*in aufhebbar | Kontolöschung / Zuordnung entfernt | kaskadiert mit Konto; Zuordnungsaufhebung per UI (Kader-Seite) — entzieht künftigen Zugriff, löscht bestehendes Feedback nicht automatisch |
 
 ---
 
@@ -180,6 +182,8 @@ Jede Datenschutzerklärung trägt ein „Stand: TT.MM.JJJJ“.
 | O8 | Löschfristen nicht technisch umgesetzt | mittel | Programmierer | `pg_cron`-Job für V2/V3 laut Abschnitt 7 |
 | O11 | Impressum: Telefonnummer und ggf. USt-IdNr. (falls vorhanden) ergänzen | niedrig | Noel | — |
 | O13 | Git-Historie bereinigen (Bild-Altstände) | mittel | Noel entscheidet | nur nach Absprache, betrifft alle Branches |
+| O14 | **Neu (14.12.2026):** Wellness-Angaben im Kader-Feedback (Schlafqualität, Energielevel vor/nach, Muskelkater, Verletzungen/Beschwerden) könnten Gesundheitsdaten nach Art. 9 DSGVO sein — Abschnitt 1 geht bisher von „keine umfangreiche Verarbeitung besonderer Kategorien" aus. Die bisherige Rechtsgrundlage (Nutzungsvertrag, Art. 6 (1) b) deckt Art.-9-Daten nicht automatisch ab; dafür bräuchte es wahrscheinlich eine gesonderte, ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a) | hoch | Noel / Rechtsberatung | Einwilligung vor erster Nutzung der Wellness-Angaben einholen (z. B. Checkbox bei erster Eingabe im Wrap-up), oder Datenerhebung auf nicht-gesundheitsbezogene Kategorien reduzieren |
+| O15 | **Neu (14.12.2026):** Sind Kader-Athletinnen (DAV-Landesverband-Sachsen) teilweise minderjährig? Die Zuordnung Athletin↔Trainer*in erfolgt durch die Regionaltrainer*in, nicht durch Opt-in der Athletin selbst (anders als der bestehende, athletinnen-gesteuerte „Coach-Zugriff"-Button im Profil) — falls minderjährig, prüfen ob zusätzlich eine Einwilligung der Erziehungsberechtigten nötig ist | hoch | Noel / Rechtsberatung | Klären, ob/wie eine Einwilligung der Erziehungsberechtigten für Kader-Mitgliedschaft und Datenzugriff eingeholt wird (ggf. außerhalb der Website, z. B. im DAV-Kader-Aufnahmeprozess) |
 
 ---
 
