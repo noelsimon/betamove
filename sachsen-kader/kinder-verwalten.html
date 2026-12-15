@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kinder verwalten — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .input:disabled { background: #F4F6F9; color: #407397; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div>
+            <h1 style="font-size:28px">Kinder verwalten</h1>
+            <p style="margin:6px 0 0;font-size:15px;color:#407397" id="subtitleText">Eure Kinder melden sich mit Benutzername &amp; Passwort an – ganz ohne eigene E-Mail-Adresse.</p>
+          </div>
+          <button class="btn" id="neuesKindBtn">+ Neues Kind hinzufügen</button>
+        </div>
+
+        <div id="kinderListe" style="display:flex;flex-direction:column;gap:12px"></div>
+
+        <div class="card" id="form" hidden style="display:flex;flex-direction:column;gap:16px">
+          <h3 style="font-size:17px">Neues Kind hinzufügen</h3>
+          <div class="field" id="auswahlFeld">
+            <label>Welches Kind?</label>
+            <select class="input" id="fKindAuswahl"></select>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+            <div class="field"><label>Vorname</label><input class="input" id="fVorname" disabled></div>
+            <div class="field"><label>Nachname</label><input class="input" id="fNachname" disabled></div>
+            <div class="field"><label>Benutzername</label><input class="input" id="fUsername" placeholder="paul.meier"></div>
+            <div class="field"><label>Passwort</label><input class="input" id="fPasswort"></div>
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#407397;cursor:pointer">
+            <input type="checkbox" id="fEinverstaendnis" style="margin-top:3px;flex-shrink:0;width:16px;height:16px">
+            <span>Ich habe die <a href="dokumente.html" style="font-weight:600">Einverständniserklärung</a> gelesen und bin mit der dort beschriebenen Zugriffsregelung (Regionaltrainerin &amp; zugeordnete Trainerin bzw. zugeordneter Trainer) einverstanden.</span>
+          </label>
+          <div id="formFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+          <div style="display:flex;gap:10px">
+            <button class="btn" id="fAnlegen">Zugang anlegen</button>
+            <button class="btn-ghost" id="fAbbrechen" type="button">Abbrechen</button>
+          </div>
+        </div>
+
+        <div class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span style="font-size:14px">Der Zugang eines Kindes zeigt nur den Trainingsplan und den Austausch mit der zugeordneten Trainerin bzw. dem Trainer – keine Dokumente, Termine oder Kommunikation mit der Regionaltrainerin.</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const KLETTERWOERTER = ['klimmzug', 'boulder', 'karabiner', 'seilschaft', 'vorstieg', 'kante', 'griff', 'topseil', 'sicherung', 'abseilen'];
+  function vorschlagPasswort() {
+    const w1 = KLETTERWOERTER[Math.floor(Math.random() * KLETTERWOERTER.length)];
+    const zahl = 10 + Math.floor(Math.random() * 89);
+    return w1 + '-' + zahl;
+  }
+  function slugify(vorname, nachname) {
+    const roh = (vorname + '.' + nachname).toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9.]+/g, '');
+    return roh.slice(0, 40);
+  }
+
+  // Farben zyklisch wie im Mockup (Lena: rosa, Max: türkis, weitere Kinder
+  // wiederholen den Zyklus statt neue Farben zu erfinden).
+  const AVATAR_FARBEN = [
+    { bg: '#F3DEE7', fg: '#8C4060' },
+    { bg: '#DCEEF0', fg: '#1F6E7A' },
+    { bg: '#DCEEE5', fg: '#2F6A54' },
+    { bg: '#F3E8CF', fg: '#9C6B1F' },
+  ];
+
+  // Passwörter, die in dieser Session gerade angelegt/zurückgesetzt wurden
+  // (nur im Speicher, nie persistiert) — nur diese können angezeigt werden,
+  // siehe Hinweis beim "Passwort anzeigen"-Button weiter unten.
+  const frischePasswoerter = {};
+  const aufgeklappt = {};
+
+  (async function () {
+    const ctx = await window.ekShell.requireEltern('login.html');
+    if (!ctx) return;
+    const { client, session, familie } = ctx;
+
+    let kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'kinder-verwalten', familie, kinder, client, loginHref: 'login.html' });
+
+    function aktualisiereUeberschrift() {
+      if (kinder.length) {
+        document.getElementById('subtitleText').textContent =
+          kinder.map((k) => k.vorname).join(' und ') + ' melde' + (kinder.length === 1 ? 't' : 'n') + ' sich mit Benutzername & Passwort an – ganz ohne eigene E-Mail-Adresse.';
+      }
+    }
+
+    function renderListe() {
+      aktualisiereUeberschrift();
+      document.getElementById('kinderListe').innerHTML = kinder.map((k, i) => {
+        const farbe = AVATAR_FARBEN[i % AVATAR_FARBEN.length];
+        const hatZugang = !!k.username;
+        const frisch = frischePasswoerter[k.id];
+        const zeigeAn = !!aufgeklappt[k.id];
+        return '<div>' +
+          '<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<div style="width:48px;height:48px;border-radius:999px;background:' + farbe.bg + ';color:' + farbe.fg + ';display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;flex-shrink:0">' + (k.vorname[0] || '?') + '</div>' +
+            '<div style="flex:1;min-width:160px">' +
+              '<div style="font-weight:600;font-size:16px">' + k.vorname + ' ' + k.nachname + '</div>' +
+              '<div style="font-size:13px;color:#407397">' +
+                (hatZugang
+                  ? 'Benutzername: <code>' + k.username + '</code>' + (k.zugang_erstellt_am ? ' · Zugang erstellt am ' + new Date(k.zugang_erstellt_am).toLocaleDateString('de-DE') : '')
+                  : 'Noch kein Zugang eingerichtet') +
+              '</div>' +
+            '</div>' +
+            (hatZugang
+              ? '<button class="btn-ghost" data-anzeigen="' + k.id + '">' + (zeigeAn ? 'Passwort verbergen' : 'Passwort anzeigen') + '</button>' +
+                '<button class="btn-ghost" data-zuruecksetzen="' + k.id + '">Passwort zurücksetzen</button>'
+              : '') +
+          '</div>' +
+          (zeigeAn ? '<div class="card" style="background:#DEE4EC;border:none;box-shadow:none;margin-top:-10px;font-size:14px">' +
+            (frisch ? 'Aktuelles Passwort: <code style="font-weight:600">' + frisch + '</code> · wird nur euch Eltern angezeigt'
+                    : 'Aus Sicherheitsgründen kann ein bereits vergebenes Passwort nicht erneut angezeigt werden. Nutzt „Passwort zurücksetzen“, um ein neues zu vergeben.') +
+          '</div>' : '') +
+          '<div data-reset-panel="' + k.id + '" hidden style="margin-top:-10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#F4F6F9;border-radius:16px;padding:12px 16px">' +
+            '<label style="font-size:13px;font-weight:600">Neues Passwort:</label>' +
+            '<input class="input" style="max-width:220px" data-reset-input="' + k.id + '" value="' + vorschlagPasswort() + '">' +
+            '<button class="btn" data-reset-bestaetigen="' + k.id + '">Speichern</button>' +
+            '<button class="btn-ghost" data-reset-abbrechen="' + k.id + '" type="button">Abbrechen</button>' +
+          '</div>' +
+        '</div>';
+      }).join('') || '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet – das passiert bei der Registrierung oder über die Regionaltrainerin.</p>';
+
+      document.querySelectorAll('[data-anzeigen]').forEach((btn) => btn.addEventListener('click', () => {
+        const id = btn.dataset.anzeigen;
+        aufgeklappt[id] = !aufgeklappt[id];
+        renderListe();
+      }));
+      document.querySelectorAll('[data-zuruecksetzen]').forEach((btn) => btn.addEventListener('click', () => {
+        const panel = document.querySelector('[data-reset-panel="' + btn.dataset.zuruecksetzen + '"]');
+        panel.hidden = !panel.hidden;
+      }));
+      document.querySelectorAll('[data-reset-abbrechen]').forEach((btn) => btn.addEventListener('click', () => {
+        document.querySelector('[data-reset-panel="' + btn.dataset.resetAbbrechen + '"]').hidden = true;
+      }));
+      document.querySelectorAll('[data-reset-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
+        const kindId = btn.dataset.resetBestaetigen;
+        const input = document.querySelector('[data-reset-input="' + kindId + '"]');
+        const neuesPasswort = input.value.trim();
+        if (neuesPasswort.length < 6) { alert('Das Passwort muss mindestens 6 Zeichen haben.'); return; }
+        btn.disabled = true;
+        const result = await rufeKindAccountFunction('reset-password', { kind_id: kindId, password: neuesPasswort });
+        btn.disabled = false;
+        if (!result.ok) { alert('Zurücksetzen fehlgeschlagen: ' + result.reason); return; }
+        frischePasswoerter[kindId] = neuesPasswort;
+        aufgeklappt[kindId] = true;
+        document.querySelector('[data-reset-panel="' + kindId + '"]').hidden = true;
+        renderListe();
+      }));
+    }
+
+    async function rufeKindAccountFunction(action, payload) {
+      try {
+        const { data, error } = await client.functions.invoke('ek-kind-account', { body: { action, ...payload } });
+        if (error) return { ok: false, reason: error.message || 'function_error' };
+        return data;
+      } catch (e) {
+        return { ok: false, reason: 'network_error' };
+      }
+    }
+
+    function kinderOhneZugang() {
+      return kinder.filter((k) => !k.username);
+    }
+
+    function aktualisiereFormular() {
+      const auswahl = document.getElementById('fKindAuswahl');
+      const kandidaten = kinderOhneZugang();
+      document.getElementById('auswahlFeld').hidden = kandidaten.length <= 1;
+      auswahl.innerHTML = kandidaten.map((k) => '<option value="' + k.id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('');
+      fuelleFelderFuerAuswahl();
+    }
+    function fuelleFelderFuerAuswahl() {
+      const kandidaten = kinderOhneZugang();
+      const ausgewaehlt = kandidaten.find((k) => k.id === document.getElementById('fKindAuswahl').value) || kandidaten[0];
+      if (!ausgewaehlt) return;
+      document.getElementById('fVorname').value = ausgewaehlt.vorname;
+      document.getElementById('fNachname').value = ausgewaehlt.nachname;
+      document.getElementById('fUsername').value = slugify(ausgewaehlt.vorname, ausgewaehlt.nachname);
+      document.getElementById('fPasswort').value = vorschlagPasswort();
+    }
+    document.getElementById('fKindAuswahl').addEventListener('change', fuelleFelderFuerAuswahl);
+
+    document.getElementById('neuesKindBtn').addEventListener('click', () => {
+      if (!kinderOhneZugang().length) {
+        alert('Allen deinen Kindern ist bereits ein Zugang eingerichtet. Ein weiteres Kind fügt die Regionaltrainerin dem Kader-Roster hinzu.');
+        return;
+      }
+      document.getElementById('formFehler').style.display = 'none';
+      document.getElementById('fEinverstaendnis').checked = false;
+      aktualisiereFormular();
+      document.getElementById('form').hidden = false;
+      document.getElementById('neuesKindBtn').hidden = true;
+    });
+    document.getElementById('fAbbrechen').addEventListener('click', () => {
+      document.getElementById('form').hidden = true;
+      document.getElementById('neuesKindBtn').hidden = false;
+    });
+    document.getElementById('fAnlegen').addEventListener('click', async () => {
+      const fehlerEl = document.getElementById('formFehler');
+      fehlerEl.style.display = 'none';
+      const kindId = document.getElementById('fKindAuswahl').value;
+      const username = document.getElementById('fUsername').value.trim();
+      const passwort = document.getElementById('fPasswort').value;
+      if (!document.getElementById('fEinverstaendnis').checked) {
+        fehlerEl.textContent = 'Bitte bestätige die Einverständniserklärung.';
+        fehlerEl.style.display = 'block';
+        return;
+      }
+      if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
+        fehlerEl.textContent = 'Benutzername: nur Kleinbuchstaben, Zahlen, Punkt, Bindestrich, Unterstrich (3–40 Zeichen).';
+        fehlerEl.style.display = 'block';
+        return;
+      }
+      if (passwort.length < 6) {
+        fehlerEl.textContent = 'Das Passwort muss mindestens 6 Zeichen haben.';
+        fehlerEl.style.display = 'block';
+        return;
+      }
+      const btn = document.getElementById('fAnlegen');
+      btn.disabled = true;
+      const result = await rufeKindAccountFunction('create', { kind_id: kindId, username, password: passwort });
+      btn.disabled = false;
+      if (!result.ok) {
+        fehlerEl.textContent = result.reason === 'username_taken' ? 'Dieser Benutzername ist schon vergeben – bitte einen anderen wählen.' : ('Konnte Zugang nicht anlegen: ' + result.reason);
+        fehlerEl.style.display = 'block';
+        return;
+      }
+      await client.from('ek_kind').update({ einverstaendnis_am: new Date().toISOString() }).eq('id', kindId);
+      frischePasswoerter[kindId] = result.password;
+      aufgeklappt[kindId] = true;
+      document.getElementById('form').hidden = true;
+      document.getElementById('neuesKindBtn').hidden = false;
+      kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+      renderListe();
+    });
+
+    renderListe();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

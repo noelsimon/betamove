@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anmelden — BETAMOVE Kader</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body { background: #DEE4EC; }
+  .ek-authwrap { width: 100%; min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+  .ek-authcard { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 22px; }
+  .card.ek-authbox { padding: 32px 30px; display: flex; flex-direction: column; gap: 18px; }
+  .ek-authbox .btn { width: 100%; box-sizing: border-box; }
+</style>
+</head>
+<body class="ek-body">
+<div class="ek-authwrap">
+  <div class="ek-authcard">
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+      <span style="font-size:24px;font-weight:700;color:#114A7A">BETAMOVE</span>
+      <span style="font-size:11px;font-weight:600;color:#407397;letter-spacing:0.06em;text-transform:uppercase">Kader</span>
+    </div>
+
+    <form id="kindForm" class="card ek-authbox">
+      <div>
+        <h1 style="font-size:20px">Hallo!</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#407397">Melde dich mit deinem Benutzernamen an, um deinen Trainingsplan zu sehen und mit deiner Trainerin zu schreiben.</p>
+      </div>
+      <div class="field"><label for="k-user">Benutzername</label><input id="k-user" class="input" type="text" placeholder="lena.meier" autocomplete="username"></div>
+      <div class="field"><label for="k-pw">Passwort</label><input id="k-pw" class="input" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <p id="kError" class="ek-error" hidden></p>
+      <button type="submit" id="kSubmit" class="btn">Anmelden</button>
+    </form>
+
+    <p style="margin:0;text-align:center;font-size:13px;color:#407397">Benutzername oder Passwort vergessen? Frag deine Eltern — sie können es im Eltern-Portal unter „Kinder verwalten" nachschauen oder neu setzen.</p>
+
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script>
+(function () {
+  document.getElementById('kindForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('kError');
+    const btn = document.getElementById('kSubmit');
+    errEl.hidden = true;
+    const username = document.getElementById('k-user').value.trim().toLowerCase();
+    const password = document.getElementById('k-pw').value;
+    if (!username || !password) { errEl.hidden = false; errEl.textContent = 'Bitte Benutzername und Passwort eingeben.'; return; }
+    btn.disabled = true; btn.textContent = 'Meldet an …';
+
+    const { email, error: lookupError } = await window.ekKindEmailFuerUsername(username);
+    if (!email) {
+      btn.disabled = false; btn.textContent = 'Anmelden';
+      errEl.hidden = false; errEl.textContent = 'Diesen Benutzernamen kennen wir nicht.';
+      return;
+    }
+
+    const { client } = window.ekGetClient('kind');
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    btn.disabled = false; btn.textContent = 'Anmelden';
+    if (error) { errEl.hidden = false; errEl.textContent = 'Benutzername oder Passwort ist falsch.'; return; }
+    location.href = 'kind-start.html';
+  });
+})();
+</script>
+</body>
+</html>

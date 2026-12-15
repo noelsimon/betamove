@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Austausch mit Trainer*in — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 8px 0; font-size: 11px; font-weight: 600; }
+  .tab svg { width: 22px; height: 22px; }
+  .sendbtn { border: none; background: #114A7A; color: #fff; font-weight: 600; font-size: 14px; padding: 8px 16px; border-radius: 12px; cursor: pointer; flex-shrink: 0; font-family: "Poppins", system-ui, sans-serif; }
+  .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+  .dot-btn { border: none; padding: 0; cursor: pointer; background: none; }
+  textarea.input { resize: vertical; min-height: 70px; font-family: "Poppins", system-ui, sans-serif; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div>
+            <h1 id="pageTitle" style="font-size:26px">Austausch mit Trainer*in</h1>
+            <p style="margin:6px 0 0;font-size:15px;color:#407397">Beiträge &amp; Kommentare zwischen Athlet*in und Trainer*in – wie ein kleines Team-Board.</p>
+          </div>
+          <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
+        </div>
+
+        <div id="trainerKindPicker" hidden class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <label style="font-size:13px;font-weight:600" for="trainerKindSelect">Kind auswählen:</label>
+          <select class="input" id="trainerKindSelect" style="max-width:280px"></select>
+        </div>
+
+        <div id="elternHinweis" hidden class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span style="font-size:14px" id="elternHinweisText">Du siehst diesen Austausch nur – schreiben können dein Kind und seine Trainer*in.</span>
+        </div>
+
+        <button class="btn" id="neuerBeitragBtn" hidden style="align-self:flex-start">+ Neuen Beitrag teilen</button>
+
+        <div class="card" id="composer" hidden style="display:flex;flex-direction:column;gap:12px">
+          <div class="field">
+            <label>Titel (optional)</label>
+            <input class="input" id="cTitel" placeholder="z. B. Frage zur Vorbereitung">
+          </div>
+          <div class="field">
+            <label>Text</label>
+            <textarea class="input" id="cText" placeholder="Was möchtest du teilen oder fragen?"></textarea>
+          </div>
+          <div id="trainerFelder" hidden style="display:flex;flex-direction:column;gap:12px">
+            <div class="field">
+              <label>Bezug zu einem Trainingstag (optional)</label>
+              <select class="input" id="cBezug"><option value="">– kein Bezug –</option></select>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:13px;font-weight:600">Intensität:</span>
+              <span id="cIntensitaet"></span>
+              <label style="font-size:13px;display:flex;align-items:center;gap:6px;margin-left:auto">
+                <input type="checkbox" id="cAngepinnt"> Anheften
+              </label>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button class="btn-ghost" id="cAbbrechen" type="button">Abbrechen</button>
+            <button class="btn" id="cSenden" type="button">Teilen</button>
+          </div>
+        </div>
+
+        <div id="beitraegeListe" style="display:flex;flex-direction:column;gap:20px"></div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+  <div style="display:none;align-items:stretch;border-top:1px solid rgba(17,74,122,0.20);background:#ffffff" id="ekKindTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  // Diese Seite bedient alle drei Rollen über ein und dieselbe Datei (siehe
+  // Plan: Beitragsdashboard.dc.html deckt Eltern/Kind/Trainer ab) — die Rolle
+  // ergibt sich daraus, welcher der drei Clients gerade eine Session hat,
+  // statt (wie im Mockup) über einen Demo-Umschalter. Reihenfolge Eltern ->
+  // Kind -> Trainer, analog zu trainingsplan.html.
+  (async function () {
+    const { client: elternClient } = window.ekGetClient('eltern');
+    const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+
+    let client, kinder, aktivesKind, rolle; // rolle: 'eltern' | 'kind' | 'trainer'
+    let trainerSelbst = null; // nur bei rolle === 'trainer'
+    let trainerSelbstUserId = null;
+
+    if (elternSession) {
+      const { data: familie } = await elternClient.from('ek_familie').select('id, name').eq('eltern_user_id', elternSession.user.id).maybeSingle();
+      if (!familie) { location.href = 'login.html'; return; }
+      client = elternClient;
+      rolle = 'eltern';
+      kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+      window.ekShell.renderElternShell({ activeKey: 'austausch', familie, kinder, client, loginHref: 'login.html' });
+      if (!kinder.length) {
+        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+        document.getElementById('loading').hidden = true;
+        document.getElementById('content').hidden = false;
+        return;
+      }
+      const vonUrl = new URLSearchParams(location.search).get('kind');
+      aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
+    } else {
+      const { client: kindClient } = window.ekGetClient('kind');
+      const kindSession = kindClient ? (await kindClient.auth.getSession()).data.session : null;
+      let kindRow = null;
+      if (kindSession) {
+        const { data } = await kindClient.from('ek_kind').select('id, vorname, nachname').eq('auth_user_id', kindSession.user.id).maybeSingle();
+        kindRow = data;
+      }
+
+      if (kindSession && kindRow) {
+        client = kindClient;
+        rolle = 'kind';
+        aktivesKind = { id: kindRow.id, vorname: kindRow.vorname, nachname: kindRow.nachname, auth_user_id: kindSession.user.id };
+        kinder = [aktivesKind];
+        document.getElementById('ekTopbar').style.display = 'none';
+        document.getElementById('ekSidebar').style.display = 'none';
+        document.getElementById('ekKindTabs').style.display = 'flex';
+        window.ekShell.renderKindTabBar('austausch');
+      } else {
+        const trainerCtx = await window.ekShell.requireTrainer('login.html');
+        if (!trainerCtx) return;
+        client = trainerCtx.client;
+        rolle = 'trainer';
+        trainerSelbst = trainerCtx.trainer;
+        trainerSelbstUserId = trainerCtx.session.user.id;
+        window.ekShell.renderTrainerTopbar(trainerSelbst, client, 'login.html');
+        document.getElementById('ekSidebar').style.display = 'none';
+
+        if (trainerSelbst.ist_regionaltrainer) {
+          const { data } = await client.from('ek_kind').select('id, vorname, nachname, auth_user_id').order('vorname');
+          kinder = data || [];
+        } else {
+          const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname, auth_user_id)').eq('trainer_id', trainerSelbst.id);
+          kinder = (data || []).map((z) => z.ek_kind).filter(Boolean);
+        }
+        if (!kinder.length) {
+          document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Dir sind noch keine Athlet*innen zugeordnet.</p>';
+          document.getElementById('loading').hidden = true;
+          document.getElementById('content').hidden = false;
+          return;
+        }
+        const vonUrl = new URLSearchParams(location.search).get('kind');
+        aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
+
+        const picker = document.getElementById('trainerKindPicker');
+        picker.hidden = false;
+        const select = document.getElementById('trainerKindSelect');
+        select.innerHTML = kinder.map((k) => '<option value="' + k.id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('');
+        select.value = aktivesKind.id;
+        select.addEventListener('change', () => {
+          aktivesKind = kinder.find((k) => k.id === select.value);
+          ladeAlles();
+        });
+      }
+    }
+
+    const canPost = rolle === 'kind' || rolle === 'trainer';
+    document.getElementById('neuerBeitragBtn').hidden = !canPost;
+    document.getElementById('elternHinweis').hidden = rolle !== 'eltern';
+
+    function renderTabs() {
+      if (rolle !== 'eltern') return;
+      const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
+      const inactiveStyle = 'background:transparent;color:#407397';
+      document.getElementById('kindTabs').innerHTML = kinder.map((k) =>
+        '<button class="tabbtn" data-kind="' + k.id + '" style="' + (k.id === aktivesKind.id ? activeStyle : inactiveStyle) + '">' + k.vorname + '</button>'
+      ).join('');
+      document.querySelectorAll('[data-kind]').forEach((btn) => btn.addEventListener('click', () => {
+        aktivesKind = kinder.find((k) => k.id === btn.dataset.kind);
+        renderTabs();
+        ladeAlles();
+      }));
+    }
+
+    let trainerListe = [];
+    let trainingstage = [];
+    let beitraege = [];
+    let intensitaetWahl = 0;
+
+    function initialenAus(name) { return window.ekShell.initialenAus(name); }
+
+    function resolveAutor(userId) {
+      if (userId === aktivesKind.auth_user_id) {
+        return { name: aktivesKind.vorname, pillLabel: null, avatarBg: '#F3DEE7', avatarFg: '#8C4060' };
+      }
+      const t = trainerListe.find((tr) => tr.user_id === userId);
+      const name = t ? (t.vorname + ' ' + t.nachname) : (rolle === 'trainer' && userId === trainerSelbstUserId ? (trainerSelbst.vorname + ' ' + trainerSelbst.nachname) : 'Trainer*in');
+      return { name, pillLabel: 'Trainer*in', avatarBg: '#1F6E7A', avatarFg: '#ffffff' };
+    }
+
+    function renderIntensitaetDots(wert, interaktiv) {
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        const an = i <= wert;
+        const style = 'background:' + (an ? '#1F6E7A' : '#DCEEF0') + ';' + (an ? '' : 'border:1px solid #1F6E7A');
+        html += interaktiv
+          ? '<button type="button" class="dot-btn" data-wert="' + i + '"><span class="dot" style="' + style + '"></span></button>'
+          : '<span class="dot" style="' + style + '"></span>';
+      }
+      return html;
+    }
+
+    function renderComposerTrainerFelder() {
+      document.getElementById('trainerFelder').hidden = rolle !== 'trainer';
+      const sel = document.getElementById('cBezug');
+      sel.innerHTML = '<option value="">– kein Bezug –</option>' +
+        trainingstage.map((t) => '<option value="' + t.id + '">' + t.wochentag + ', ' + t.titel + '</option>').join('');
+      intensitaetWahl = 0;
+      renderIntensitaetWahl();
+    }
+    function renderIntensitaetWahl() {
+      document.getElementById('cIntensitaet').innerHTML = renderIntensitaetDots(intensitaetWahl, true);
+      document.querySelectorAll('#cIntensitaet [data-wert]').forEach((btn) => btn.addEventListener('click', () => {
+        intensitaetWahl = Number(btn.dataset.wert);
+        renderIntensitaetWahl();
+      }));
+    }
+
+    document.getElementById('neuerBeitragBtn').addEventListener('click', () => {
+      document.getElementById('cTitel').value = '';
+      document.getElementById('cText').value = '';
+      document.getElementById('cAngepinnt').checked = false;
+      renderComposerTrainerFelder();
+      document.getElementById('composer').hidden = false;
+      document.getElementById('neuerBeitragBtn').hidden = true;
+    });
+    document.getElementById('cAbbrechen').addEventListener('click', () => {
+      document.getElementById('composer').hidden = true;
+      document.getElementById('neuerBeitragBtn').hidden = false;
+    });
+    document.getElementById('cSenden').addEventListener('click', async () => {
+      const text = document.getElementById('cText').value.trim();
+      if (!text) return;
+      const session = (await client.auth.getSession()).data.session;
+      const zeile = {
+        kind_id: aktivesKind.id,
+        autor_user_id: session.user.id,
+        titel: document.getElementById('cTitel').value.trim() || null,
+        text,
+      };
+      if (rolle === 'trainer') {
+        zeile.bezug_trainingstag_id = document.getElementById('cBezug').value || null;
+        zeile.intensitaet_rating = intensitaetWahl || null;
+        zeile.angepinnt = document.getElementById('cAngepinnt').checked;
+      }
+      const { error } = await client.from('ek_beitrag').insert(zeile);
+      if (error) { alert('Konnte Beitrag nicht speichern: ' + error.message); return; }
+      document.getElementById('composer').hidden = true;
+      document.getElementById('neuerBeitragBtn').hidden = false;
+      await ladeBeitraege();
+    });
+
+    function zeitAngabe(iso) {
+      const diffMs = Date.now() - new Date(iso).getTime();
+      const tage = Math.floor(diffMs / 86400000);
+      if (tage <= 0) return 'heute';
+      if (tage === 1) return 'vor 1 Tag';
+      return 'vor ' + tage + ' Tagen';
+    }
+
+    async function ladeBeitraege() {
+      const { data: posts } = await client
+        .from('ek_beitrag')
+        .select('id, autor_user_id, titel, text, bezug_trainingstag_id, intensitaet_rating, angepinnt, created_at')
+        .eq('kind_id', aktivesKind.id)
+        .order('angepinnt', { ascending: false })
+        .order('created_at', { ascending: false });
+      beitraege = posts || [];
+
+      const postIds = beitraege.map((p) => p.id);
+      let kommentare = [];
+      if (postIds.length) {
+        const { data } = await client
+          .from('ek_beitrag_kommentar').select('id, beitrag_id, autor_user_id, text, created_at')
+          .in('beitrag_id', postIds).order('created_at');
+        kommentare = data || [];
+      }
+
+      const bezugMap = {};
+      trainingstage.forEach((t) => { bezugMap[t.id] = t; });
+
+      document.getElementById('beitraegeListe').innerHTML = beitraege.map((p) => {
+        const autor = resolveAutor(p.autor_user_id);
+        const istTrainerPost = autor.pillLabel === 'Trainer*in';
+        const bezugTag = p.bezug_trainingstag_id ? bezugMap[p.bezug_trainingstag_id] : null;
+        const eigeneKommentare = kommentare.filter((k) => k.beitrag_id === p.id);
+
+        return '<div class="card" style="display:flex;flex-direction:column;gap:14px;' + (p.angepinnt ? 'border-color:#1F6E7A' : '') + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+              '<div style="width:38px;height:38px;border-radius:999px;background:' + autor.avatarBg + ';color:' + autor.avatarFg + ';display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">' + initialenAus(autor.name) + '</div>' +
+              '<div>' +
+                '<div style="font-weight:600;font-size:14px">' + autor.name + (istTrainerPost ? ' <span class="pill" style="background:#DCEEF0;color:#1F6E7A;margin-left:6px">Trainer*in</span>' : '') + '</div>' +
+                '<div style="font-size:12px;color:#407397">' + zeitAngabe(p.created_at) + '</div>' +
+              '</div>' +
+            '</div>' +
+            (p.angepinnt ? '<span class="pill" style="background:#1F6E7A;color:#fff"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:11px;height:11px"><path d="M12 2a5 5 0 00-5 5c0 3.5 5 11 5 11s5-7.5 5-11a5 5 0 00-5-5zm0 7a2 2 0 110-4 2 2 0 010 4z"/></svg>Angeheftet</span>' : '') +
+          '</div>' +
+          (p.titel ? '<div style="font-weight:600;font-size:16px">' + p.titel + '</div>' : '') +
+          '<div style="font-size:14px;line-height:1.5">' + p.text + '</div>' +
+          (bezugTag || p.intensitaet_rating ? '<div style="display:flex;gap:14px;align-items:center;background:#DCEEF0;color:#1F6E7A;border-radius:12px;padding:10px 14px;font-size:13px;flex-wrap:wrap">' +
+            (bezugTag ? '<span>Bezug: ' + bezugTag.wochentag + ', ' + bezugTag.titel + '</span>' : '') +
+            (p.intensitaet_rating ? '<span style="display:flex;align-items:center;gap:4px">Intensität ' + renderIntensitaetDots(p.intensitaet_rating, false) + '</span>' : '') +
+          '</div>' : '') +
+          '<div style="display:flex;flex-direction:column;gap:10px;' + (eigeneKommentare.length || canPost ? 'border-top:1px solid rgba(17,74,122,0.20);padding-top:12px' : '') + '">' +
+            eigeneKommentare.map((k) => {
+              const ka = resolveAutor(k.autor_user_id);
+              return '<div style="font-size:13px"><strong>' + ka.name + ':</strong> ' + k.text + '</div>';
+            }).join('') +
+            (canPost ? '<div style="display:flex;gap:10px;align-items:center">' +
+              '<input class="input" data-kommentar-fuer="' + p.id + '" placeholder="Kommentar schreiben …" style="padding:8px 14px">' +
+              '<button class="sendbtn" data-kommentar-senden="' + p.id + '">Senden</button>' +
+            '</div>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('') || '<p style="font-size:13px;color:#407397">Noch keine Beiträge – ' + (canPost ? 'teile den ersten!' : 'schaut bald vorbei.') + '</p>';
+
+      document.querySelectorAll('[data-kommentar-senden]').forEach((btn) => btn.addEventListener('click', async () => {
+        const beitragId = btn.dataset.kommentarSenden;
+        const input = document.querySelector('[data-kommentar-fuer="' + beitragId + '"]');
+        const text = input.value.trim();
+        if (!text) return;
+        const session = (await client.auth.getSession()).data.session;
+        const { error } = await client.from('ek_beitrag_kommentar').insert({ beitrag_id: beitragId, autor_user_id: session.user.id, text });
+        if (error) { alert('Konnte Kommentar nicht senden: ' + error.message); return; }
+        await ladeBeitraege();
+      }));
+    }
+
+    async function ladeAlles() {
+      document.getElementById('pageTitle').textContent = 'Austausch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+      trainerListe = await window.ekShell.ladeTrainerFuerKind(client, aktivesKind.id);
+      if (rolle === 'eltern') {
+        const trainerName = trainerListe.length ? trainerListe[0].vorname + ' ' + trainerListe[0].nachname : 'seine Trainer*in';
+        document.getElementById('elternHinweisText').textContent = 'Du siehst diesen Austausch nur – schreiben können ' + aktivesKind.vorname + ' und ' + trainerName + '.';
+      }
+      const { data: planAktuell } = await client.from('ek_trainingsplan').select('id').eq('kind_id', aktivesKind.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (planAktuell) {
+        const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, titel').eq('trainingsplan_id', planAktuell.id).order('datum');
+        trainingstage = tage || [];
+      } else {
+        trainingstage = [];
+      }
+      renderTabs();
+      await ladeBeitraege();
+    }
+
+    await ladeAlles();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

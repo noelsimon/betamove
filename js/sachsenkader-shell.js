@@ -1,0 +1,254 @@
+// BETAMOVE — Eltern-Plattform Sachsen-Grundlagenkader: gemeinsame Shell
+// ============================================================================
+// Topbar + Sidebar-Navigation + mobile Tab-Leiste sehen auf allen
+// Eltern-Seiten (uebersicht/kommunikation/dokumente/termine/trainingsplan/
+// austausch/kinder-verwalten) exakt gleich aus — hier einmal gebaut statt in
+// jeder .html-Datei wiederholt, nach demselben "ein Helfer, viele
+// Standalone-Seiten"-Prinzip wie js/main.js/js/account.js. Jede Seite bindet
+// dieses Skript zusätzlich zu js/sachsenkader-client.js ein und ruft
+// window.ekShell.requireEltern()/renderElternShell(...) auf.
+(function () {
+  const NAV_ITEMS = [
+    { key: 'uebersicht', href: 'uebersicht.html', label: 'Übersicht', bg: '#DEE4EC', fg: '#114A7A',
+      icon: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' },
+    { key: 'kommunikation', href: 'kommunikation.html', label: 'Kommunikation', bg: '#E6E1F2', fg: '#5B4B8A',
+      icon: '<path d="M4 5h16v12H9l-4 4z"/>' },
+    { key: 'dokumente', href: 'dokumente.html', label: 'Dokumente', bg: '#F3E8CF', fg: '#9C6B1F',
+      icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },
+    { key: 'termine', href: 'termine.html', label: 'Termine', bg: '#F0DDD6', fg: '#A85D49',
+      icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>' },
+    { key: 'trainingsplan', href: 'trainingsplan.html', label: 'Trainingsplan', bg: '#DCEEE5', fg: '#2F6A54',
+      icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
+    { key: 'austausch', href: 'austausch.html', label: 'Austausch mit Trainer*in', bg: '#DCEEF0', fg: '#1F6E7A',
+      icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/>' },
+    { key: 'kinder-verwalten', href: 'kinder-verwalten.html', label: 'Kinder verwalten', bg: '#F3DEE7', fg: '#8C4060',
+      icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' },
+  ];
+
+  function svgIcon(inner, size) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:' + size + 'px;height:' + size + 'px">' + inner + '</svg>';
+  }
+
+  function initialenAus(name) {
+    return (name || '').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?';
+  }
+
+  async function logoutUndWeiter(client, loginHref) {
+    try { await client.auth.signOut(); } catch (e) {}
+    location.href = loginHref;
+  }
+
+  // Prüft Login, holt Session + die eigene ek_familie-Zeile. Ohne Session
+  // oder ohne ek_familie-Zeile -> Redirect zu login.html.
+  async function requireEltern(loginHref) {
+    const { client, error } = window.ekGetClient('eltern');
+    if (!client) { location.href = loginHref; return null; }
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { location.href = loginHref; return null; }
+
+    const { data: familie, error: famErr } = await client
+      .from('ek_familie').select('id, name, eltern_user_id').eq('eltern_user_id', session.user.id).maybeSingle();
+    if (famErr || !familie) { location.href = loginHref; return null; }
+
+    return { client, session, familie };
+  }
+
+  // Lädt die Kinder einer Familie inkl. zugeordneter Trainer*innen-Namen
+  // (für "Trainer*in: X · Ko-Trainer*in: Y") — von fast jeder Eltern-Seite
+  // gebraucht (Sidebar-Kinder-Label, Übersicht, Trainingsplan-Tabs, ...).
+  async function ladeKinderMitTrainern(client, familieId) {
+    const { data: kinder } = await client
+      .from('ek_kind').select('id, vorname, nachname, username, auth_user_id, zugang_erstellt_am').eq('familie_id', familieId).order('created_at');
+    if (!kinder || !kinder.length) return [];
+
+    const kindIds = kinder.map((k) => k.id);
+    const { data: zuordnungen } = await client
+      .from('ek_zuordnung').select('kind_id, ek_trainer(vorname, nachname)').in('kind_id', kindIds);
+
+    return kinder.map((k) => {
+      const trainerNamen = (zuordnungen || [])
+        .filter((z) => z.kind_id === k.id)
+        .map((z) => z.ek_trainer ? (z.ek_trainer.vorname + ' ' + z.ek_trainer.nachname) : null)
+        .filter(Boolean);
+      let trainerLabel = 'Noch keine Trainer*in zugeordnet';
+      if (trainerNamen.length === 1) trainerLabel = 'Trainer*in: ' + trainerNamen[0];
+      else if (trainerNamen.length > 1) trainerLabel = 'Trainer*in: ' + trainerNamen[0] + ' · Ko-Trainer*in: ' + trainerNamen.slice(1).join(', ');
+      return { ...k, trainerNamen, trainerLabel };
+    });
+  }
+
+  function renderElternShell(opts) {
+    const { activeKey, familie, kinder, client, loginHref } = opts;
+    const topbar = document.getElementById('ekTopbar');
+    if (topbar) {
+      topbar.innerHTML =
+        '<div style="display:flex;align-items:center;gap:12px">' +
+          '<span style="font-size:20px;font-weight:700;color:#114A7A">BETAMOVE</span>' +
+          '<span class="pill">Eltern-Portal</span>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:10px">' +
+          '<div style="width:36px;height:36px;border-radius:999px;background:#DEE4EC;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#114A7A">' + initialenAus(familie.name) + '</div>' +
+          '<div style="line-height:1.2">' +
+            '<div style="font-size:14px;font-weight:600">' + familie.name + '</div>' +
+            '<a href="#" id="ekAbmelden" style="font-size:12px">Abmelden</a>' +
+          '</div>' +
+        '</div>';
+      const abmeldenLink = document.getElementById('ekAbmelden');
+      if (abmeldenLink) abmeldenLink.addEventListener('click', (e) => { e.preventDefault(); logoutUndWeiter(client, loginHref); });
+    }
+
+    const kinderLabel = kinder.length ? kinder.map((k) => k.vorname).join(' & ') + (kinder.length === 1 ? ' im Kader' : ' im Kader') : 'Noch kein Kind erfasst';
+
+    const sidebar = document.getElementById('ekSidebar');
+    if (sidebar) {
+      const navHtml = NAV_ITEMS.map((item) => {
+        const active = item.key === activeKey;
+        const style = active ? 'background:' + item.bg + ';color:' + item.fg + ';font-weight:600' : 'color:#114A7A';
+        return '<a href="' + item.href + '" class="navlink' + (active ? ' active' : '') + '" style="' + style + '">' +
+          '<span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 17) + '</span>' +
+          item.label +
+        '</a>';
+      }).join('');
+
+      sidebar.innerHTML =
+        '<div class="card ek-family-card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">' +
+          '<span style="font-size:15px;font-weight:600">' + familie.name + '</span>' +
+          '<span style="font-size:13px;color:#407397">' + kinderLabel + '</span>' +
+        '</div>' +
+        '<nav style="display:flex;flex-direction:column;gap:4px">' + navHtml + '</nav>';
+    }
+
+    const bottomTabs = document.getElementById('ekBottomTabs');
+    if (bottomTabs) {
+      bottomTabs.innerHTML = NAV_ITEMS.map((item) => {
+        const active = item.key === activeKey;
+        return '<a href="' + item.href + '"><span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 18) + '</span></a>';
+      }).join('');
+    }
+  }
+
+  const KIND_NAV_ITEMS = [
+    { key: 'start', href: 'kind-start.html', label: 'Start', fg: '#114A7A',
+      icon: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' },
+    { key: 'trainingsplan', href: 'trainingsplan.html', label: 'Training', fg: '#2F6A54',
+      icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
+    { key: 'austausch', href: 'austausch.html', label: 'Austausch', fg: '#1F6E7A',
+      icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/>' },
+  ];
+
+  async function requireKind(loginHref) {
+    const { client, error } = window.ekGetClient('kind');
+    if (!client) { location.href = loginHref; return null; }
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { location.href = loginHref; return null; }
+
+    const { data: kind, error: kindErr } = await client
+      .from('ek_kind').select('id, vorname, nachname, username').eq('auth_user_id', session.user.id).maybeSingle();
+    if (kindErr || !kind) { location.href = loginHref; return null; }
+
+    return { client, session, kind };
+  }
+
+  function renderKindTabBar(activeKey) {
+    const el = document.getElementById('ekKindTabs');
+    if (!el) return;
+    el.innerHTML = KIND_NAV_ITEMS.map((item) => {
+      const active = item.key === activeKey;
+      return '<a href="' + item.href + '" class="tab" style="color:' + (active ? item.fg : '#407397') + '">' + svgIcon(item.icon, 22) + item.label + '</a>';
+    }).join('');
+  }
+
+  // Trainer*innen-Liste eines einzelnen Kindes (für Autor-Zuordnung im
+  // Austausch und für Zuordnungs-Anzeigen) — unabhängig davon, ob eltern-,
+  // kind- oder trainer-Client aufruft (ek_zuordnung_select erlaubt alle drei).
+  async function ladeTrainerFuerKind(client, kindId) {
+    const { data } = await client
+      .from('ek_zuordnung').select('ek_trainer(id, user_id, vorname, nachname)').eq('kind_id', kindId);
+    return (data || []).map((z) => z.ek_trainer).filter(Boolean);
+  }
+
+  // Minimale Topbar für Trainer*innen-Seiten (noch keine eigene Sidebar/Nav
+  // wie bei den Eltern-Seiten, da regionaltrainer.html/
+  // trainingsplan-bearbeiten.html erst noch gebaut werden — hier schon mal
+  // zentral, damit beide Seiten dieselbe Topbar bekommen).
+  function renderTrainerTopbar(trainer, client, loginHref) {
+    const topbar = document.getElementById('ekTopbar');
+    if (!topbar) return;
+    const name = trainer.vorname + ' ' + trainer.nachname;
+    topbar.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px">' +
+        '<span style="font-size:20px;font-weight:700;color:#114A7A">BETAMOVE</span>' +
+        '<span class="pill">' + (trainer.ist_regionaltrainer ? 'Regionaltrainer*in' : 'Trainer*innen-Portal') + '</span>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+        '<div style="width:36px;height:36px;border-radius:999px;background:#1F6E7A;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">' + initialenAus(name) + '</div>' +
+        '<div style="line-height:1.2">' +
+          '<div style="font-size:14px;font-weight:600">' + name + '</div>' +
+          '<a href="#" id="ekAbmelden" style="font-size:12px">Abmelden</a>' +
+        '</div>' +
+      '</div>';
+    const abmeldenLink = document.getElementById('ekAbmelden');
+    if (abmeldenLink) abmeldenLink.addEventListener('click', (e) => { e.preventDefault(); logoutUndWeiter(client, loginHref); });
+  }
+
+  async function requireTrainer(loginHref) {
+    const { client, error } = window.ekGetClient('trainer');
+    if (!client) { location.href = loginHref; return null; }
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { location.href = loginHref; return null; }
+
+    const { data: trainer, error: trainerErr } = await client
+      .from('ek_trainer').select('id, vorname, nachname, ist_regionaltrainer').eq('user_id', session.user.id).maybeSingle();
+    if (trainerErr || !trainer) { location.href = loginHref; return null; }
+
+    return { client, session, trainer };
+  }
+
+  // Schliesst eine Eltern-Registrierung ab: legt die ek_familie-Zeile an
+  // (einmalig, idempotent) und löst die beim Signup gewählte Kind-Zuordnung
+  // auf. Läuft entweder sofort nach signUp() (wenn die E-Mail-Bestätigung
+  // im Projekt aus ist und sofort eine Session da ist) oder sonst beim
+  // ersten Login danach (login.html ruft das ebenfalls auf) — beide Stellen
+  // nutzen dieselbe Funktion, damit die Zuordnungslogik nur einmal existiert.
+  async function vervollstaendigeRegistrierungEltern(client, session) {
+    const { data: bestehend } = await client
+      .from('ek_familie').select('id').eq('eltern_user_id', session.user.id).maybeSingle();
+    if (bestehend) return { familieId: bestehend.id, neu: false };
+
+    const meta = session.user.user_metadata || {};
+    const { data: familie, error: famErr } = await client
+      .from('ek_familie').insert({ eltern_user_id: session.user.id, name: meta.ek_name || 'Familie' })
+      .select('id').single();
+    if (famErr || !familie) return { familieId: null, neu: false, error: famErr };
+
+    if (meta.ek_kind_id_choice) {
+      const { data: geclaimt } = await client
+        .from('ek_kind').update({ familie_id: familie.id }).eq('id', meta.ek_kind_id_choice).is('familie_id', null)
+        .select('id').maybeSingle();
+      if (geclaimt) return { familieId: familie.id, neu: true, zugeordnet: true };
+    }
+
+    await client.from('ek_offene_registrierung').insert({
+      eltern_user_id: session.user.id,
+      eltern_name: meta.ek_name || 'Familie',
+      kind_name_eingegeben: meta.ek_kind_name_eingegeben || '(kein Name angegeben)',
+    });
+    return { familieId: familie.id, neu: true, zugeordnet: false };
+  }
+
+  window.ekShell = {
+    NAV_ITEMS,
+    KIND_NAV_ITEMS,
+    initialenAus,
+    requireEltern,
+    ladeKinderMitTrainern,
+    renderElternShell,
+    requireKind,
+    renderKindTabBar,
+    ladeTrainerFuerKind,
+    renderTrainerTopbar,
+    requireTrainer,
+    logoutUndWeiter,
+    vervollstaendigeRegistrierungEltern,
+  };
+})();

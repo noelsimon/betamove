@@ -1,0 +1,889 @@
+-- BETAMOVE — Eltern-Plattform Sachsen-Grundlagenkader
+-- ============================================================================
+-- Eigenständiges, komplett getrenntes System neben dem bestehenden
+-- Kader-Bereich aus schema-kader.sql. Dort melden sich Athletinnen mit ihrem
+-- eigenen, normalen BETAMOVE-Konto (E-Mail) an. Hier geht es um jüngere
+-- Kinder im Grundlagenkader, deren ELTERN das eigentliche BETAMOVE-/
+-- Portal-Konto haben (E-Mail-Login), während die Kinder selbst einen
+-- eigenen, leichtgewichtigen Zugang nur mit Benutzername + Passwort
+-- bekommen (keine eigene E-Mail-Adresse).
+--
+-- Bewusst GETRENNT von kader_regionaltrainer / kader_zuordnung /
+-- kader_feedback: andere Zielgruppe (Familien statt eigenständiger
+-- Athletinnen), andere Zuordnungslogik (hier: echte Mehrfach-Zuordnung
+-- Kind <-> mehrere Trainer*innen), eigene Tabellen mit Präfix "ek_"
+-- (Eltern-Kader). Nichts hier verändert oder liest die bestehenden
+-- kader_*-Tabellen.
+--
+-- Rollen:
+--  - Eltern: eigenes BETAMOVE-Konto (E-Mail), verwalten ihre Kinder
+--    (ek_kind), sehen Ankündigungen/Dokumente/Termine/Trainingspläne ihrer
+--    Kinder, können der Trainerin schreiben (Direktnachricht), sehen den
+--    Austausch Kind<->Trainer*in nur lesend mit.
+--  - Kind: EIGENER Login nur mit Benutzername + Passwort (kein E-Mail-
+--    Konto) — technisch trotzdem ein echtes auth.users-Konto mit einer
+--    internen, nie angezeigten Platzhalter-E-Mail, damit RLS ganz normal
+--    über auth.uid() funktioniert. Sieht den eigenen Trainingsplan, kann
+--    im Austausch mit der zugeordneten Trainer*in selbst schreiben.
+--  - Trainer*in: eigenes BETAMOVE-Konto (E-Mail), echte Mehrfach-Zuordnung
+--    zu Kindern (ek_zuordnung, kein Unique wie bei kader_zuordnung).
+--  - Regionaltrainer*in: Flag auf ek_trainer, sieht/verwaltet alles:
+--    Zuordnungen, offene Registrierungen, Ankündigungen, Dokumente, Termine.
+--
+-- So ausführen: Supabase-Dashboard -> SQL Editor -> New query -> diesen
+-- kompletten Inhalt einfügen -> Run. Mehrfach ausführbar.
+-- ============================================================================
+
+
+-- ============================================================================
+-- 1) ek_trainer — Trainer*innen + Regionaltrainer*innen-Flag
+-- ============================================================================
+
+create table if not exists public.ek_trainer (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null unique references auth.users(id) on delete cascade,
+  vorname           text not null,
+  nachname          text not null,
+  ist_regionaltrainer boolean not null default false,
+  created_at        timestamptz not null default now()
+);
+
+comment on table public.ek_trainer is 'Trainer*innen und Regionaltrainer*innen der Eltern-Plattform Kader. Getrennt von kader_regionaltrainer/profiles.';
+
+alter table public.ek_trainer enable row level security;
+
+create or replace function public.ek_is_regionaltrainer()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.ek_trainer
+    where user_id = auth.uid() and ist_regionaltrainer
+  );
+$$;
+
+grant execute on function public.ek_is_regionaltrainer() to authenticated;
+
+create or replace function public.ek_is_trainer()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.ek_trainer where user_id = auth.uid());
+$$;
+
+grant execute on function public.ek_is_trainer() to authenticated;
+
+drop policy if exists "ek_trainer_select" on public.ek_trainer;
+create policy "ek_trainer_select"
+  on public.ek_trainer for select
+  to authenticated
+  using (true);
+-- Grosszügig lesbar (jede Eltern-/Kind-/Trainer-Ansicht muss Trainernamen
+-- anzeigen können, z.B. "Trainerin: Anja Krause"). Keine sensiblen Felder.
+
+drop policy if exists "ek_trainer_insert_self" on public.ek_trainer;
+create policy "ek_trainer_insert_self"
+  on public.ek_trainer for insert
+  to authenticated
+  with check (user_id = auth.uid() and ist_regionaltrainer = false);
+-- Ein neu registriertes Trainer-Konto legt sich selbst nur als normale*r
+-- Trainer*in an. Das Regionaltrainer*in-Flag wird ausschliesslich manuell
+-- im Dashboard gesetzt (siehe Hinweis unten) oder von einer bestehenden
+-- Regionaltrainer*in (Policy darunter).
+
+drop policy if exists "ek_trainer_update_regionaltrainer" on public.ek_trainer;
+create policy "ek_trainer_update_regionaltrainer"
+  on public.ek_trainer for update
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+-- Erste Regionaltrainer*in manuell setzen (einmalig, nach dem ersten echten
+-- Trainer-Signup):
+-- update public.ek_trainer set ist_regionaltrainer = true
+-- where user_id = (select id from auth.users where email = 'deren@email.de');
+
+
+-- ============================================================================
+-- 2) ek_familie — ein Eltern-Konto pro Familie
+-- ============================================================================
+
+create table if not exists public.ek_familie (
+  id              uuid primary key default gen_random_uuid(),
+  eltern_user_id  uuid not null unique references auth.users(id) on delete cascade,
+  name            text not null,
+  created_at      timestamptz not null default now(),
+
+  constraint ek_familie_name_len check (char_length(trim(name)) between 1 and 200)
+);
+
+comment on table public.ek_familie is 'Ein BETAMOVE-Konto (E-Mail-Login) pro Familie. Verwaltet eins oder mehrere ek_kind-Profile.';
+
+alter table public.ek_familie enable row level security;
+
+drop policy if exists "ek_familie_select" on public.ek_familie;
+create policy "ek_familie_select"
+  on public.ek_familie for select
+  to authenticated
+  using (
+    eltern_user_id = auth.uid()
+    or public.ek_is_regionaltrainer()
+  );
+-- Trainer*innen brauchen für ihre Ansicht nur den Namen des Kindes
+-- (ek_kind), nicht die Familie direkt — daher keine Trainer-Klausel hier
+-- nötig. Das vermeidet ausserdem eine Vorwärtsreferenz auf ek_kind/
+-- ek_zuordnung, die an dieser Stelle im Skript noch nicht existieren.
+
+drop policy if exists "ek_familie_insert_self" on public.ek_familie;
+create policy "ek_familie_insert_self"
+  on public.ek_familie for insert
+  to authenticated
+  with check (eltern_user_id = auth.uid());
+
+drop policy if exists "ek_familie_update_self" on public.ek_familie;
+create policy "ek_familie_update_self"
+  on public.ek_familie for update
+  to authenticated
+  using (eltern_user_id = auth.uid())
+  with check (eltern_user_id = auth.uid());
+
+
+-- ============================================================================
+-- 3) ek_kind — ein Profil pro Kind. Eigener Login über auth_user_id +
+--    interne Platzhalter-E-Mail, gesetzt/zurückgesetzt NUR über die
+--    ek-kind-account Edge Function (Service-Role, nie im Browser).
+-- ============================================================================
+-- familie_id ist anfangs NULL möglich: eine Regionaltrainer*in kann ein
+-- Kind schon im Kader-Roster anlegen, bevor sich die Eltern registriert
+-- haben (z.B. Übernahme aus einer Papierliste). Wird beim Registrieren
+-- automatisch verknüpft (Namensabgleich) oder manuell über
+-- ek_offene_registrierung aufgelöst.
+
+create table if not exists public.ek_kind (
+  id            uuid primary key default gen_random_uuid(),
+  familie_id    uuid references public.ek_familie(id) on delete set null,
+  vorname       text not null,
+  nachname      text not null,
+  username      text unique,
+  auth_user_id  uuid unique references auth.users(id) on delete set null,
+  zugang_erstellt_am timestamptz,
+  einverstaendnis_am timestamptz,
+  created_at    timestamptz not null default now(),
+
+  constraint ek_kind_vorname_len check (char_length(trim(vorname)) between 1 and 100),
+  constraint ek_kind_nachname_len check (char_length(trim(nachname)) between 1 and 100),
+  constraint ek_kind_username_format check (username is null or username ~ '^[a-z0-9._-]{3,40}$')
+);
+
+comment on table public.ek_kind is 'Ein Kind im Grundlagenkader. username/auth_user_id werden erst gesetzt, wenn die Eltern über "Kinder verwalten" einen Zugang anlegen (ek-kind-account Edge Function).';
+
+create index if not exists ek_kind_familie_idx on public.ek_kind (familie_id);
+
+alter table public.ek_kind enable row level security;
+
+create or replace function public.ek_is_eltern_von(p_kind_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.ek_kind k
+    join public.ek_familie f on f.id = k.familie_id
+    where k.id = p_kind_id and f.eltern_user_id = auth.uid()
+  );
+$$;
+
+grant execute on function public.ek_is_eltern_von(uuid) to authenticated;
+
+create or replace function public.ek_is_kind_selbst(p_kind_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.ek_kind where id = p_kind_id and auth_user_id = auth.uid()
+  );
+$$;
+
+grant execute on function public.ek_is_kind_selbst(uuid) to authenticated;
+
+-- ek_is_trainer_von() braucht ek_zuordnung (Abschnitt 4, Mehrfach-Zuordnung)
+-- und wird daher erst dort definiert — ebenso die "ek_kind_select"-Policy,
+-- die sie verwendet (siehe Ende von Abschnitt 4), um keine Vorwärtsreferenz
+-- auf eine an dieser Stelle noch nicht existierende Tabelle zu erzeugen.
+
+drop policy if exists "ek_kind_insert_regionaltrainer" on public.ek_kind;
+create policy "ek_kind_insert_regionaltrainer"
+  on public.ek_kind for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_kind_update_eltern_claim" on public.ek_kind;
+create policy "ek_kind_update_eltern_claim"
+  on public.ek_kind for update
+  to authenticated
+  using (
+    familie_id is null
+    or public.ek_is_eltern_von(id)
+    or public.ek_is_regionaltrainer()
+  )
+  with check (
+    public.ek_is_regionaltrainer()
+    or exists (select 1 from public.ek_familie f where f.id = ek_kind.familie_id and f.eltern_user_id = auth.uid())
+  );
+-- Erlaubt zwei Fälle: (a) Eltern "claimen" ein noch nicht verknüpftes Kind
+-- beim Registrieren (vorher familie_id null, danach ihre eigene
+-- ek_familie.id — with check erzwingt das), und (b) Eltern/Regionaltrainer*in
+-- ändern ein bereits verknüpftes Kind (z.B. Username/Zugang).
+
+-- username/auth_user_id/zugang_erstellt_am werden ausschliesslich von der
+-- ek-kind-account Edge Function gesetzt (Service-Role, umgeht RLS) — die
+-- obige Policy erlaubt Eltern zwar das UPDATE der Zeile grundsätzlich,
+-- die Edge Function ist aber der einzige Weg, der auch das zugehörige
+-- auth.users-Konto anlegt. Direkt per Client gesetzte username/auth_user_id
+-- ohne echtes Konto wären zwar RLS-technisch möglich, aber sinnlos (kein
+-- Login ohne echtes auth.users-Konto) — bewusst in Kauf genommen, um keine
+-- zusätzliche Spalten-Policy-Komplexität einzuführen.
+
+create or replace function public.ek_registrierung_kandidaten(p_namensteil text)
+returns table (kind_id uuid, vorname text, nachname text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select id, vorname, nachname
+  from public.ek_kind
+  where familie_id is null
+    and (vorname || ' ' || nachname) ilike '%' || trim(p_namensteil) || '%'
+  limit 20;
+$$;
+
+comment on function public.ek_registrierung_kandidaten(text) is 'Für die Registrierungsseite: noch nicht verknüpfte Kader-Kinder zum Namensabgleich, ohne alle Spalten/Familien offenzulegen. Läuft VOR dem Signup, daher auch für anon freigegeben.';
+
+grant execute on function public.ek_registrierung_kandidaten(text) to anon, authenticated;
+
+create or replace function public.ek_kind_login_lookup(p_username text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select u.email
+  from public.ek_kind k
+  join auth.users u on u.id = k.auth_user_id
+  where k.username = lower(trim(p_username));
+$$;
+
+comment on function public.ek_kind_login_lookup(text) is 'Für die Kind-Login-Seite: Benutzername -> interne Platzhalter-E-Mail, damit signInWithPassword() ganz normal aufgerufen werden kann. Gibt NIE das Passwort zurück, nur die E-Mail (oder null). Läuft VOR dem Login, daher auch für anon freigegeben.';
+
+grant execute on function public.ek_kind_login_lookup(text) to anon, authenticated;
+
+
+-- ============================================================================
+-- 4) ek_zuordnung — echte Mehrfach-Zuordnung Kind <-> Trainer*in
+-- ============================================================================
+-- Bewusst KEIN unique(kind_id) wie bei kader_zuordnung: ein Kind kann
+-- gleichzeitig mehrere Trainer*innen haben (z.B. Haupt- + Ko-Trainer*in).
+
+create table if not exists public.ek_zuordnung (
+  id          uuid primary key default gen_random_uuid(),
+  kind_id     uuid not null references public.ek_kind(id) on delete cascade,
+  trainer_id  uuid not null references public.ek_trainer(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+
+  constraint ek_zuordnung_unique unique (kind_id, trainer_id)
+);
+
+comment on table public.ek_zuordnung is 'Mehrfach-Zuordnung: welche Trainer*in(nen) betreuen welches Kind. Nur von Regionaltrainer*innen verwaltet.';
+
+create index if not exists ek_zuordnung_trainer_idx on public.ek_zuordnung (trainer_id);
+create index if not exists ek_zuordnung_kind_idx on public.ek_zuordnung (kind_id);
+
+alter table public.ek_zuordnung enable row level security;
+
+-- Jetzt, wo ek_zuordnung existiert, kann ek_is_trainer_von() definiert und
+-- die (vorher zurückgestellte) Select-Policy auf ek_kind ergänzt werden.
+
+create or replace function public.ek_is_trainer_von(p_kind_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.ek_is_regionaltrainer()
+    or exists (
+      select 1 from public.ek_zuordnung z
+      join public.ek_trainer t on t.id = z.trainer_id
+      where z.kind_id = p_kind_id and t.user_id = auth.uid()
+    );
+$$;
+
+grant execute on function public.ek_is_trainer_von(uuid) to authenticated;
+
+drop policy if exists "ek_kind_select" on public.ek_kind;
+create policy "ek_kind_select"
+  on public.ek_kind for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(id)
+    or ek_kind.auth_user_id = auth.uid()
+    or public.ek_is_trainer_von(id)
+  );
+-- Unverknüpfte Roster-Einträge (familie_id is null, noch kein Zugang) sind
+-- für Eltern beim Registrieren nötig, um per Name zu matchen — das läuft
+-- über die security-definer Funktion ek_registrierung_kandidaten(), nicht
+-- über eine offene Select-Policy auf rohe Zeilen.
+
+drop policy if exists "ek_zuordnung_select" on public.ek_zuordnung;
+create policy "ek_zuordnung_select"
+  on public.ek_zuordnung for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(kind_id)
+    or public.ek_is_kind_selbst(kind_id)
+    or public.ek_is_trainer_von(kind_id)
+  );
+
+drop policy if exists "ek_zuordnung_insert" on public.ek_zuordnung;
+create policy "ek_zuordnung_insert"
+  on public.ek_zuordnung for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_zuordnung_delete" on public.ek_zuordnung;
+create policy "ek_zuordnung_delete"
+  on public.ek_zuordnung for delete
+  to authenticated
+  using (public.ek_is_regionaltrainer());
+
+
+-- ============================================================================
+-- 5) ek_offene_registrierung — Eltern-Namensabgleich ohne Treffer
+-- ============================================================================
+
+create table if not exists public.ek_offene_registrierung (
+  id                    uuid primary key default gen_random_uuid(),
+  eltern_user_id        uuid not null references auth.users(id) on delete cascade,
+  eltern_name           text not null,
+  kind_name_eingegeben  text not null,
+  status                text not null default 'offen',
+  resolved_kind_id      uuid references public.ek_kind(id) on delete set null,
+  created_at            timestamptz not null default now(),
+  resolved_at           timestamptz,
+
+  constraint ek_offene_registrierung_status check (status in ('offen', 'bestaetigt', 'abgelehnt'))
+);
+
+comment on table public.ek_offene_registrierung is 'Registrierungen, bei denen der eingegebene Kindname zu keinem freien ek_kind-Eintrag passt — wartet auf manuelle Bestätigung durch die Regionaltrainer*in.';
+
+alter table public.ek_offene_registrierung enable row level security;
+
+drop policy if exists "ek_offene_registrierung_select" on public.ek_offene_registrierung;
+create policy "ek_offene_registrierung_select"
+  on public.ek_offene_registrierung for select
+  to authenticated
+  using (eltern_user_id = auth.uid() or public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_offene_registrierung_insert" on public.ek_offene_registrierung;
+create policy "ek_offene_registrierung_insert"
+  on public.ek_offene_registrierung for insert
+  to authenticated
+  with check (eltern_user_id = auth.uid());
+
+drop policy if exists "ek_offene_registrierung_update" on public.ek_offene_registrierung;
+create policy "ek_offene_registrierung_update"
+  on public.ek_offene_registrierung for update
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+create or replace function public.ek_offene_registrierung_bestaetigen(p_id uuid, p_kind_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_eltern_user_id uuid;
+begin
+  if not public.ek_is_regionaltrainer() then
+    raise exception 'Nur Regionaltrainer*innen können offene Registrierungen bestätigen.';
+  end if;
+
+  select eltern_user_id into v_eltern_user_id
+  from public.ek_offene_registrierung where id = p_id and status = 'offen';
+
+  if v_eltern_user_id is null then
+    raise exception 'Offene Registrierung % nicht gefunden oder bereits bearbeitet.', p_id;
+  end if;
+
+  update public.ek_kind
+  set familie_id = (select id from public.ek_familie where eltern_user_id = v_eltern_user_id)
+  where id = p_kind_id and familie_id is null;
+
+  if not found then
+    raise exception 'Kind % existiert nicht mehr oder ist bereits einer Familie zugeordnet.', p_kind_id;
+  end if;
+
+  update public.ek_offene_registrierung
+  set status = 'bestaetigt', resolved_kind_id = p_kind_id, resolved_at = now()
+  where id = p_id;
+end;
+$$;
+
+grant execute on function public.ek_offene_registrierung_bestaetigen(uuid, uuid) to authenticated;
+
+
+-- ============================================================================
+-- 6) ek_ankuendigung + Kommentare, ek_direktnachricht (Kommunikation.dc.html)
+-- ============================================================================
+
+create table if not exists public.ek_ankuendigung (
+  id                uuid primary key default gen_random_uuid(),
+  autor_trainer_id  uuid not null references public.ek_trainer(id) on delete cascade,
+  titel             text not null,
+  text              text not null,
+  created_at        timestamptz not null default now(),
+
+  constraint ek_ankuendigung_titel_len check (char_length(trim(titel)) between 1 and 200),
+  constraint ek_ankuendigung_text_len check (char_length(trim(text)) between 1 and 5000)
+);
+
+comment on table public.ek_ankuendigung is 'Ankündigungen der Regionaltrainer*in an alle Familien.';
+
+alter table public.ek_ankuendigung enable row level security;
+
+drop policy if exists "ek_ankuendigung_select" on public.ek_ankuendigung;
+create policy "ek_ankuendigung_select"
+  on public.ek_ankuendigung for select
+  to authenticated
+  using (true);
+-- Für alle Eltern/Kinder/Trainer*innen sichtbar — keine Kader-weite
+-- Ankündigung ist familienspezifisch.
+
+drop policy if exists "ek_ankuendigung_insert" on public.ek_ankuendigung;
+create policy "ek_ankuendigung_insert"
+  on public.ek_ankuendigung for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+create table if not exists public.ek_ankuendigung_kommentar (
+  id              uuid primary key default gen_random_uuid(),
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  familie_id      uuid not null references public.ek_familie(id) on delete cascade,
+  text            text not null,
+  created_at      timestamptz not null default now(),
+
+  constraint ek_ankuendigung_kommentar_len check (char_length(trim(text)) between 1 and 2000)
+);
+
+comment on table public.ek_ankuendigung_kommentar is 'Eltern-Kommentare unter einer Ankündigung.';
+
+alter table public.ek_ankuendigung_kommentar enable row level security;
+
+drop policy if exists "ek_ankuendigung_kommentar_select" on public.ek_ankuendigung_kommentar;
+create policy "ek_ankuendigung_kommentar_select"
+  on public.ek_ankuendigung_kommentar for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_ankuendigung_kommentar_insert" on public.ek_ankuendigung_kommentar;
+create policy "ek_ankuendigung_kommentar_insert"
+  on public.ek_ankuendigung_kommentar for insert
+  to authenticated
+  with check (
+    exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+  );
+
+create table if not exists public.ek_direktnachricht (
+  id            uuid primary key default gen_random_uuid(),
+  familie_id    uuid not null references public.ek_familie(id) on delete cascade,
+  trainer_id    uuid not null references public.ek_trainer(id) on delete cascade,
+  autor_user_id uuid not null references auth.users(id),
+  text          text not null,
+  created_at    timestamptz not null default now(),
+
+  constraint ek_direktnachricht_len check (char_length(trim(text)) between 1 and 2000)
+);
+
+comment on table public.ek_direktnachricht is 'Direktnachrichten-Thread zwischen einer Familie und der Regionaltrainer*in.';
+
+create index if not exists ek_direktnachricht_familie_idx on public.ek_direktnachricht (familie_id, created_at);
+
+alter table public.ek_direktnachricht enable row level security;
+
+drop policy if exists "ek_direktnachricht_select" on public.ek_direktnachricht;
+create policy "ek_direktnachricht_select"
+  on public.ek_direktnachricht for select
+  to authenticated
+  using (
+    exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+    or public.ek_is_regionaltrainer()
+  );
+
+drop policy if exists "ek_direktnachricht_insert" on public.ek_direktnachricht;
+create policy "ek_direktnachricht_insert"
+  on public.ek_direktnachricht for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and (
+      exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+      or public.ek_is_regionaltrainer()
+    )
+  );
+
+
+-- ============================================================================
+-- 7) ek_dokument + Lese-Quittungen (Dokumente.dc.html)
+-- ============================================================================
+-- Die eigentliche Datei liegt im Supabase-Storage-Bucket "ek-dokumente"
+-- (im Dashboard einmalig anlegen, privat/nicht-öffentlich); diese Tabelle
+-- hält nur die Metadaten + den Storage-Pfad.
+
+create table if not exists public.ek_dokument (
+  id                uuid primary key default gen_random_uuid(),
+  titel             text not null,
+  kategorie         text not null,
+  dateipfad         text not null,
+  dateityp          text,
+  dateigroesse_kb   integer,
+  hochgeladen_von   uuid not null references public.ek_trainer(id),
+  created_at        timestamptz not null default now(),
+
+  constraint ek_dokument_titel_len check (char_length(trim(titel)) between 1 and 200),
+  constraint ek_dokument_kategorie check (kategorie in ('anmeldung', 'info', 'einverstaendnis'))
+);
+
+comment on table public.ek_dokument is 'Dokumente der Regionaltrainer*in (Ausschreibungen, Infos, Einverständniserklärungen). Datei selbst im Storage-Bucket ek-dokumente.';
+
+alter table public.ek_dokument enable row level security;
+
+drop policy if exists "ek_dokument_select" on public.ek_dokument;
+create policy "ek_dokument_select"
+  on public.ek_dokument for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_dokument_insert" on public.ek_dokument;
+create policy "ek_dokument_insert"
+  on public.ek_dokument for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_dokument_delete" on public.ek_dokument;
+create policy "ek_dokument_delete"
+  on public.ek_dokument for delete
+  to authenticated
+  using (public.ek_is_regionaltrainer());
+
+create table if not exists public.ek_dokument_gelesen (
+  dokument_id uuid not null references public.ek_dokument(id) on delete cascade,
+  familie_id  uuid not null references public.ek_familie(id) on delete cascade,
+  gelesen_am  timestamptz not null default now(),
+
+  primary key (dokument_id, familie_id)
+);
+
+comment on table public.ek_dokument_gelesen is 'Lese-Quittungen je Familie, für "Gelesen von X/Y Eltern".';
+
+alter table public.ek_dokument_gelesen enable row level security;
+
+drop policy if exists "ek_dokument_gelesen_select" on public.ek_dokument_gelesen;
+create policy "ek_dokument_gelesen_select"
+  on public.ek_dokument_gelesen for select
+  to authenticated
+  using (true);
+-- Die Zahl "gelesen von X/Y" ist für alle Eltern sichtbar (wie im Mockup);
+-- einzelne Familiennamen werden auf der Oberfläche bewusst nicht angezeigt.
+
+drop policy if exists "ek_dokument_gelesen_insert" on public.ek_dokument_gelesen;
+create policy "ek_dokument_gelesen_insert"
+  on public.ek_dokument_gelesen for insert
+  to authenticated
+  with check (
+    exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+  );
+
+
+-- ============================================================================
+-- 8) ek_termin + RSVP (Termine.dc.html)
+-- ============================================================================
+
+create table if not exists public.ek_termin (
+  id              uuid primary key default gen_random_uuid(),
+  titel           text not null,
+  typ             text not null,
+  datum           date not null,
+  uhrzeit         text,
+  ort             text,
+  fuer_kind_id    uuid references public.ek_kind(id) on delete cascade,
+  anmeldelink     text,
+  rsvp_relevant   boolean not null default false,
+  erstellt_von    uuid not null references public.ek_trainer(id),
+  created_at      timestamptz not null default now(),
+
+  constraint ek_termin_titel_len check (char_length(trim(titel)) between 1 and 200),
+  constraint ek_termin_typ check (typ in ('training', 'wettkampf', 'frist'))
+);
+
+comment on table public.ek_termin is 'Termine (Training/Wettkampf/Frist). fuer_kind_id null = Kader-weit, sonst für ein einzelnes Kind.';
+
+create index if not exists ek_termin_datum_idx on public.ek_termin (datum);
+
+alter table public.ek_termin enable row level security;
+
+drop policy if exists "ek_termin_select" on public.ek_termin;
+create policy "ek_termin_select"
+  on public.ek_termin for select
+  to authenticated
+  using (true);
+-- Kader-weite Termine für alle sichtbar; auf ein Kind bezogene Termine
+-- zeigt die Oberfläche nur in dessen Trainingsplan-Kontext an — kein
+-- RLS-Ausschluss nötig, da die Terminliste ohnehin kein privates Detail
+-- jenseits des Kindnamens enthält (gleiche Kader-Gruppe).
+
+drop policy if exists "ek_termin_insert" on public.ek_termin;
+create policy "ek_termin_insert"
+  on public.ek_termin for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_termin_update" on public.ek_termin;
+create policy "ek_termin_update"
+  on public.ek_termin for update
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_termin_delete" on public.ek_termin;
+create policy "ek_termin_delete"
+  on public.ek_termin for delete
+  to authenticated
+  using (public.ek_is_regionaltrainer());
+
+create table if not exists public.ek_termin_rsvp (
+  termin_id uuid not null references public.ek_termin(id) on delete cascade,
+  kind_id   uuid not null references public.ek_kind(id) on delete cascade,
+  status    text not null,
+  updated_at timestamptz not null default now(),
+
+  primary key (termin_id, kind_id),
+  constraint ek_termin_rsvp_status check (status in ('zugesagt', 'abgesagt'))
+);
+
+comment on table public.ek_termin_rsvp is 'Zu-/Absage je Kind. Fehlende Zeile = noch keine Rückmeldung (Toggle-off löscht die Zeile).';
+
+alter table public.ek_termin_rsvp enable row level security;
+
+drop policy if exists "ek_termin_rsvp_select" on public.ek_termin_rsvp;
+create policy "ek_termin_rsvp_select"
+  on public.ek_termin_rsvp for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(kind_id)
+    or public.ek_is_kind_selbst(kind_id)
+    or public.ek_is_trainer_von(kind_id)
+  );
+
+drop policy if exists "ek_termin_rsvp_write" on public.ek_termin_rsvp;
+create policy "ek_termin_rsvp_write"
+  on public.ek_termin_rsvp for all
+  to authenticated
+  using (public.ek_is_eltern_von(kind_id) or public.ek_is_kind_selbst(kind_id))
+  with check (public.ek_is_eltern_von(kind_id) or public.ek_is_kind_selbst(kind_id));
+
+
+-- ============================================================================
+-- 9) ek_trainingsplan + ek_trainingstag (Trainingsplan.dc.html)
+-- ============================================================================
+
+create table if not exists public.ek_trainingsplan (
+  id                  uuid primary key default gen_random_uuid(),
+  kind_id             uuid not null references public.ek_kind(id) on delete cascade,
+  name                text not null,
+  phase_text          text,
+  erstellt_von        uuid not null references public.ek_trainer(id),
+  created_at          timestamptz not null default now(),
+
+  constraint ek_trainingsplan_name_len check (char_length(trim(name)) between 1 and 200)
+);
+
+comment on table public.ek_trainingsplan is 'Ein aktueller Trainingsplan je Kind (Name + Phasen-Text, z.B. "Phase: Maximalkraft (Woche 3 von 6)").';
+
+create index if not exists ek_trainingsplan_kind_idx on public.ek_trainingsplan (kind_id);
+
+alter table public.ek_trainingsplan enable row level security;
+
+drop policy if exists "ek_trainingsplan_select" on public.ek_trainingsplan;
+create policy "ek_trainingsplan_select"
+  on public.ek_trainingsplan for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(kind_id)
+    or public.ek_is_kind_selbst(kind_id)
+    or public.ek_is_trainer_von(kind_id)
+  );
+
+drop policy if exists "ek_trainingsplan_write" on public.ek_trainingsplan;
+create policy "ek_trainingsplan_write"
+  on public.ek_trainingsplan for all
+  to authenticated
+  using (public.ek_is_trainer_von(kind_id))
+  with check (public.ek_is_trainer_von(kind_id));
+
+create table if not exists public.ek_trainingstag (
+  id              uuid primary key default gen_random_uuid(),
+  trainingsplan_id uuid not null references public.ek_trainingsplan(id) on delete cascade,
+  wochentag       text not null,
+  datum           date not null,
+  titel           text not null,
+  dauer_text      text,
+  ist_ruhetag     boolean not null default false,
+  fokus           text,
+  hinweis         text,
+
+  constraint ek_trainingstag_titel_len check (char_length(trim(titel)) between 1 and 200)
+);
+
+comment on table public.ek_trainingstag is 'Die 7 Tageskarten eines Trainingsplans (Fokus + Trainerhinweis, aufklappbar).';
+
+create index if not exists ek_trainingstag_plan_idx on public.ek_trainingstag (trainingsplan_id, datum);
+
+alter table public.ek_trainingstag enable row level security;
+
+drop policy if exists "ek_trainingstag_select" on public.ek_trainingstag;
+create policy "ek_trainingstag_select"
+  on public.ek_trainingstag for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.ek_trainingsplan p
+      where p.id = ek_trainingstag.trainingsplan_id
+        and (public.ek_is_eltern_von(p.kind_id) or public.ek_is_kind_selbst(p.kind_id) or public.ek_is_trainer_von(p.kind_id))
+    )
+  );
+
+drop policy if exists "ek_trainingstag_write" on public.ek_trainingstag;
+create policy "ek_trainingstag_write"
+  on public.ek_trainingstag for all
+  to authenticated
+  using (
+    exists (select 1 from public.ek_trainingsplan p where p.id = ek_trainingstag.trainingsplan_id and public.ek_is_trainer_von(p.kind_id))
+  )
+  with check (
+    exists (select 1 from public.ek_trainingsplan p where p.id = ek_trainingstag.trainingsplan_id and public.ek_is_trainer_von(p.kind_id))
+  );
+
+
+-- ============================================================================
+-- 10) ek_beitrag + Kommentare — Austausch Kind <-> Trainer*in
+--     (Beitragsdashboard.dc.html), Eltern sehen nur lesend mit.
+-- ============================================================================
+
+create table if not exists public.ek_beitrag (
+  id                    uuid primary key default gen_random_uuid(),
+  kind_id               uuid not null references public.ek_kind(id) on delete cascade,
+  autor_user_id         uuid not null references auth.users(id),
+  titel                 text,
+  text                  text not null,
+  bezug_trainingstag_id uuid references public.ek_trainingstag(id) on delete set null,
+  intensitaet_rating    int,
+  angepinnt             boolean not null default false,
+  created_at            timestamptz not null default now(),
+
+  constraint ek_beitrag_text_len check (char_length(trim(text)) between 1 and 5000),
+  constraint ek_beitrag_intensitaet_range check (intensitaet_rating is null or intensitaet_rating between 1 and 5)
+);
+
+comment on table public.ek_beitrag is 'Beiträge im Austausch zwischen einem Kind und seiner/seinen Trainer*in(nen). autor_user_id ist entweder ek_kind.auth_user_id oder ek_trainer.user_id — Eltern können nicht selbst posten (nur lesen).';
+
+create index if not exists ek_beitrag_kind_idx on public.ek_beitrag (kind_id, created_at desc);
+
+alter table public.ek_beitrag enable row level security;
+
+drop policy if exists "ek_beitrag_select" on public.ek_beitrag;
+create policy "ek_beitrag_select"
+  on public.ek_beitrag for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(kind_id)
+    or public.ek_is_kind_selbst(kind_id)
+    or public.ek_is_trainer_von(kind_id)
+  );
+
+drop policy if exists "ek_beitrag_insert" on public.ek_beitrag;
+create policy "ek_beitrag_insert"
+  on public.ek_beitrag for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and (public.ek_is_kind_selbst(kind_id) or public.ek_is_trainer_von(kind_id))
+  );
+-- Eltern sind absichtlich NICHT in der insert-Policy: sie dürfen den
+-- Austausch nur lesen, schreiben können nur das Kind selbst und die
+-- zugeordnete(n) Trainer*in(nen) bzw. die Regionaltrainer*in.
+
+create table if not exists public.ek_beitrag_kommentar (
+  id          uuid primary key default gen_random_uuid(),
+  beitrag_id  uuid not null references public.ek_beitrag(id) on delete cascade,
+  autor_user_id uuid not null references auth.users(id),
+  text        text not null,
+  created_at  timestamptz not null default now(),
+
+  constraint ek_beitrag_kommentar_len check (char_length(trim(text)) between 1 and 2000)
+);
+
+comment on table public.ek_beitrag_kommentar is 'Antworten unter einem Beitrag, gleiche Schreibrechte wie ek_beitrag (Kind + Trainer*in, nicht Eltern).';
+
+create index if not exists ek_beitrag_kommentar_beitrag_idx on public.ek_beitrag_kommentar (beitrag_id, created_at);
+
+alter table public.ek_beitrag_kommentar enable row level security;
+
+drop policy if exists "ek_beitrag_kommentar_select" on public.ek_beitrag_kommentar;
+create policy "ek_beitrag_kommentar_select"
+  on public.ek_beitrag_kommentar for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.ek_beitrag b
+      where b.id = ek_beitrag_kommentar.beitrag_id
+        and (public.ek_is_eltern_von(b.kind_id) or public.ek_is_kind_selbst(b.kind_id) or public.ek_is_trainer_von(b.kind_id))
+    )
+  );
+
+drop policy if exists "ek_beitrag_kommentar_insert" on public.ek_beitrag_kommentar;
+create policy "ek_beitrag_kommentar_insert"
+  on public.ek_beitrag_kommentar for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and exists (
+      select 1 from public.ek_beitrag b
+      where b.id = ek_beitrag_kommentar.beitrag_id
+        and (public.ek_is_kind_selbst(b.kind_id) or public.ek_is_trainer_von(b.kind_id))
+    )
+  );
+
+
+-- ============================================================================
+-- Nach dem Ausführen prüfen (im Dashboard):
+-- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
+-- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
+-- Erste Regionaltrainer*in: zuerst ganz normal über sachsen-kader/login.html
+-- als Trainer*in registrieren, dann im SQL Editor das Update aus Abschnitt 1
+-- ausführen (ist_regionaltrainer = true).
+-- ============================================================================

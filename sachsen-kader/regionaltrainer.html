@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainer-Dashboard — Sachsen-Kader</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .navlink2 { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; font-weight: 500; color: #114A7A; }
+  .navlink2.active { background: #DEE4EC; font-weight: 600; }
+  .statgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 760px) { .statgrid { grid-template-columns: 1fr; } .rt-body { flex-direction: column; } .rt-sidebar { min-width: 0 !important; } }
+  .rt-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+  .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
+  .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .chip-x { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; font-weight: 700; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="rt-body" id="content" hidden>
+
+    <div class="rt-sidebar">
+      <div class="card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">
+        <span style="font-size:15px;font-weight:600">DAV Landesverband Sachsen</span>
+        <span style="font-size:13px;color:#407397" id="kaderCountLabel">– Athlet*innen im Kader</span>
+      </div>
+      <nav style="display:flex;flex-direction:column;gap:4px">
+        <a href="regionaltrainer.html" class="navlink2 active">Übersicht</a>
+        <a href="trainingsplan-bearbeiten.html" class="navlink2">Trainingsplan bearbeiten</a>
+        <a href="dokumente.html" class="navlink2">Dokumente (Eltern-Ansicht ↗)</a>
+        <a href="termine.html" class="navlink2">Termine (Eltern-Ansicht ↗)</a>
+        <a href="kommunikation.html" class="navlink2">Kommunikation (Eltern-Ansicht ↗)</a>
+      </nav>
+      <div class="card" id="nichtRegioHinweis" hidden style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
+        Du siehst dieses Dashboard eingeschränkt auf deine eigenen Athlet*innen – Dokumente, Kader-weite Termine, Ankündigungen und Registrierungen verwaltet die Regionaltrainerin.
+      </div>
+    </div>
+
+    <div class="rt-main">
+
+      <div>
+        <h1 style="font-size:28px">Trainer-Dashboard</h1>
+        <p style="margin:6px 0 0;font-size:15px;color:#407397">Dokumente, Termine und Ankündigungen für den Kader verwalten.</p>
+      </div>
+
+      <div class="statgrid">
+        <div class="card" style="display:flex;flex-direction:column;gap:6px">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#F3E8CF;color:#9C6B1F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
+          <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Athlet*innen</span>
+          <span style="font-size:20px;font-weight:600" id="statAthleten">–</span>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:6px">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#F0DDD6;color:#A85D49"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+          <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">RSVPs nächste Sichtung</span>
+          <span style="font-size:16px;font-weight:600" id="statRsvp">–</span>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:6px">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#E6E1F2;color:#5B4B8A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M4 5h16v12H9l-4 4z"/></svg></span>
+          <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Elternfragen (7 Tage)</span>
+          <span style="font-size:20px;font-weight:600" id="statFragen">–</span>
+        </div>
+      </div>
+
+      <div class="card" id="dokCard" style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <h3 style="font-size:17px">Dokumente verwalten</h3>
+          <button class="btn-ghost" id="dokToggle" style="border-color:#9C6B1F;color:#9C6B1F">+ Neues Dokument</button>
+        </div>
+        <div class="card" id="dokForm" hidden style="background:#F3E8CF;display:flex;flex-direction:column;gap:14px;box-shadow:none;border:none">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+            <div class="field"><label>Titel</label><input class="input" id="dTitel" placeholder="z. B. Ausschreibung Sichtung 2027"></div>
+            <div class="field"><label>Kategorie</label>
+              <select class="input" id="dKategorie">
+                <option value="anmeldung">Ausschreibung &amp; Anmeldung</option>
+                <option value="info">Allgemeine Info</option>
+                <option value="einverstaendnis">Einverständnis</option>
+              </select>
+            </div>
+            <div class="field"><label>Datei</label><input class="input" id="dDatei" type="file"></div>
+          </div>
+          <div id="dokFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+          <button class="btn" id="dokVeroeffentlichen" style="background:#9C6B1F;align-self:flex-start">Dokument veröffentlichen</button>
+        </div>
+        <div id="dokListe" style="display:flex;flex-direction:column;gap:2px"></div>
+        <div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:14px;display:flex;flex-direction:column;gap:10px">
+          <h4 style="font-size:14px;margin:0">Kategorien (Eltern-Filter)</h4>
+          <p style="margin:0;font-size:12px;color:#407397">Fest vorgegeben (keine eigene Verwaltung) – erscheinen so als Filter auf der Dokumente-Seite der Eltern.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="pill" style="background:#F3E8CF;color:#9C6B1F">Ausschreibung &amp; Anmeldung</span>
+            <span class="pill" style="background:#F3E8CF;color:#9C6B1F">Allgemeine Info</span>
+            <span class="pill" style="background:#F3E8CF;color:#9C6B1F">Einverständnis</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="terminCard" style="display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <h3 style="font-size:17px">Kader-weite Termine</h3>
+          <button class="btn-ghost" id="terminToggle" style="border-color:#A85D49;color:#A85D49">+ Neuer Kader-Termin</button>
+        </div>
+        <p style="margin:0;font-size:13px;color:#407397">Für Sichtungen, Wettkämpfe und Fristen – sichtbar für alle Eltern unter „Termine".</p>
+        <div class="card" id="terminForm" hidden style="background:#F0DDD6;display:flex;flex-direction:column;gap:14px;box-shadow:none;border:none">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+            <div class="field"><label>Titel</label><input class="input" id="tTitel" placeholder="z. B. Landeskader-Wettkampf"></div>
+            <div class="field"><label>Art</label>
+              <select class="input" id="tTyp"><option value="wettkampf">Wettkampf</option><option value="training">Training</option><option value="frist">Frist</option></select>
+            </div>
+            <div class="field"><label>Datum</label><input class="input" id="tDatum" type="date"></div>
+            <div class="field"><label>Uhrzeit (von – bis)</label><input class="input" id="tUhrzeit" placeholder="z. B. 09:00–16:00"></div>
+            <div class="field"><label>Ort</label><input class="input" id="tOrt" placeholder="z. B. Landesleistungszentrum Chemnitz"></div>
+            <div class="field"><label>Für wen</label><select class="input" id="tFuerWen"><option value="">Gesamter Kader</option></select></div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+            <input type="checkbox" id="tRsvp"> RSVP (Zu-/Absage) von den Eltern einholen
+          </label>
+          <input class="input" id="tAnmeldelink" placeholder="Externer Anmeldelink (optional), z. B. https://…">
+          <div id="terminFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+          <button class="btn" id="terminVeroeffentlichen" style="background:#A85D49;align-self:flex-start">Termin veröffentlichen</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:16px">
+        <h3 style="font-size:17px">Trainer-Zuordnung verwalten</h3>
+        <p style="margin:0;font-size:13px;color:#407397">Welche Trainerin bzw. welcher Trainer ist für welche Athletin zuständig – eine Athletin kann mehrere Trainer*innen haben.</p>
+        <div id="zuordnungListe" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+
+      <div class="card" id="regCard" style="display:flex;flex-direction:column;gap:16px">
+        <h3 style="font-size:17px">Eltern-Registrierungslink</h3>
+        <p style="margin:0;font-size:13px;color:#407397">Ein einziger Link für den gesamten Kader. Eltern wählen beim Registrieren ihr Kind aus einer Liste – passt der Name, wird der Account automatisch zugeordnet, sonst landet die Anmeldung unten zur Bestätigung.</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input class="input" id="regLink" readonly style="flex:1;min-width:240px;font-size:13px;color:#407397">
+          <button class="btn-ghost" id="regKopieren" style="border-color:#8C4060;color:#8C4060">Kopieren</button>
+        </div>
+        <div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:14px;display:flex;flex-direction:column;gap:10px">
+          <h4 style="font-size:14px;margin:0">Offene Registrierungen zur Bestätigung</h4>
+          <div id="offeneRegListe" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </div>
+
+      <div class="card" id="einheitCard" style="display:flex;flex-direction:column;gap:14px">
+        <h3 style="font-size:17px">Trainingseinheit anlegen</h3>
+        <p style="margin:0;font-size:13px;color:#407397">Erscheint sofort im Trainingsplan der Athletin/des Athleten und bei den Eltern unter „Trainingsplan".</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end">
+          <div class="field"><label>Athlet*in</label><select class="input" id="eAthlet"></select></div>
+          <div class="field"><label>Datum</label><input class="input" id="eDatum" type="date"></div>
+          <div class="field"><label>Dauer / Uhrzeit</label><input class="input" id="eDauer" placeholder="16:30–18:00"></div>
+          <div class="field"><label>Titel</label>
+            <select class="input" id="eTitel"><option>Krafttraining</option><option>Ausdauertraining</option><option>Techniktraining</option><option>Beweglichkeit</option><option>Ruhetag</option></select>
+          </div>
+          <button class="btn" id="eAnlegen" style="background:#2F6A54">Einheit anlegen</button>
+        </div>
+        <div id="einheitFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;background:#DCEEF0;border:none;box-shadow:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1F6E7A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <p style="margin:0;font-size:14px;color:#1F6E7A">Den vollständigen Trainingsplan (Wochen, Phasen, Fokus &amp; Hinweise pro Tag) bearbeitest du unter <a href="trainingsplan-bearbeiten.html" style="font-weight:600;color:#1F6E7A">„Trainingsplan bearbeiten" →</a>. Was du dort oder hier anlegst, ist derselbe Datensatz.</p>
+      </div>
+
+      <div class="card" id="ankuendigungCard" style="display:flex;flex-direction:column;gap:14px">
+        <h3 style="font-size:17px">Neue Ankündigung an alle Eltern</h3>
+        <div class="field"><label>Titel</label><input class="input" id="aTitel" placeholder="z. B. Änderung Trainingszeiten"></div>
+        <div class="field"><label>Text</label><input class="input" id="aText" placeholder="Nachricht an alle Kader-Eltern"></div>
+        <div id="aFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+        <button class="btn" id="aVeroeffentlichen" style="background:#5B4B8A;align-self:flex-start">Ankündigung veröffentlichen</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  function toggle(btnId, panelId, offLabel, onLabel) {
+    const btn = document.getElementById(btnId);
+    const panel = document.getElementById(panelId);
+    btn.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      btn.textContent = panel.hidden ? offLabel : onLabel;
+    });
+  }
+
+  (async function () {
+    const ctx = await window.ekShell.requireTrainer('login.html');
+    if (!ctx) return;
+    const { client, session, trainer } = ctx;
+    const istRegio = !!trainer.ist_regionaltrainer;
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+
+    document.getElementById('nichtRegioHinweis').hidden = istRegio;
+    ['dokCard', 'terminCard', 'regCard', 'ankuendigungCard'].forEach((id) => { document.getElementById(id).hidden = !istRegio; });
+
+    document.getElementById('regLink').value = location.origin + '/sachsen-kader/registrieren.html';
+    document.getElementById('regKopieren').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('regLink').value); document.getElementById('regKopieren').textContent = 'Kopiert ✓'; }
+      catch (e) { /* Zwischenablage evtl. ohne Berechtigung, kein Absturz nötig */ }
+    });
+
+    // Athlet*innen laden: Regio sieht den gesamten Kader, zugeordnete
+    // Trainer*innen nur ihre eigenen.
+    let athleten;
+    if (istRegio) {
+      const { data } = await client.from('ek_kind').select('id, vorname, nachname, familie_id').order('vorname');
+      athleten = data || [];
+    } else {
+      const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname, familie_id)').eq('trainer_id', trainer.id);
+      athleten = (data || []).map((z) => z.ek_kind).filter(Boolean);
+    }
+    document.getElementById('kaderCountLabel').textContent = athleten.length + ' Athlet*in' + (athleten.length === 1 ? '' : 'nen') + ' im Kader';
+    document.getElementById('statAthleten').textContent = String(athleten.length);
+
+    document.getElementById('eAthlet').innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('') || '<option value="">Keine Athlet*innen</option>';
+    document.getElementById('tFuerWen').innerHTML = '<option value="">Gesamter Kader</option>' + athleten.map((a) => '<option value="' + a.id + '">Nur ' + a.vorname + ' ' + a.nachname + '</option>').join('');
+
+    // Stat: RSVPs für die nächste Kader-weite Sichtung/Wettkampf mit RSVP.
+    (async () => {
+      const heute = new Date().toISOString().slice(0, 10);
+      const { data: naechster } = await client.from('ek_termin').select('id, titel').is('fuer_kind_id', null).eq('rsvp_relevant', true).gte('datum', heute).order('datum').limit(1).maybeSingle();
+      if (!naechster) { document.getElementById('statRsvp').textContent = '–'; return; }
+      const { data: rsvps } = await client.from('ek_termin_rsvp').select('kind_id, status').eq('termin_id', naechster.id);
+      const relevante = istRegio ? (rsvps || []) : (rsvps || []).filter((r) => athleten.some((a) => a.id === r.kind_id));
+      const zugesagt = relevante.filter((r) => r.status === 'zugesagt').length;
+      const abgesagt = relevante.filter((r) => r.status === 'abgesagt').length;
+      const offen = Math.max(0, athleten.length - zugesagt - abgesagt);
+      document.getElementById('statRsvp').textContent = zugesagt + ' Zusagen · ' + abgesagt + ' Absagen · ' + offen + ' offen';
+    })();
+
+    // Stat: neue Elternfragen (Direktnachrichten an die Regionaltrainerin) —
+    // nur für die Regionaltrainerin relevant (Direktnachricht läuft nur
+    // Eltern <-> Regionaltrainerin, siehe schema-eltern-kader.sql Abschnitt 6).
+    if (istRegio) {
+      (async () => {
+        const vorEinerWoche = new Date(Date.now() - 7 * 86400000).toISOString();
+        const { data: nachrichten } = await client.from('ek_direktnachricht').select('autor_user_id').gte('created_at', vorEinerWoche);
+        const vonEltern = (nachrichten || []).filter((n) => n.autor_user_id !== session.user.id).length;
+        document.getElementById('statFragen').textContent = String(vonEltern);
+      })();
+    } else {
+      document.getElementById('statFragen').textContent = '–';
+    }
+
+    // --- Dokumente verwalten (nur Regio) ---
+    if (istRegio) {
+      toggle('dokToggle', 'dokForm', '+ Neues Dokument', 'Formular schließen');
+      const KATEGORIE_LABEL = { anmeldung: 'Ausschreibung & Anmeldung', info: 'Allgemeine Info', einverstaendnis: 'Einverständnis' };
+
+      async function ladeDokumente() {
+        const { data: dokumente } = await client.from('ek_dokument').select('id, titel, kategorie, created_at').order('created_at', { ascending: false });
+        const { data: familien } = await client.from('ek_familie').select('id');
+        const gesamtFamilien = (familien || []).length;
+        const liste = dokumente || [];
+        const gelesenCounts = {};
+        if (liste.length) {
+          const { data: gelesen } = await client.from('ek_dokument_gelesen').select('dokument_id').in('dokument_id', liste.map((d) => d.id));
+          (gelesen || []).forEach((g) => { gelesenCounts[g.dokument_id] = (gelesenCounts[g.dokument_id] || 0) + 1; });
+        }
+        const neuGrenze = Date.now() - 7 * 86400000;
+        document.getElementById('dokListe').innerHTML = liste.map((d) => {
+          const istNeu = new Date(d.created_at).getTime() > neuGrenze;
+          return '<div style="display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(17,74,122,0.20);flex-wrap:wrap">' +
+            '<span style="flex:1;font-size:14px;font-weight:600">' + d.titel + '</span>' +
+            '<span style="font-size:12px;color:#407397">' + new Date(d.created_at).toLocaleDateString('de-DE') + '</span>' +
+            (istNeu ? '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">Neu</span>' : '<span style="font-size:12px;color:#407397">Gelesen von ' + (gelesenCounts[d.id] || 0) + '/' + gesamtFamilien + ' Eltern</span>') +
+          '</div>';
+        }).join('') || '<p style="font-size:13px;color:#407397">Noch keine Dokumente veröffentlicht.</p>';
+      }
+
+      document.getElementById('dokVeroeffentlichen').addEventListener('click', async () => {
+        const fehlerEl = document.getElementById('dokFehler');
+        fehlerEl.style.display = 'none';
+        const titel = document.getElementById('dTitel').value.trim();
+        const kategorie = document.getElementById('dKategorie').value;
+        const datei = document.getElementById('dDatei').files[0];
+        if (!titel || !datei) { fehlerEl.textContent = 'Titel und Datei sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const btn = document.getElementById('dokVeroeffentlichen');
+        btn.disabled = true;
+        const pfad = crypto.randomUUID() + '-' + datei.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const { error: uploadError } = await client.storage.from('ek-dokumente').upload(pfad, datei);
+        if (uploadError) {
+          fehlerEl.textContent = 'Upload fehlgeschlagen: ' + uploadError.message;
+          fehlerEl.style.display = 'block';
+          btn.disabled = false;
+          return;
+        }
+        const { error: insertError } = await client.from('ek_dokument').insert({
+          titel, kategorie, dateipfad: pfad, dateityp: datei.type || null, dateigroesse_kb: Math.round(datei.size / 1024),
+          hochgeladen_von: trainer.id,
+        });
+        btn.disabled = false;
+        if (insertError) { fehlerEl.textContent = 'Konnte Dokument nicht speichern: ' + insertError.message; fehlerEl.style.display = 'block'; return; }
+        document.getElementById('dTitel').value = '';
+        document.getElementById('dDatei').value = '';
+        document.getElementById('dokForm').hidden = true;
+        document.getElementById('dokToggle').textContent = '+ Neues Dokument';
+        await ladeDokumente();
+      });
+
+      await ladeDokumente();
+    }
+
+    // --- Kader-weite Termine (nur Regio) ---
+    if (istRegio) {
+      toggle('terminToggle', 'terminForm', '+ Neuer Kader-Termin', 'Formular schließen');
+      document.getElementById('terminVeroeffentlichen').addEventListener('click', async () => {
+        const fehlerEl = document.getElementById('terminFehler');
+        fehlerEl.style.display = 'none';
+        const titel = document.getElementById('tTitel').value.trim();
+        const datum = document.getElementById('tDatum').value;
+        if (!titel || !datum) { fehlerEl.textContent = 'Titel und Datum sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const zeile = {
+          titel, typ: document.getElementById('tTyp').value, datum,
+          uhrzeit: document.getElementById('tUhrzeit').value.trim() || null,
+          ort: document.getElementById('tOrt').value.trim() || null,
+          fuer_kind_id: document.getElementById('tFuerWen').value || null,
+          rsvp_relevant: document.getElementById('tRsvp').checked,
+          anmeldelink: document.getElementById('tAnmeldelink').value.trim() || null,
+          erstellt_von: trainer.id,
+        };
+        const { error } = await client.from('ek_termin').insert(zeile);
+        if (error) { fehlerEl.textContent = 'Konnte Termin nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
+        ['tTitel', 'tUhrzeit', 'tOrt', 'tAnmeldelink'].forEach((id) => { document.getElementById(id).value = ''; });
+        document.getElementById('tRsvp').checked = false;
+        document.getElementById('terminForm').hidden = true;
+        document.getElementById('terminToggle').textContent = '+ Neuer Kader-Termin';
+      });
+    }
+
+    // --- Trainer-Zuordnung verwalten ---
+    let alleTrainer = [];
+    {
+      const { data } = await client.from('ek_trainer').select('id, vorname, nachname').order('vorname');
+      alleTrainer = data || [];
+    }
+    async function renderZuordnungen() {
+      const { data: zuordnungen } = await client.from('ek_zuordnung').select('id, kind_id, trainer_id, ek_trainer(vorname, nachname)').in('kind_id', athleten.map((a) => a.id));
+      document.getElementById('zuordnungListe').innerHTML = athleten.map((a) => {
+        const eigene = (zuordnungen || []).filter((z) => z.kind_id === a.id);
+        const zugewieseneIds = eigene.map((z) => z.trainer_id);
+        const verfuegbar = alleTrainer.filter((t) => !zugewieseneIds.includes(t.id));
+        return '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:14px;display:flex;flex-direction:column;gap:10px">' +
+          '<span style="font-weight:600;font-size:14px">' + a.vorname + ' ' + a.nachname + '</span>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            eigene.map((z) => '<span class="pill" style="background:#DCEEF0;color:#1F6E7A;gap:8px">' + z.ek_trainer.vorname + ' ' + z.ek_trainer.nachname +
+              (istRegio ? ' <button class="chip-x" style="color:#1F6E7A" data-entfernen="' + z.id + '">×</button>' : '') + '</span>').join('') +
+            (!eigene.length ? '<span style="font-size:13px;color:#407397">Noch keine Trainer*in zugeordnet</span>' : '') +
+          '</div>' +
+          (istRegio ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<select class="input" style="max-width:220px" data-trainer-auswahl="' + a.id + '">' + verfuegbar.map((t) => '<option value="' + t.id + '">' + t.vorname + ' ' + t.nachname + '</option>').join('') + '</select>' +
+            '<button class="btn-ghost" style="border-color:#1F6E7A;color:#1F6E7A" data-zuweisen="' + a.id + '">+ Zuweisen</button>' +
+          '</div>' : '') +
+        '</div>';
+      }).join('') || '<p style="font-size:13px;color:#407397">Keine Athlet*innen.</p>';
+
+      document.querySelectorAll('[data-entfernen]').forEach((btn) => btn.addEventListener('click', async () => {
+        await client.from('ek_zuordnung').delete().eq('id', btn.dataset.entfernen);
+        await renderZuordnungen();
+      }));
+      document.querySelectorAll('[data-zuweisen]').forEach((btn) => btn.addEventListener('click', async () => {
+        const kindId = btn.dataset.zuweisen;
+        const select = document.querySelector('[data-trainer-auswahl="' + kindId + '"]');
+        if (!select || !select.value) return;
+        const { error } = await client.from('ek_zuordnung').insert({ kind_id: kindId, trainer_id: select.value });
+        if (error) { alert('Konnte Zuordnung nicht speichern: ' + error.message); return; }
+        await renderZuordnungen();
+      }));
+    }
+    await renderZuordnungen();
+
+    // --- Offene Registrierungen (nur Regio) ---
+    if (istRegio) {
+      async function renderOffeneRegistrierungen() {
+        const { data: offene } = await client.from('ek_offene_registrierung').select('id, eltern_name, kind_name_eingegeben, eltern_user_id').eq('status', 'offen').order('created_at');
+        const { data: unverknuepft } = await client.from('ek_kind').select('id, vorname, nachname').is('familie_id', null).order('vorname');
+        document.getElementById('offeneRegListe').innerHTML = (offene || []).map((reg) =>
+          '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
+            '<span style="flex:1;min-width:200px;font-size:13px"><strong>' + reg.eltern_name + '</strong> · Kind: ' + reg.kind_name_eingegeben + '</span>' +
+            '<select class="input" style="max-width:240px" data-reg-auswahl="' + reg.id + '">' +
+              (unverknuepft || []).map((k) => '<option value="' + k.id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('') +
+              '<option value="__neu__">+ Neues Kind: ' + reg.kind_name_eingegeben + '</option>' +
+            '</select>' +
+            '<button class="btn-ghost" style="border-color:#2F6A54;color:#2F6A54" data-reg-bestaetigen="' + reg.id + '">Bestätigen</button>' +
+          '</div>'
+        ).join('') || '<p style="font-size:13px;color:#407397">Keine offenen Registrierungen.</p>';
+
+        document.querySelectorAll('[data-reg-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
+          const regId = btn.dataset.regBestaetigen;
+          const reg = (offene || []).find((r) => r.id === regId);
+          const auswahl = document.querySelector('[data-reg-auswahl="' + regId + '"]').value;
+          btn.disabled = true;
+          if (auswahl === '__neu__') {
+            const teile = reg.kind_name_eingegeben.trim().split(/\s+/);
+            const vorname = teile[0];
+            const nachname = teile.slice(1).join(' ') || teile[0];
+            const { data: familie } = await client.from('ek_familie').select('id').eq('eltern_user_id', reg.eltern_user_id).maybeSingle();
+            if (!familie) { alert('Keine Familie zu dieser Registrierung gefunden.'); btn.disabled = false; return; }
+            const { data: neuesKind, error: insertError } = await client.from('ek_kind').insert({ vorname, nachname, familie_id: familie.id }).select('id').single();
+            if (insertError) { alert('Konnte Kind nicht anlegen: ' + insertError.message); btn.disabled = false; return; }
+            await client.from('ek_offene_registrierung').update({ status: 'bestaetigt', resolved_kind_id: neuesKind.id, resolved_at: new Date().toISOString() }).eq('id', regId);
+          } else {
+            const { error } = await client.rpc('ek_offene_registrierung_bestaetigen', { p_id: regId, p_kind_id: auswahl });
+            if (error) { alert('Konnte Registrierung nicht bestätigen: ' + error.message); btn.disabled = false; return; }
+          }
+          await renderOffeneRegistrierungen();
+        }));
+      }
+      await renderOffeneRegistrierungen();
+    }
+
+    // --- Trainingseinheit anlegen (Regio + zugeordnete Trainer*innen) ---
+    document.getElementById('eAnlegen').addEventListener('click', async () => {
+      const fehlerEl = document.getElementById('einheitFehler');
+      fehlerEl.style.display = 'none';
+      const kindId = document.getElementById('eAthlet').value;
+      const datum = document.getElementById('eDatum').value;
+      if (!kindId || !datum) { fehlerEl.textContent = 'Athlet*in und Datum sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+      let { data: plan } = await client.from('ek_trainingsplan').select('id').eq('kind_id', kindId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (!plan) {
+        const { data: neuerPlan, error: planError } = await client.from('ek_trainingsplan')
+          .insert({ kind_id: kindId, name: 'Trainingsplan', erstellt_von: trainer.id }).select('id').single();
+        if (planError) { fehlerEl.textContent = 'Konnte Trainingsplan nicht anlegen: ' + planError.message; fehlerEl.style.display = 'block'; return; }
+        plan = neuerPlan;
+      }
+      const titel = document.getElementById('eTitel').value;
+      const wochentag = new Date(datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'long' });
+      const { error } = await client.from('ek_trainingstag').insert({
+        trainingsplan_id: plan.id, wochentag, datum, titel,
+        dauer_text: document.getElementById('eDauer').value.trim() || null,
+        ist_ruhetag: titel === 'Ruhetag',
+      });
+      if (error) { fehlerEl.textContent = 'Konnte Einheit nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
+      document.getElementById('eDauer').value = '';
+      alert('Trainingseinheit angelegt.');
+    });
+
+    // --- Ankündigung (nur Regio) ---
+    if (istRegio) {
+      document.getElementById('aVeroeffentlichen').addEventListener('click', async () => {
+        const fehlerEl = document.getElementById('aFehler');
+        fehlerEl.style.display = 'none';
+        const titel = document.getElementById('aTitel').value.trim();
+        const text = document.getElementById('aText').value.trim();
+        if (!titel || !text) { fehlerEl.textContent = 'Titel und Text sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const { error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text });
+        if (error) { fehlerEl.textContent = 'Konnte Ankündigung nicht veröffentlichen: ' + error.message; fehlerEl.style.display = 'block'; return; }
+        document.getElementById('aTitel').value = '';
+        document.getElementById('aText').value = '';
+        alert('Ankündigung veröffentlicht.');
+      });
+    }
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

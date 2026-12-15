@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registrierung — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body { background: #DEE4EC; }
+  .ek-authwrap { width: 100%; min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+  .ek-authcard { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 22px; }
+  .card.ek-authbox { padding: 36px 34px; display: flex; flex-direction: column; gap: 20px; }
+  .ek-authbox .btn { width: 100%; box-sizing: border-box; }
+  select.input { appearance: auto; }
+</style>
+</head>
+<body class="ek-body">
+<div class="ek-authwrap">
+  <div class="ek-authcard">
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+      <span style="font-size:24px;font-weight:700;color:#114A7A">BETAMOVE</span>
+      <span style="font-size:11px;font-weight:600;color:#407397;letter-spacing:0.06em;text-transform:uppercase">Sachsen-Kader · Registrierung</span>
+    </div>
+
+    <form id="regForm" class="card ek-authbox">
+      <div style="display:flex;align-items:center;gap:12px;background:#F3DEE7;border:1px solid rgba(140,64,96,0.35);border-radius:14px;padding:14px 16px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8C4060" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+        <span style="font-size:13px;color:#8C4060">Dieser Link gilt für den gesamten Sachsen-Kader. Wähle dein Kind aus der Liste – passt der Name, wird dein Account automatisch zugeordnet. Sonst bestätigt deine Regionaltrainerin die Zuordnung kurz manuell.</span>
+      </div>
+
+      <div>
+        <h1 style="font-size:22px">Account erstellen</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#407397">Lege dein Eltern-Konto an, um Termine, Dokumente und den Trainingsplan einzusehen.</p>
+      </div>
+
+      <div class="field"><label for="reg-kind">Für welches Kind registrierst du dich?</label>
+        <select id="reg-kind" class="input"><option value="">Lädt …</option></select>
+      </div>
+      <div class="field" id="reg-kind-name-feld" hidden><label for="reg-kind-name">Name deines Kindes</label><input id="reg-kind-name" class="input" placeholder="Vorname Nachname"></div>
+
+      <div class="field"><label for="reg-name">Name (Erziehungsberechtigte*r)</label><input id="reg-name" class="input" placeholder="z. B. Julia Meier"></div>
+      <div class="field"><label for="reg-em">E-Mail-Adresse</label><input id="reg-em" class="input" type="email" placeholder="familie.meier@beispiel.de" autocomplete="username"></div>
+      <div class="field"><label for="reg-pw">Passwort</label><input id="reg-pw" class="input" type="password" placeholder="Mind. 6 Zeichen" autocomplete="new-password"></div>
+      <div class="field"><label for="reg-pw2">Passwort wiederholen</label><input id="reg-pw2" class="input" type="password" placeholder="••••••••" autocomplete="new-password"></div>
+
+      <label style="display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#407397;cursor:pointer">
+        <input type="checkbox" id="reg-agb" style="margin-top:3px;flex-shrink:0;width:16px;height:16px">
+        <span>Ich habe die <a href="dokumente.html" style="font-weight:600">Einverständniserklärung</a> gelesen und bin mit der dort beschriebenen Zugriffsregelung (Regionaltrainerin &amp; zugeordnete Trainerin bzw. zugeordneter Trainer) einverstanden.</span>
+      </label>
+
+      <p id="regError" class="ek-error" hidden></p>
+      <p id="regSuccess" class="ek-success" hidden></p>
+      <button type="submit" id="regSubmit" class="btn">Konto erstellen</button>
+    </form>
+
+    <p style="margin:0;text-align:center;font-size:13px;color:#407397">Schon registriert? <a href="login.html" style="font-weight:600">Zur Anmeldung</a></p>
+
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const kindSelect = document.getElementById('reg-kind');
+  const kindNameFeld = document.getElementById('reg-kind-name-feld');
+  const NICHT_GELISTET = '__nicht_gelistet__';
+
+  async function ladeKandidaten() {
+    const { client, error } = window.ekGetClient('eltern');
+    if (!client) { kindSelect.innerHTML = '<option value="">Nicht erreichbar</option>'; return; }
+    const { data, error: rpcError } = await client.rpc('ek_registrierung_kandidaten', { p_namensteil: '' });
+    const kandidaten = data || [];
+    kindSelect.innerHTML =
+      (kandidaten.length ? kandidaten.map((k) => '<option value="' + k.kind_id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('') : '') +
+      '<option value="' + NICHT_GELISTET + '">Mein Kind ist noch nicht gelistet</option>';
+    kindSelect.addEventListener('change', () => { kindNameFeld.hidden = kindSelect.value !== NICHT_GELISTET; });
+  }
+  ladeKandidaten();
+
+  function friendlyAuthError(err) {
+    const msg = (err && err.message) || '';
+    if (/already registered|already exists/i.test(msg)) return 'Für diese E-Mail existiert schon ein Konto — nutze „Zur Anmeldung".';
+    if (/password.*(least|6)/i.test(msg)) return 'Das Passwort muss mindestens 6 Zeichen haben.';
+    return msg || 'Das hat leider nicht geklappt. Bitte versuch es erneut.';
+  }
+
+  document.getElementById('regForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('regError');
+    const okEl = document.getElementById('regSuccess');
+    const btn = document.getElementById('regSubmit');
+    errEl.hidden = true; okEl.hidden = true;
+    const { client, error: cfgErr } = window.ekGetClient('eltern');
+    if (!client) { errEl.hidden = false; errEl.textContent = 'Registrierung ist gerade nicht erreichbar (' + cfgErr + ').'; return; }
+
+    const kindChoice = kindSelect.value;
+    const kindName = document.getElementById('reg-kind-name').value.trim();
+    const name = document.getElementById('reg-name').value.trim();
+    const email = document.getElementById('reg-em').value.trim().toLowerCase();
+    const password = document.getElementById('reg-pw').value;
+    const password2 = document.getElementById('reg-pw2').value;
+    const agbOk = document.getElementById('reg-agb').checked;
+
+    if (!kindChoice || !name || !email || !password || !password2) { errEl.hidden = false; errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
+    if (kindChoice === NICHT_GELISTET && !kindName) { errEl.hidden = false; errEl.textContent = 'Bitte den Namen deines Kindes eingeben.'; return; }
+    if (password.length < 6) { errEl.hidden = false; errEl.textContent = 'Das Passwort muss mindestens 6 Zeichen haben.'; return; }
+    if (password !== password2) { errEl.hidden = false; errEl.textContent = 'Die Passwörter stimmen nicht überein.'; return; }
+    if (!agbOk) { errEl.hidden = false; errEl.textContent = 'Bitte die Einverständniserklärung bestätigen.'; return; }
+
+    btn.disabled = true; btn.textContent = 'Erstellt Konto …';
+    const { data, error } = await client.auth.signUp({
+      email, password,
+      options: {
+        data: {
+          ek_name: name,
+          ek_kind_id_choice: kindChoice === NICHT_GELISTET ? null : kindChoice,
+          ek_kind_name_eingegeben: kindChoice === NICHT_GELISTET ? kindName : null,
+        },
+        emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'login.html'),
+      },
+    });
+    if (error) { btn.disabled = false; btn.textContent = 'Konto erstellen'; errEl.hidden = false; errEl.textContent = friendlyAuthError(error); return; }
+
+    if (data && data.session) {
+      await window.ekShell.vervollstaendigeRegistrierungEltern(client, data.session);
+      location.href = 'uebersicht.html';
+      return;
+    }
+    btn.disabled = false; btn.textContent = 'Konto erstellen';
+    okEl.hidden = false;
+    okEl.textContent = 'Fast geschafft: Wir haben dir eine Bestätigungs-E-Mail geschickt. Klick den Link darin an, dann kannst du dich anmelden.';
+    document.getElementById('regForm').reset();
+  });
+})();
+</script>
+</body>
+</html>

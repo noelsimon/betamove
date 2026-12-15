@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingsplan — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .daycard { border: 1px solid var(--ek-divider); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: pointer; background: #ffffff; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 8px 0; font-size: 11px; font-weight: 600; }
+  .tab svg { width: 22px; height: 22px; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div>
+            <h1 style="font-size:28px">Trainingsplan</h1>
+            <p style="margin:6px 0 0;font-size:15px;color:#407397">Nur lesbar – Feedback läuft über den Austausch mit der Trainerin / dem Trainer.</p>
+          </div>
+          <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em" id="planLabel"></div>
+            <div style="font-size:18px;font-weight:600;margin-top:2px" id="planName"></div>
+          </div>
+          <span class="pill" style="background:#DCEEE5;color:#2F6A54" id="planPhase"></span>
+        </div>
+
+        <p style="margin:0;font-size:13px;color:#407397">Auf einen Tag klicken, um Fokus und Trainerhinweise zu sehen.</p>
+        <div id="dayGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:start"></div>
+
+        <div class="card" style="background:#DCEEF0;color:#1F6E7A;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg>
+          <span style="font-size:14px">Fragen zum Plan oder Rückmeldung zu einer Einheit? Das läuft über <a href="austausch.html" style="font-weight:600;color:#1F6E7A">Austausch mit Trainer*in →</a></span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+  <div style="display:none;align-items:stretch;border-top:1px solid rgba(17,74,122,0.20);background:#ffffff" id="ekKindTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  // Diese Seite wird sowohl von Eltern (mit Kind-Tabs) als auch direkt vom
+  // Kind selbst (kind-start.html -> eigener Plan, kein Tab nötig) verlinkt —
+  // beide teilen sich dieselbe Datei (siehe Plan: ein Trainingsplan-Artboard
+  // deckt beide Rollen ab), deshalb hier zuerst die Eltern-Session
+  // versuchen und sonst auf die Kind-Session zurückfallen.
+  (async function () {
+    const { client: elternClient } = window.ekGetClient('eltern');
+    const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+
+    let client, kinder, aktivesKind, istKindSelbst = false;
+    if (elternSession) {
+      const { data: familie } = await elternClient.from('ek_familie').select('id, name').eq('eltern_user_id', elternSession.user.id).maybeSingle();
+      if (!familie) { location.href = 'login.html'; return; }
+      client = elternClient;
+      kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+      window.ekShell.renderElternShell({ activeKey: 'trainingsplan', familie, kinder, client, loginHref: 'login.html' });
+      if (!kinder.length) {
+        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+        document.getElementById('loading').hidden = true;
+        document.getElementById('content').hidden = false;
+        return;
+      }
+      const vonUrl = new URLSearchParams(location.search).get('kind');
+      aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
+    } else {
+      const kindCtx = await window.ekShell.requireKind('kind-login.html');
+      if (!kindCtx) return;
+      client = kindCtx.client;
+      aktivesKind = { id: kindCtx.kind.id, vorname: kindCtx.kind.vorname };
+      kinder = [aktivesKind];
+      istKindSelbst = true;
+      document.getElementById('ekTopbar').style.display = 'none';
+      document.getElementById('ekSidebar').style.display = 'none';
+      document.getElementById('ekKindTabs').style.display = 'flex';
+      window.ekShell.renderKindTabBar('trainingsplan');
+    }
+    let expandedDayId = null;
+
+    function renderTabs() {
+      if (istKindSelbst) return;
+      const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
+      const inactiveStyle = 'background:transparent;color:#407397';
+      document.getElementById('kindTabs').innerHTML = kinder.map((k) =>
+        '<button class="tabbtn" data-kind="' + k.id + '" style="' + (k.id === aktivesKind.id ? activeStyle : inactiveStyle) + '">' + k.vorname + '</button>'
+      ).join('');
+      document.querySelectorAll('[data-kind]').forEach((btn) => btn.addEventListener('click', () => {
+        aktivesKind = kinder.find((k) => k.id === btn.dataset.kind);
+        expandedDayId = null;
+        renderTabs();
+        ladePlan();
+      }));
+    }
+
+    async function ladePlan() {
+      const { data: plan } = await client.from('ek_trainingsplan').select('id, name, phase_text').eq('kind_id', aktivesKind.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      document.getElementById('planLabel').textContent = 'Trainingsplan von ' + aktivesKind.vorname;
+      if (!plan) {
+        document.getElementById('planName').textContent = 'Noch kein Trainingsplan hinterlegt';
+        document.getElementById('planPhase').textContent = '';
+        document.getElementById('dayGrid').innerHTML = '';
+        return;
+      }
+      document.getElementById('planName').textContent = plan.name;
+      document.getElementById('planPhase').textContent = plan.phase_text || '';
+
+      const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, ist_ruhetag, fokus, hinweis').eq('trainingsplan_id', plan.id).order('datum');
+      renderTage(tage || []);
+    }
+
+    function renderTage(tage) {
+      document.getElementById('dayGrid').innerHTML = tage.map((t) => {
+        const expanded = t.id === expandedDayId;
+        const boxStyle = t.ist_ruhetag ? 'background:#DEE4EC;border-color:transparent' : 'background:#ffffff;border-color:rgba(47,106,84,0.30)';
+        const titelColor = t.ist_ruhetag ? '#407397' : '#2F6A54';
+        return '<div class="daycard" style="' + boxStyle + '" data-tag="' + t.id + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
+            '<span style="font-weight:600;font-size:13px">' + t.wochentag + '</span>' +
+            '<span style="font-size:11px;color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</span>' +
+          '</div>' +
+          '<div style="font-size:14px;font-weight:600;color:' + titelColor + '">' + t.titel + '</div>' +
+          '<div style="font-size:12px;color:#407397">' + (t.dauer_text || '–') + '</div>' +
+          (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:6px">' +
+            '<div style="font-size:12px"><strong>Fokus:</strong> ' + (t.fokus || '–') + '</div>' +
+            '<div style="font-size:12px;color:#407397">' + (t.hinweis || '') + '</div></div>' : '') +
+        '</div>';
+      }).join('') || '<p style="font-size:13px;color:#407397">Noch keine Trainingstage im Plan.</p>';
+
+      document.querySelectorAll('[data-tag]').forEach((card) => card.addEventListener('click', () => {
+        expandedDayId = card.dataset.tag === expandedDayId ? null : card.dataset.tag;
+        renderTage(tage);
+      }));
+    }
+
+    renderTabs();
+    await ladePlan();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

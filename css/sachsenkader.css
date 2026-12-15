@@ -1,0 +1,72 @@
+/* BETAMOVE — Eltern-Plattform Sachsen-Grundlagenkader: gemeinsame Optik
+   ============================================================================
+   Bewusst eine eigene, in sich geschlossene Optik (nicht css/style.css'
+   .btn/.card/[data-r] – die sehen im Detail anders aus), damit die echten
+   sachsen-kader/*-Seiten 1:1 wie das genehmigte Mockup aussehen. Die
+   Farbwerte sind trotzdem dieselben wie die echten Design-Tokens in
+   css/style.css (--color-accent usw.), nur hier als feste Hex-Werte, exakt
+   wie im Mockup. css/fonts.css wird zusätzlich eingebunden (selbst gehostetes
+   Poppins statt eines Google-Fonts-Links, wie im Rest der Seite). */
+
+:root {
+  --ek-bg: #ffffff;
+  --ek-text: #114A7A;
+  --ek-text-soft: #407397;
+  --ek-divider: rgba(17, 74, 122, 0.20);
+  --ek-surface: #DEE4EC;
+}
+
+body.ek-body {
+  margin: 0;
+  font-family: "Poppins", system-ui, sans-serif;
+  color: var(--ek-text);
+  background: var(--ek-bg);
+}
+
+.ek-body a { color: var(--ek-text-soft); text-decoration: none; }
+.ek-body a:hover { color: var(--ek-text); }
+.ek-body h1, .ek-body h2, .ek-body h3 { font-family: "Poppins", system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+
+.card { background: #ffffff; border: 1px solid var(--ek-divider); border-radius: 21px; padding: 24px 26px; box-shadow: 0 1px 3px rgba(17,74,122,0.10), 0 1px 2px rgba(17,74,122,0.06); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--ek-surface); color: var(--ek-text); }
+.navlink { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; font-weight: 500; color: var(--ek-text); }
+.navlink svg { width: 20px; height: 20px; flex-shrink: 0; }
+.navlink.active { font-weight: 600; }
+.navicon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; }
+
+.field { display: flex; flex-direction: column; gap: 7px; }
+.field label { font-size: 13.5px; font-weight: 600; }
+.input { width: 100%; font: inherit; font-size: 15px; color: var(--ek-text); background: #ffffff; border: 2px solid var(--ek-divider); border-radius: 10px; padding: 12px 16px; outline: none; }
+.input:focus { border-color: var(--ek-text); }
+.input[readonly] { background: #f6f8fa; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; text-decoration: none; cursor: pointer; border: none; font: inherit; font-weight: 600; font-size: 15px; padding: 12px 22px; background: var(--ek-text); color: #ffffff; }
+.btn:hover { background: var(--ek-text-soft); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; text-decoration: none; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px; padding: 10px 18px; background: #ffffff; border: 2px solid var(--ek-divider); color: var(--ek-text); }
+.btn-ghost:hover { background: var(--ek-surface); }
+.tabbtn { border: none; background: none; font-family: "Poppins", system-ui, sans-serif; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 12px; cursor: pointer; color: var(--ek-text-soft); }
+.chip-filter { border: 2px solid var(--ek-divider); background: #ffffff; color: var(--ek-text); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; font: inherit; }
+.chip-filter.active { background: var(--ek-text); color: #ffffff; border-color: var(--ek-text); }
+
+.ek-error { margin: 0; font-size: 14px; color: #A85D49; }
+.ek-success { margin: 0; font-size: 14px; font-weight: 600; color: #1F6E7A; background: #DCEEF0; border-radius: 10px; padding: 12px 14px; }
+
+/* Shell: Topbar + Sidebar + Hauptinhalt, vom gemeinsamen Skript
+   js/sachsenkader-shell.js in #ekTopbar / #ekSidebar / #ekBottomTabs
+   gefüllt. */
+.ek-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; border-bottom: 1px solid var(--ek-divider); flex-wrap: wrap; }
+.ek-shell-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+.ek-sidebar { flex: 1 1 260px; min-width: 240px; display: flex; flex-direction: column; gap: 18px; }
+.ek-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.ek-bottom-tabs { display: none; }
+
+@media (max-width: 760px) {
+  .ek-topbar { padding: 14px 16px; }
+  .ek-shell-body { padding: 16px 16px 90px; gap: 16px; }
+  .ek-sidebar > nav { display: none; }
+  .ek-sidebar > .ek-family-card { display: none; }
+  .ek-main { flex-basis: 100%; }
+  .ek-bottom-tabs { display: flex; align-items: stretch; border-top: 1px solid var(--ek-divider); background: #ffffff; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
+  .ek-bottom-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px 0; }
+}

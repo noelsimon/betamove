@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anmelden — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body { background: #DEE4EC; }
+  .ek-authwrap { width: 100%; min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+  .ek-authcard { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 22px; }
+  .ek-roleswitch { display: flex; background: #DEE4EC; border-radius: 999px; padding: 4px; gap: 4px; }
+  .ek-roleswitch button { flex: 1; text-align: center; padding: 9px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #407397; background: transparent; border: none; cursor: pointer; font: inherit; }
+  .ek-roleswitch button[data-active="true"] { background: #114A7A; color: #ffffff; }
+  .card.ek-authbox { padding: 36px 34px; display: flex; flex-direction: column; gap: 20px; }
+  .ek-authbox .btn { width: 100%; box-sizing: border-box; }
+  .ek-remember { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .ek-remember label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #407397; cursor: pointer; }
+</style>
+</head>
+<body class="ek-body">
+<div class="ek-authwrap">
+  <div class="ek-authcard">
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+      <span style="font-size:24px;font-weight:700;color:#114A7A">BETAMOVE</span>
+      <span style="font-size:11px;font-weight:600;color:#407397;letter-spacing:0.06em;text-transform:uppercase">Sachsen-Kader</span>
+    </div>
+
+    <div class="ek-roleswitch">
+      <button type="button" id="roleEltern" data-active="true">Eltern</button>
+      <button type="button" id="roleTrainer">Trainer</button>
+    </div>
+
+    <!-- Eltern-Login -->
+    <form id="elternForm" class="card ek-authbox">
+      <div>
+        <h1 style="font-size:22px">Anmelden</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#407397">Mit deiner E-Mail-Adresse siehst du Termine, Dokumente und den Trainingsplan deiner Kinder.</p>
+      </div>
+      <div class="field"><label for="el-em">E-Mail-Adresse</label><input id="el-em" class="input" type="email" placeholder="familie.meier@beispiel.de" autocomplete="username"></div>
+      <div class="field"><label for="el-pw">Passwort</label><input id="el-pw" class="input" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <div class="ek-remember">
+        <label><input type="checkbox" id="el-remember" style="width:15px;height:15px">Angemeldet bleiben</label>
+        <a href="#" id="elForgotToggle" style="font-size:13px;font-weight:600">Passwort vergessen?</a>
+      </div>
+      <div id="elForgotPanel" hidden style="display:flex;flex-direction:column;gap:10px;background:#f6f8fa;border-radius:12px;padding:14px">
+        <p style="margin:0;font-size:13px;color:#407397">Wir schicken dir einen Link zum Zurücksetzen an deine E-Mail-Adresse.</p>
+        <button type="button" id="elForgotSend" class="btn-ghost">Link senden</button>
+        <p id="elForgotMsg" hidden style="margin:0;font-size:12.5px;color:#1F6E7A"></p>
+      </div>
+      <p id="elError" class="ek-error" hidden></p>
+      <button type="submit" id="elSubmit" class="btn">Anmelden</button>
+    </form>
+
+    <!-- Trainer-Login -->
+    <form id="trainerForm" class="card ek-authbox" hidden>
+      <div>
+        <h1 style="font-size:22px">Anmelden</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#407397">Mit deiner E-Mail-Adresse verwaltest du Trainingspläne, Dokumente und Termine für deine Athletinnen.</p>
+      </div>
+      <div class="field"><label for="tr-em">E-Mail-Adresse</label><input id="tr-em" class="input" type="email" placeholder="sandra.voigt@beispiel.de" autocomplete="username"></div>
+      <div class="field"><label for="tr-pw">Passwort</label><input id="tr-pw" class="input" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <div class="ek-remember">
+        <label><input type="checkbox" id="tr-remember" style="width:15px;height:15px">Angemeldet bleiben</label>
+        <a href="#" id="trForgotToggle" style="font-size:13px;font-weight:600">Passwort vergessen?</a>
+      </div>
+      <div id="trForgotPanel" hidden style="display:flex;flex-direction:column;gap:10px;background:#f6f8fa;border-radius:12px;padding:14px">
+        <p style="margin:0;font-size:13px;color:#407397">Wir schicken dir einen Link zum Zurücksetzen an deine E-Mail-Adresse.</p>
+        <button type="button" id="trForgotSend" class="btn-ghost">Link senden</button>
+        <p id="trForgotMsg" hidden style="margin:0;font-size:12.5px;color:#1F6E7A"></p>
+      </div>
+      <p id="trError" class="ek-error" hidden></p>
+      <button type="submit" id="trSubmit" class="btn">Anmelden</button>
+      <p style="margin:0;font-size:12px;color:#407397">Je nach Rolle siehst du danach entweder den gesamten Kader (Regionaltrainerin) oder nur deine zugeordneten Athletinnen (Trainer*in).</p>
+    </form>
+
+    <div id="elternFooter" style="display:flex;flex-direction:column;gap:4px">
+      <p style="margin:0;text-align:center;font-size:13px;color:#407397">Noch keinen Zugang? Wende dich an eure Regionaltrainerin.</p>
+      <p style="margin:0;text-align:center;font-size:12px;color:#407397">Registrierung erfolgt über den Registrierungslink deiner Regionaltrainerin. <a href="registrieren.html" style="font-weight:600">Zur Registrierung →</a></p>
+    </div>
+    <div id="trainerFooter" style="display:flex;flex-direction:column;gap:4px" hidden>
+      <p style="margin:0;text-align:center;font-size:13px;color:#407397">Noch keinen Zugang? Wende dich an die Regionaltrainerin bzw. den Landesverband.</p>
+      <p style="margin:0;text-align:center;font-size:12px;color:#407397"><a href="#" id="trRegisterToggle" style="font-weight:600">Trainer*innen-Konto anlegen →</a></p>
+    </div>
+
+    <form id="trRegisterForm" class="card ek-authbox" hidden>
+      <div>
+        <h2 style="font-size:18px">Trainer*innen-Konto anlegen</h2>
+        <p style="margin:8px 0 0;font-size:13px;color:#407397">Für den allerersten Zugang — danach legt die Regionaltrainerin ggf. die Rolle fest.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="field"><label for="trg-fn">Vorname</label><input id="trg-fn" class="input" placeholder="Sandra"></div>
+        <div class="field"><label for="trg-ln">Nachname</label><input id="trg-ln" class="input" placeholder="Voigt"></div>
+      </div>
+      <div class="field"><label for="trg-em">E-Mail-Adresse</label><input id="trg-em" class="input" type="email" placeholder="sandra.voigt@beispiel.de"></div>
+      <div class="field"><label for="trg-pw">Passwort</label><input id="trg-pw" class="input" type="password" placeholder="Mind. 6 Zeichen" autocomplete="new-password"></div>
+      <p id="trgError" class="ek-error" hidden></p>
+      <p id="trgSuccess" class="ek-success" hidden></p>
+      <button type="submit" id="trgSubmit" class="btn">Konto anlegen</button>
+    </form>
+
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const roleEltern = document.getElementById('roleEltern');
+  const roleTrainer = document.getElementById('roleTrainer');
+  const elternForm = document.getElementById('elternForm');
+  const trainerForm = document.getElementById('trainerForm');
+  const elternFooter = document.getElementById('elternFooter');
+  const trainerFooter = document.getElementById('trainerFooter');
+  const trRegisterForm = document.getElementById('trRegisterForm');
+
+  roleEltern.addEventListener('click', () => {
+    roleEltern.dataset.active = 'true'; roleTrainer.dataset.active = 'false';
+    elternForm.hidden = false; trainerForm.hidden = true; trRegisterForm.hidden = true;
+    elternFooter.hidden = false; trainerFooter.hidden = true;
+  });
+  roleTrainer.addEventListener('click', () => {
+    roleTrainer.dataset.active = 'true'; roleEltern.dataset.active = 'false';
+    trainerForm.hidden = false; elternForm.hidden = true; trRegisterForm.hidden = true;
+    trainerFooter.hidden = false; elternFooter.hidden = true;
+  });
+  document.getElementById('trRegisterToggle').addEventListener('click', (e) => {
+    e.preventDefault(); trainerForm.hidden = true; trRegisterForm.hidden = false;
+  });
+
+  function friendlyAuthError(err) {
+    const msg = (err && err.message) || '';
+    if (/already registered|already exists/i.test(msg)) return 'Für diese E-Mail existiert schon ein Konto.';
+    if (/invalid login credentials/i.test(msg)) return 'E-Mail oder Passwort ist falsch.';
+    if (/email not confirmed/i.test(msg)) return 'Bitte bestätige zuerst den Link in der E-Mail, die wir dir geschickt haben.';
+    if (/password.*(least|6)/i.test(msg)) return 'Das Passwort muss mindestens 6 Zeichen haben.';
+    return msg || 'Das hat leider nicht geklappt. Bitte versuch es erneut.';
+  }
+
+  function wireForgot(toggleId, panelId, sendId, msgId, role) {
+    const toggle = document.getElementById(toggleId);
+    const panel = document.getElementById(panelId);
+    const emailInput = document.querySelector(role === 'eltern' ? '#el-em' : '#tr-em');
+    toggle.addEventListener('click', (e) => { e.preventDefault(); panel.hidden = !panel.hidden; });
+    document.getElementById(sendId).addEventListener('click', async () => {
+      const msgEl = document.getElementById(msgId);
+      const { client } = window.ekGetClient(role);
+      const email = (emailInput.value || '').trim().toLowerCase();
+      if (!client || !email) return;
+      await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'login.html') });
+      msgEl.hidden = false;
+      msgEl.textContent = 'Falls ein Konto mit dieser E-Mail existiert, ist der Link unterwegs.';
+    });
+  }
+  wireForgot('elForgotToggle', 'elForgotPanel', 'elForgotSend', 'elForgotMsg', 'eltern');
+  wireForgot('trForgotToggle', 'trForgotPanel', 'trForgotSend', 'trForgotMsg', 'trainer');
+
+  elternForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('elError');
+    const btn = document.getElementById('elSubmit');
+    errEl.hidden = true;
+    const { client, error: cfgErr } = window.ekGetClient('eltern');
+    if (!client) { errEl.hidden = false; errEl.textContent = 'Login ist gerade nicht erreichbar (' + cfgErr + ').'; return; }
+    const email = document.getElementById('el-em').value.trim().toLowerCase();
+    const password = document.getElementById('el-pw').value;
+    if (!email || !password) { errEl.hidden = false; errEl.textContent = 'Bitte E-Mail und Passwort eingeben.'; return; }
+    btn.disabled = true; btn.textContent = 'Meldet an …';
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) { btn.disabled = false; btn.textContent = 'Anmelden'; errEl.hidden = false; errEl.textContent = friendlyAuthError(error); return; }
+    const { data: { session } } = await client.auth.getSession();
+    await window.ekShell.vervollstaendigeRegistrierungEltern(client, session);
+    btn.disabled = false; btn.textContent = 'Anmelden';
+    location.href = 'uebersicht.html';
+  });
+
+  trainerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('trError');
+    const btn = document.getElementById('trSubmit');
+    errEl.hidden = true;
+    const { client, error: cfgErr } = window.ekGetClient('trainer');
+    if (!client) { errEl.hidden = false; errEl.textContent = 'Login ist gerade nicht erreichbar (' + cfgErr + ').'; return; }
+    const email = document.getElementById('tr-em').value.trim().toLowerCase();
+    const password = document.getElementById('tr-pw').value;
+    if (!email || !password) { errEl.hidden = false; errEl.textContent = 'Bitte E-Mail und Passwort eingeben.'; return; }
+    btn.disabled = true; btn.textContent = 'Meldet an …';
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) { btn.disabled = false; btn.textContent = 'Anmelden'; errEl.hidden = false; errEl.textContent = friendlyAuthError(error); return; }
+    const { data: { session } } = await client.auth.getSession();
+    let { data: trainer } = await client.from('ek_trainer').select('ist_regionaltrainer').eq('user_id', session.user.id).maybeSingle();
+    if (!trainer) {
+      // Erster Login nach Bestätigung der E-Mail: die ek_trainer-Zeile
+      // konnte beim Signup noch nicht angelegt werden (keine Session ohne
+      // bestätigte E-Mail) — jetzt nachholen.
+      const meta = session.user.user_metadata || {};
+      await client.from('ek_trainer').upsert(
+        { user_id: session.user.id, vorname: meta.vorname || 'Trainer*in', nachname: meta.nachname || '' },
+        { onConflict: 'user_id' },
+      );
+      trainer = { ist_regionaltrainer: false };
+    }
+    btn.disabled = false; btn.textContent = 'Anmelden';
+    location.href = trainer.ist_regionaltrainer ? 'regionaltrainer.html' : 'trainingsplan-bearbeiten.html';
+  });
+
+  trRegisterForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('trgError');
+    const okEl = document.getElementById('trgSuccess');
+    const btn = document.getElementById('trgSubmit');
+    errEl.hidden = true; okEl.hidden = true;
+    const { client, error: cfgErr } = window.ekGetClient('trainer');
+    if (!client) { errEl.hidden = false; errEl.textContent = 'Registrierung ist gerade nicht erreichbar (' + cfgErr + ').'; return; }
+    const vorname = document.getElementById('trg-fn').value.trim();
+    const nachname = document.getElementById('trg-ln').value.trim();
+    const email = document.getElementById('trg-em').value.trim().toLowerCase();
+    const password = document.getElementById('trg-pw').value;
+    if (!vorname || !nachname || !email || !password) { errEl.hidden = false; errEl.textContent = 'Bitte alle Felder ausfüllen.'; return; }
+    if (password.length < 6) { errEl.hidden = false; errEl.textContent = 'Das Passwort muss mindestens 6 Zeichen haben.'; return; }
+    btn.disabled = true; btn.textContent = 'Legt Konto an …';
+    const { data, error } = await client.auth.signUp({ email, password, options: { data: { vorname, nachname }, emailRedirectTo: location.origin + location.pathname } });
+    if (error) { btn.disabled = false; btn.textContent = 'Konto anlegen'; errEl.hidden = false; errEl.textContent = friendlyAuthError(error); return; }
+    if (data && data.session) {
+      await client.from('ek_trainer').upsert({ user_id: data.user.id, vorname, nachname }, { onConflict: 'user_id' });
+      location.href = 'trainingsplan-bearbeiten.html';
+      return;
+    }
+    btn.disabled = false; btn.textContent = 'Konto anlegen';
+    okEl.hidden = false;
+    okEl.textContent = 'Fast geschafft: Bestätige den Link in der E-Mail, die wir dir geschickt haben, und melde dich danach hier an.';
+    trRegisterForm.reset();
+  });
+})();
+</script>
+</body>
+</html>

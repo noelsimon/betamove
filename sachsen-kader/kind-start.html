@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Start — Sachsen-Kader Kind-Zugang</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body.ek-body { background: #DEE4EC; }
+  .kind-phone { max-width: 440px; margin: 0 auto; min-height: 100vh; box-sizing: border-box; background: #ffffff; display: flex; flex-direction: column; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 8px 0; font-size: 11px; font-weight: 600; }
+  .tab svg { width: 22px; height: 22px; }
+</style>
+</head>
+<body class="ek-body">
+<div class="kind-phone">
+
+  <div style="padding:20px 20px 12px;display:flex;align-items:center;justify-content:space-between">
+    <div>
+      <div style="font-size:12px;font-weight:600;color:#407397">BETAMOVE Kader</div>
+      <h1 style="font-size:22px;margin-top:2px" id="hallo">Hallo!</h1>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="width:40px;height:40px;border-radius:999px;background:#DEE4EC;display:flex;align-items:center;justify-content:center;font-weight:600" id="avatar"></div>
+      <a href="#" id="abmelden" style="font-size:11px">Abmelden</a>
+    </div>
+  </div>
+
+  <div id="loading" style="padding:0 20px;font-size:14px;color:#407397">Lädt …</div>
+  <div style="flex:1;overflow:hidden;padding:4px 20px 20px;display:flex;flex-direction:column;gap:14px" id="content" hidden>
+
+    <div class="card" style="background:#114A7A;color:#ffffff;box-shadow:none;border:none;display:flex;flex-direction:column;gap:4px" id="heuteCard"></div>
+
+    <a href="trainingsplan.html" class="card" style="display:flex;align-items:center;gap:12px;color:#114A7A">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#DCEEE5;color:#2F6A54;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:21px;height:21px"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/></svg></span>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:15px">Mein Trainingsplan</div>
+        <div style="font-size:12px;color:#407397" id="planSubtitle">–</div>
+      </div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex-shrink:0;color:#407397"><path d="M9 5l7 7-7 7"/></svg>
+    </a>
+
+    <a href="austausch.html" class="card" style="display:flex;align-items:center;gap:12px;color:#114A7A">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#DCEEF0;color:#1F6E7A;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:21px;height:21px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg></span>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:15px" id="austauschTitel">Austausch</div>
+        <div style="font-size:12px;color:#407397" id="austauschSubtitle">–</div>
+      </div>
+      <span style="background:#a85d49;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px" id="austauschBadge" hidden></span>
+    </a>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h3 style="font-size:14px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Nächste Termine</h3>
+      <div id="termineListe" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+
+  </div>
+
+  <div id="ekKindTabs" style="display:flex;align-items:stretch;border-top:1px solid rgba(17,74,122,0.20);background:#ffffff;flex-shrink:0"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  (async function () {
+    const ctx = await window.ekShell.requireKind('kind-login.html');
+    if (!ctx) return;
+    const { client, session, kind } = ctx;
+
+    document.getElementById('hallo').textContent = 'Hallo, ' + kind.vorname + '!';
+    document.getElementById('avatar').textContent = (kind.vorname[0] || '?').toUpperCase();
+    document.getElementById('abmelden').addEventListener('click', (e) => { e.preventDefault(); window.ekShell.logoutUndWeiter(client, 'kind-login.html'); });
+    window.ekShell.renderKindTabBar('start');
+
+    const heute = new Date().toISOString().slice(0, 10);
+
+    const [{ data: plan }, trainerListe] = await Promise.all([
+      client.from('ek_trainingsplan').select('id, phase_text').eq('kind_id', kind.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      window.ekShell.ladeTrainerFuerKind(client, kind.id),
+    ]);
+
+    let heuteTag = null;
+    if (plan) {
+      const { data: tag } = await client.from('ek_trainingstag').select('titel, dauer_text, ist_ruhetag').eq('trainingsplan_id', plan.id).eq('datum', heute).maybeSingle();
+      heuteTag = tag || null;
+    }
+    document.getElementById('heuteCard').innerHTML =
+      '<span style="font-size:12px;font-weight:600;opacity:0.85">Heute</span>' +
+      (heuteTag && !heuteTag.ist_ruhetag
+        ? '<span style="font-size:16px;font-weight:600">' + heuteTag.titel + (heuteTag.dauer_text ? ' · ' + heuteTag.dauer_text : '') + '</span>'
+        : '<span style="font-size:16px;font-weight:600">Kein Training geplant</span>');
+
+    document.getElementById('planSubtitle').textContent = plan && plan.phase_text ? 'Aktuelle Phase: ' + plan.phase_text : 'Noch kein Trainingsplan hinterlegt';
+
+    const trainerName = trainerListe.length ? trainerListe[0].vorname : null;
+    document.getElementById('austauschTitel').textContent = 'Austausch' + (trainerName ? ' mit ' + trainerName : ' mit Trainer*in');
+
+    const vorEinerWoche = new Date(Date.now() - 7 * 86400000).toISOString();
+    const [{ count: neueBeitraege }, { data: eigeneBeitraege }] = await Promise.all([
+      client.from('ek_beitrag').select('id', { count: 'exact', head: true }).eq('kind_id', kind.id).neq('autor_user_id', session.user.id).gte('created_at', vorEinerWoche),
+      client.from('ek_beitrag').select('id').eq('kind_id', kind.id),
+    ]);
+    let neueKommentare = 0;
+    if (eigeneBeitraege && eigeneBeitraege.length) {
+      const { count } = await client.from('ek_beitrag_kommentar').select('id', { count: 'exact', head: true })
+        .in('beitrag_id', eigeneBeitraege.map((b) => b.id)).neq('autor_user_id', session.user.id).gte('created_at', vorEinerWoche);
+      neueKommentare = count || 0;
+    }
+    const neuGesamt = (neueBeitraege || 0) + neueKommentare;
+    document.getElementById('austauschSubtitle').textContent = neuGesamt ? neuGesamt + ' neue Antwort' + (neuGesamt === 1 ? '' : 'en') : 'Keine neuen Antworten';
+    if (neuGesamt) { document.getElementById('austauschBadge').hidden = false; document.getElementById('austauschBadge').textContent = String(neuGesamt); }
+
+    const { data: termine } = await client
+      .from('ek_termin').select('id, titel, typ, datum, fuer_kind_id')
+      .or('fuer_kind_id.is.null,fuer_kind_id.eq.' + kind.id)
+      .gte('datum', heute).order('datum').limit(3);
+    document.getElementById('termineListe').innerHTML = (termine || []).map((t) =>
+      '<div class="card" style="display:flex;justify-content:space-between;font-size:13px">' +
+        '<span>' + t.titel + '</span><span style="color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + '</span>' +
+      '</div>'
+    ).join('') || '<div class="card" style="font-size:13px;color:#407397">Keine anstehenden Termine.</div>';
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

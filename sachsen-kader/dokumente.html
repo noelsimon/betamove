@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dokumente — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .doc-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--ek-divider); }
+  .doc-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div>
+          <h1 style="font-size:28px">Dokumente</h1>
+          <p style="margin:6px 0 0;font-size:15px;color:#407397">Ausschreibungen, Einladungen und Infos für den gesamten Kader.</p>
+        </div>
+
+        <a href="konzept.html" class="card" style="display:flex;align-items:center;gap:14px;text-decoration:none;padding:16px 20px">
+          <span class="navicon" style="background:#E3E7EA;color:#52606D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M4 5.5A2.5 2.5 0 016.5 3H12v18H6.5A2.5 2.5 0 014 18.5z"/><path d="M20 5.5A2.5 2.5 0 0017.5 3H12v18h5.5a2.5 2.5 0 002.5-2.5z"/></svg></span>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px;color:#114A7A">GK-Konzept</div><div style="font-size:12px;color:#407397">Online lesen, filtern oder als PDF herunterladen</div></div>
+          <span style="font-size:13px;font-weight:600;color:#52606D;flex-shrink:0">Ansehen →</span>
+        </a>
+
+        <div id="filterRow" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:4px" id="docList"></div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const KATEGORIEN = [
+    { id: 'alle', label: 'Alle' },
+    { id: 'anmeldung', label: 'Ausschreibung & Anmeldung' },
+    { id: 'info', label: 'Allgemeine Info' },
+    { id: 'einverstaendnis', label: 'Einverständnis' },
+  ];
+
+  (async function () {
+    const ctx = await window.ekShell.requireEltern('login.html');
+    if (!ctx) return;
+    const { client, familie } = ctx;
+    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'dokumente', familie, kinder, client, loginHref: 'login.html' });
+
+    const { count: familienAnzahl } = await client.from('ek_familie').select('id', { count: 'exact', head: true });
+    const { data: alleDocs } = await client.from('ek_dokument').select('id, titel, kategorie, dateipfad, dateityp, dateigroesse_kb, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false });
+    const { data: gelesenRows } = await client.from('ek_dokument_gelesen').select('dokument_id').eq('familie_id', familie.id);
+    const gelesenSet = new Set((gelesenRows || []).map((r) => r.dokument_id));
+
+    const docGelesenCounts = {};
+    for (const d of (alleDocs || [])) {
+      const { count } = await client.from('ek_dokument_gelesen').select('familie_id', { count: 'exact', head: true }).eq('dokument_id', d.id);
+      docGelesenCounts[d.id] = count || 0;
+    }
+
+    let filter = 'alle';
+
+    function renderFilter() {
+      document.getElementById('filterRow').innerHTML = KATEGORIEN.map((c) =>
+        '<button class="chip-filter' + (filter === c.id ? ' active' : '') + '" data-filter="' + c.id + '">' + c.label + '</button>'
+      ).join('');
+      document.querySelectorAll('[data-filter]').forEach((btn) => btn.addEventListener('click', () => { filter = btn.dataset.filter; renderFilter(); renderDocs(); }));
+    }
+
+    function renderDocs() {
+      const docs = filter === 'alle' ? (alleDocs || []) : (alleDocs || []).filter((d) => d.kategorie === filter);
+      const list = document.getElementById('docList');
+      if (!docs.length) { list.innerHTML = '<p style="margin:14px 0;font-size:14px;color:#407397">Keine Dokumente in dieser Kategorie.</p>'; return; }
+      const neuSchwelle = Date.now() - 7 * 86400000;
+      list.innerHTML = docs.map((d) => {
+        const isNeu = new Date(d.created_at).getTime() > neuSchwelle;
+        const gelesenAnzahl = docGelesenCounts[d.id] || 0;
+        const infoText = 'Hochgeladen von ' + (d.ek_trainer ? d.ek_trainer.vorname + ' ' + d.ek_trainer.nachname : '') + ' · ' + new Date(d.created_at).toLocaleDateString('de-DE') + (d.dateityp ? ' · ' + d.dateityp : '') + (d.dateigroesse_kb ? ', ' + d.dateigroesse_kb + ' KB' : '');
+        return '<div class="doc-row">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="#9C6B1F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:28px;height:28px;flex-shrink:0"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>' +
+          '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">' + d.titel + '</div><div style="font-size:12px;color:#407397">' + infoText + '</div></div>' +
+          (isNeu ? '<span class="pill" style="background:#f0ddd6;color:#a85d49">Neu</span>' : '') +
+          '<span style="font-size:12px;color:#407397">Gelesen von ' + gelesenAnzahl + '/' + (familienAnzahl || 0) + ' Eltern</span>' +
+          '<button class="btn" style="padding:8px 14px" data-oeffnen="' + d.id + '" data-pfad="' + d.dateipfad + '">Öffnen</button>' +
+        '</div>';
+      }).join('');
+      list.querySelectorAll('[data-oeffnen]').forEach((btn) => btn.addEventListener('click', async () => {
+        const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.pfad, 60);
+        if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
+        if (!gelesenSet.has(btn.dataset.oeffnen)) {
+          await client.from('ek_dokument_gelesen').upsert({ dokument_id: btn.dataset.oeffnen, familie_id: familie.id });
+          gelesenSet.add(btn.dataset.oeffnen);
+          docGelesenCounts[btn.dataset.oeffnen] = (docGelesenCounts[btn.dataset.oeffnen] || 0) + 1;
+          renderDocs();
+        }
+      }));
+    }
+
+    renderFilter();
+    renderDocs();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

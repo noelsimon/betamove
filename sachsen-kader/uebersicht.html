@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Übersicht — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt dein Konto …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:28px">
+
+        <div>
+          <h1 id="hallo" style="font-size:28px">Hallo!</h1>
+          <p id="unterzeile" style="margin:6px 0 0;font-size:15px;color:#407397"></p>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <span class="navicon" style="background:#F0DDD6;color:#A85D49"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Nächster Termin</span>
+            <span id="statTermin" style="font-size:17px;font-weight:600;color:#A85D49">–</span>
+            <a href="termine.html" style="font-size:13px">Alle Termine →</a>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <span class="navicon" style="background:#F3E8CF;color:#9C6B1F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Dokumente</span>
+            <span id="statDokumente" style="font-size:17px;font-weight:600;color:#9C6B1F">–</span>
+            <a href="dokumente.html" style="font-size:13px">Dokumente ansehen →</a>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column;gap:10px">
+            <span class="navicon" style="background:#DCEEF0;color:#1F6E7A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg></span>
+            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Beiträge</span>
+            <span id="statBeitraege" style="font-size:17px;font-weight:600;color:#1F6E7A">–</span>
+            <a href="austausch.html" style="font-size:13px">Austausch ansehen →</a>
+          </div>
+        </div>
+
+        <a href="konzept.html" class="card" style="display:flex;align-items:center;gap:14px;text-decoration:none">
+          <span class="navicon" style="width:40px;height:40px;background:#E3E7EA;color:#52606D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M4 5.5A2.5 2.5 0 016.5 3H12v18H6.5A2.5 2.5 0 014 18.5z"/><path d="M20 5.5A2.5 2.5 0 0017.5 3H12v18h5.5a2.5 2.5 0 002.5-2.5z"/></svg></span>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:15px;color:#114A7A">GK-Konzept</div>
+            <div style="font-size:13px;color:#407397">Online lesen, filtern oder als PDF herunterladen</div>
+          </div>
+          <span style="font-size:13px;font-weight:600;color:#52606D;flex-shrink:0">Ansehen →</span>
+        </a>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <h2 style="font-size:19px">Deine Kinder im Kader</h2>
+          <div id="kinderGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px"></div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px">
+          <div class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <h3 style="font-size:16px">Letzte Ankündigungen</h3>
+              <a href="kommunikation.html" style="font-size:13px">Alle ansehen →</a>
+            </div>
+            <div id="ankuendigungenPreview" style="display:flex;flex-direction:column;gap:10px;font-size:14px"></div>
+          </div>
+          <div class="card" style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <h3 style="font-size:16px">Nächste Termine</h3>
+              <a href="termine.html" style="font-size:13px">Alle ansehen →</a>
+            </div>
+            <div id="terminePreview" style="display:flex;flex-direction:column;gap:10px;font-size:14px"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  function relativ(iso) {
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const tage = Math.floor(diffMs / 86400000);
+    if (tage <= 0) return 'heute';
+    if (tage === 1) return 'vor 1 Tag';
+    return 'vor ' + tage + ' Tagen';
+  }
+  function datumKurz(iso) {
+    const d = new Date(iso + 'T00:00:00');
+    return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', ',');
+  }
+
+  (async function () {
+    const ctx = await window.ekShell.requireEltern('login.html');
+    if (!ctx) return;
+    const { client, familie } = ctx;
+
+    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'uebersicht', familie, kinder, client, loginHref: 'login.html' });
+
+    document.getElementById('hallo').textContent = 'Hallo, ' + familie.name;
+    document.getElementById('unterzeile').textContent = kinder.length
+      ? 'Alles Wichtige rund um ' + kinder.map((k) => k.vorname).join(' und ') + ' im Kader auf einen Blick.'
+      : 'Sobald dein Kind zugeordnet ist, siehst du hier alles Wichtige.';
+
+    const kindIds = kinder.map((k) => k.id);
+    const heute = new Date().toISOString().slice(0, 10);
+
+    // Nächster Termin (Kader-weit oder für eines der eigenen Kinder)
+    let naechsterTermin = null;
+    if (kindIds.length) {
+      const { data } = await client.from('ek_termin').select('titel, datum, fuer_kind_id')
+        .or('fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')')
+        .gte('datum', heute).order('datum').limit(1);
+      naechsterTermin = data && data[0];
+    }
+    document.getElementById('statTermin').textContent = naechsterTermin ? datumKurz(naechsterTermin.datum) + ' – ' + naechsterTermin.titel : 'Keine anstehenden Termine';
+
+    // Neue Dokumente: alle minus bereits von dieser Familie gelesene
+    const { count: dokGesamt } = await client.from('ek_dokument').select('id', { count: 'exact', head: true });
+    const { data: gelesenRows } = await client.from('ek_dokument_gelesen').select('dokument_id').eq('familie_id', familie.id);
+    const ungelesen = (dokGesamt || 0) - (gelesenRows ? gelesenRows.length : 0);
+    document.getElementById('statDokumente').textContent = ungelesen > 0 ? ungelesen + ' ungelesen' : 'Alles gelesen';
+
+    // Neue Beiträge: Beiträge/Kommentare der Trainer*innen der letzten 14 Tage
+    let neueBeitraege = 0;
+    if (kindIds.length) {
+      const seit = new Date(Date.now() - 14 * 86400000).toISOString();
+      const kindAuthIds = kinder.map((k) => k.auth_user_id).filter(Boolean);
+      const { data: beitraege } = await client.from('ek_beitrag').select('id, autor_user_id').in('kind_id', kindIds).gte('created_at', seit);
+      const { data: kommentare } = await client.from('ek_beitrag_kommentar').select('id, autor_user_id, ek_beitrag!inner(kind_id)').gte('created_at', seit);
+      neueBeitraege += (beitraege || []).filter((b) => !kindAuthIds.includes(b.autor_user_id)).length;
+      neueBeitraege += (kommentare || []).filter((k) => !kindAuthIds.includes(k.autor_user_id) && kindIds.includes(k.ek_beitrag && k.ek_beitrag.kind_id)).length;
+    }
+    document.getElementById('statBeitraege').textContent = neueBeitraege > 0 ? neueBeitraege + ' neue Antworten' : 'Keine neuen Antworten';
+
+    // Kinder-Karten
+    const kinderGrid = document.getElementById('kinderGrid');
+    const kinderFarben = ['#F3DEE7', '#DCEEF0', '#DCEEE5', '#F3E8CF'];
+    const kinderTextFarben = ['#8C4060', '#1F6E7A', '#2F6A54', '#9C6B1F'];
+    const kinderHtml = await Promise.all(kinder.map(async (k, i) => {
+      const { data: plan } = await client.from('ek_trainingsplan').select('id').eq('kind_id', k.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      let naechstesTraining = 'Noch kein Trainingsplan hinterlegt';
+      if (plan) {
+        const { data: tag } = await client.from('ek_trainingstag').select('wochentag, datum, titel').eq('trainingsplan_id', plan.id).eq('ist_ruhetag', false).gte('datum', heute).order('datum').limit(1).maybeSingle();
+        if (tag) naechstesTraining = 'Nächstes Training: ' + tag.wochentag + ', ' + new Date(tag.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' – ' + tag.titel;
+      }
+      return '<div class="card" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div style="display:flex;align-items:center;gap:10px">' +
+          '<div style="width:40px;height:40px;border-radius:999px;background:' + kinderFarben[i % 4] + ';color:' + kinderTextFarben[i % 4] + ';display:flex;align-items:center;justify-content:center;font-weight:600">' + k.vorname[0] + '</div>' +
+          '<div><div style="font-weight:600;font-size:16px">' + k.vorname + ' ' + k.nachname + '</div>' +
+          '<div style="font-size:13px;color:#407397">' + k.trainerLabel + '</div></div>' +
+        '</div>' +
+        '<div style="font-size:13px;color:#114A7A;background:#DEE4EC;border-radius:10px;padding:8px 10px">' + naechstesTraining + '</div>' +
+        '<div style="display:flex;gap:16px;flex-wrap:wrap">' +
+          '<a href="trainingsplan.html?kind=' + k.id + '" style="font-size:13px;font-weight:600">Trainingsplan ansehen →</a>' +
+          '<a href="austausch.html?kind=' + k.id + '" style="font-size:13px;font-weight:600">Austausch ansehen →</a>' +
+        '</div></div>';
+    }));
+    kinderGrid.innerHTML = kinderHtml.join('') || '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+
+    // Ankündigungen-Vorschau
+    const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('titel, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false }).limit(2);
+    document.getElementById('ankuendigungenPreview').innerHTML = (ankuendigungen || []).map((a) =>
+      '<div style="border-bottom:1px solid rgba(17,74,122,0.20);padding-bottom:10px">' +
+        '<div style="font-weight:600">' + a.titel + '</div>' +
+        '<div style="color:#407397;font-size:12px">Regionaltrainerin ' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' · ' + relativ(a.created_at) + '</div>' +
+      '</div>'
+    ).join('') || '<p style="font-size:13px;color:#407397">Noch keine Ankündigungen.</p>';
+
+    // Termine-Vorschau
+    let termine = [];
+    if (kindIds.length) {
+      const { data } = await client.from('ek_termin').select('titel, datum')
+        .or('fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')')
+        .gte('datum', heute).order('datum').limit(3);
+      termine = data || [];
+    }
+    document.getElementById('terminePreview').innerHTML = termine.map((t) =>
+      '<div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(17,74,122,0.20);padding-bottom:10px">' +
+        '<span>' + t.titel + '</span><span style="color:#407397">' + datumKurz(t.datum) + '</span></div>'
+    ).join('') || '<p style="font-size:13px;color:#407397">Keine anstehenden Termine.</p>';
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

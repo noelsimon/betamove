@@ -47,6 +47,75 @@ konto-lernen.html                 Lernstand
 konto-profil.html                 Profildaten
 ```
 
+Eltern-Plattform Sachsen-Grundlagenkader (`sachsen-kader/`): eigenständiger Bereich für die
+Familien, Trainer*innen und Kinder des DAV-Landesverband-Sachsen-Grundlagenkaders — **bewusst
+getrennt** vom bestehenden Kader-Bereich (`supabase/schema-kader.sql`, Tabellen `kader_*`,
+`konto.html`/`js/account.js`). Beide Systeme laufen parallel nebeneinander, ohne sich zu berühren:
+eigenes Supabase-Schema (`supabase/schema-eltern-kader.sql`, Tabellen-Präfix `ek_`), eigene
+Supabase-Auth-Clients mit eigenen Storage-Keys (`js/sachsenkader-client.js`) und eine eigene
+Edge Function (`supabase/functions/ek-kind-account`) für Kinder-Zugänge. Das ist kein Duplikat
+oder veralteter Rest — wer hier aufräumt, sollte beide Bereiche als getrennte Produkte behandeln.
+
+```
+sachsen-kader/login.html                  Anmelden (Eltern/Trainer*in) + Trainer-Selbstregistrierung
+sachsen-kader/kind-login.html             Anmelden fürs Kind (nur Benutzername + Passwort)
+sachsen-kader/registrieren.html           Eltern-Registrierung (ein Link für den ganzen Kader)
+sachsen-kader/uebersicht.html             Eltern-Startseite
+sachsen-kader/kommunikation.html          Ankündigungen + Direktnachricht an die Regionaltrainer*in
+sachsen-kader/dokumente.html              Dokumente mit Kategorie-Filter + Lese-Quittungen
+sachsen-kader/termine.html                Termine (Liste/Kalender), RSVP, ICS-Download
+sachsen-kader/trainingsplan.html          Trainingsplan (Eltern- UND Kind-Ansicht, eine Datei)
+sachsen-kader/austausch.html              Beiträge Kind <-> Trainer*in (Eltern nur lesend)
+sachsen-kader/kinder-verwalten.html       Kind-Zugänge anlegen/zurücksetzen (ruft die Edge Function)
+sachsen-kader/kind-start.html             Start-Dashboard fürs Kind
+sachsen-kader/regionaltrainer.html        Trainer-Dashboard (Regionaltrainer*in: alles; sonst nur eigene Athlet*innen)
+sachsen-kader/trainingsplan-bearbeiten.html  Trainingsplan pflegen (Wochen, Tage, Fokus, Hinweise)
+sachsen-kader/konzept.html                GK-Konzept: FAQ + Volltext (Platzhalter-Inhalt, siehe unten)
+
+js/sachsenkader-client.js          Drei Supabase-Clients (Eltern/Trainer/Kind), je eigener Storage-Key
+js/sachsenkader-shell.js           Gemeinsame Topbar/Sidebar/Tab-Leiste + Session-Helfer für obige Seiten
+css/sachsenkader.css               Eigene Optik (Farben entsprechen css/style.css-Tokens als Hex-Werte)
+supabase/schema-eltern-kader.sql   Tabellen `ek_*` + Row-Level-Security (einmalig im SQL-Editor ausführen)
+supabase/functions/ek-kind-account  Edge Function: Kind-Zugang anlegen/Passwort zurücksetzen (Service-Role,
+                                    daher nur hier und nie im Browser — Deploy: siehe Datei-Kommentar)
+```
+
+**Vor dem ersten Einsatz nötig** (keins davon kann aus dieser Session heraus ausgeführt werden):
+
+1. `supabase/schema-eltern-kader.sql` einmalig im Supabase SQL-Editor ausführen.
+2. Storage-Bucket `ek-dokumente` im Supabase-Dashboard anlegen (privat, nicht öffentlich).
+3. Edge Function deployen: `supabase functions deploy ek-kind-account` (braucht keine manuell
+   gesetzten Secrets — `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`/`SUPABASE_ANON_KEY` stellt
+   Supabase automatisch bereit).
+4. Die/den erste(n) Regionaltrainer*in per SQL markieren (Kommentar am Ende von
+   `schema-eltern-kader.sql` zeigt das passende `update`-Statement) — danach kann sie/er weitere
+   Trainer*innen zuordnen.
+
+**Bekannte, bewusste Abweichungen vom ursprünglichen Mockup** (Stand dieser Umsetzung — der
+Qualität/Sicherheit halber in Kauf genommen, nicht vergessen):
+
+- "Kalender abonnieren" (ICS) ist ein einmaliger Download, kein live abonnierbarer Feed.
+- Trainer-Selbstregistrierung auf `login.html` ist neu (im Mockup nicht vorgesehen) — ohne sie
+  gäbe es keinen Weg, den allerersten Trainer-Account anzulegen.
+- `kind-login.html` ist eine neue Seite (das Mockup ging von einer bereits eingeloggten
+  Kind-Sitzung aus, ohne eigenes Login-Artboard dafür zu entwerfen).
+- "Passwort anzeigen" zeigt nur ein Passwort, das in der aktuellen Browser-Sitzung gerade
+  neu gesetzt wurde — ein echtes Supabase-Auth-Konto gibt ein einmal gesetztes Passwort aus
+  Sicherheitsgründen nicht erneut im Klartext heraus. "Passwort zurücksetzen" funktioniert
+  immer.
+- Das Dokument-Upload in `regionaltrainer.html` ist immer kaderweit sichtbar — eine
+  Pro-Kind-Sichtbarkeit (wie im Mockup angedeutet) hätte eine zusätzliche Spalte im Schema
+  gebraucht und wurde bewusst weggelassen.
+- Die Kategorien-Liste in Dokumente ist fest (3 Kategorien, per Datenbank-Constraint) statt frei
+  verwaltbar wie im Mockup.
+- Die "(Eltern-Ansicht ↗)"-Links im Trainer-Dashboard führen auf `dokumente.html`/`termine.html`/
+  `kommunikation.html`, die aktuell nur eine Eltern-Session akzeptieren — ein eingeloggter
+  Trainer landet dort auf der Login-Seite. Für echten Lesezugriff müssten diese drei Seiten noch
+  um einen Trainer-Zweig erweitert werden (wie bei `trainingsplan.html`/`austausch.html` bereits
+  geschehen).
+- `konzept.html` zeigt Platzhalter-Text (FAQ + Abschnitte aus dem Mockup) ohne Datenbank-Anbindung
+  — wartet auf das echte Dokument vom Landesverband.
+
 Gemeinsame Dateien:
 
 ```

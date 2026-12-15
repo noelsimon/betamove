@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GK-Konzept — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .filterpill { border: 2px solid rgba(17,74,122,0.20); background: #ffffff; color: #407397; font-family: "Poppins", system-ui, sans-serif; font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+  .filterpill.active { background: #52606D; border-color: #52606D; color: #ffffff; }
+  .entrycard { border: 1px solid rgba(17,74,122,0.20); border-radius: 16px; padding: 16px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
+  .chev { transition: transform .15s; }
+  .chev.offen { transform: rotate(180deg); }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+
+  <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div style="max-width:880px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:22px" id="content" hidden>
+
+    <a href="uebersicht.html" style="font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M15 6l-6 6 6 6"/></svg>
+      Zurück zur Übersicht
+    </a>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:13px;background:#E3E7EA;color:#52606D;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px"><path d="M4 5.5A2.5 2.5 0 016.5 3H12v18H6.5A2.5 2.5 0 014 18.5z"/><path d="M20 5.5A2.5 2.5 0 0017.5 3H12v18h5.5a2.5 2.5 0 002.5-2.5z"/></svg></span>
+        <div>
+          <h1 style="font-size:26px">GK-Konzept</h1>
+          <p style="margin:4px 0 0;font-size:14px;color:#407397">Das vollständige Grundlagenkaderkonzept, online einsehbar oder als PDF.</p>
+        </div>
+      </div>
+      <button class="btn-ghost" id="pdfBtn" style="border-color:#52606D;color:#52606D">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        Als PDF herunterladen
+      </button>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Schnellsuche</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" id="chips"></div>
+      </div>
+      <p style="margin:0;font-size:13px;color:#407397" id="resultText"></p>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h2 style="font-size:19px">Häufige Fragen (FAQ)</h2>
+      <div style="display:flex;flex-direction:column;gap:12px" id="faqListe"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h2 style="font-size:19px">Das vollständige Konzept</h2>
+      <div style="display:flex;flex-direction:column;gap:12px" id="sectionListe"></div>
+    </div>
+
+    <div class="card" style="background:#E3E7EA;border:none;box-shadow:none;display:flex;gap:12px;align-items:flex-start">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#52606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      <p style="margin:0;font-size:13px;color:#52606D">Fragen, die hier nicht beantwortet sind? Stellt sie direkt unter <a href="kommunikation.html" style="font-weight:600;color:#52606D">„Kommunikation"</a> an die Regionaltrainerin.</p>
+    </div>
+
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  // Statischer Platzhalter-Inhalt (noch kein echtes Dokument vom Verband
+  // hinterlegt) — siehe Plan: bleibt so, bis der echte Text/das PDF kommt.
+  // Filter/Aufklapp-Logik ist aber real (kein DCLogic-Demo mehr).
+  const FAQ = [
+    { key: 'f1', title: 'Wie kommt mein Kind in den Landeskader?', body: 'Die Aufnahme erfolgt über ein jährliches Sichtungstraining. Die Regionaltrainerin beruft Athletinnen und Athleten auf Basis von Leistungsklasse, Wettkampfergebnissen und Trainerempfehlung ein. Eine Einladung ersetzt keine automatische Zusage – die endgültige Aufnahme entscheidet der Landesverband.', tags: ['aufnahme'] },
+    { key: 'f2', title: 'Welche Kosten entstehen für uns als Eltern?', body: 'Neben dem regulären BETAMOVE-Vereinsbeitrag fällt ein Kader-Förderbeitrag an, der Trainingslager, Sichtungen und Wettkampffahrten anteilig mitfinanziert. Die genaue Höhe steht in der aktuellen Beitragsordnung, die ihr unter „Dokumente" findet.', tags: ['beitrag'] },
+    { key: 'f3', title: 'Wie können wir unser Kind wieder abmelden?', body: 'Eine Abmeldung aus dem Kader ist jederzeit schriftlich gegenüber der Regionaltrainerin möglich, mit einer Frist von vier Wochen zum Quartalsende. Der reguläre Vereinsbeitrag bei BETAMOVE ist davon nicht betroffen und läuft unabhängig weiter.', tags: ['abmeldung'] },
+    { key: 'f4', title: 'Welche Daten werden über mein Kind gespeichert und wer sieht sie?', body: 'Gespeichert werden Trainingspläne, Termine und Dokumente-Status. Zugriff haben ausschließlich die Regionaltrainerin (gesamter Kader) und die konkret zugeordnete Trainerin bzw. der zugeordnete Trainer eures Kindes – technisch über Zugriffsrechte abgesichert. Details stehen in der Datenschutzerklärung.', tags: ['datenschutz'] },
+    { key: 'f5', title: 'Wie viele Trainingseinheiten pro Woche sind vorgesehen?', body: 'Je nach Altersklasse und Saisonphase sind 2 bis 4 Einheiten pro Woche vorgesehen, zzgl. Sichtungen und Trainingslagern in den Ferien. Den genauen, individuellen Plan seht ihr unter „Trainingsplan".', tags: ['training'] },
+    { key: 'f6', title: 'Welche Mitwirkung wird von Eltern erwartet?', body: 'Erwartet werden vor allem verlässliche An- und Abmeldungen zu Terminen, gelegentliche Fahrdienste zu auswärtigen Wettkämpfen und die Teilnahme an jährlichen Elternabenden. Eine aktive Vereinsmitarbeit ist willkommen, aber nicht verpflichtend.', tags: ['eltern'] },
+  ];
+  const SECTIONS = [
+    { key: 's1', title: '1. Zielsetzung des Landeskaders', body: 'Der Landeskader Sachsen fördert talentierte Nachwuchsathletinnen und -athleten im Sportklettern gezielt über den Vereinsbetrieb hinaus, mit dem Ziel einer langfristigen, altersgerechten Leistungsentwicklung bis zum Anschluss an Landes- und Bundeskader.', tags: ['aufnahme', 'training'] },
+    { key: 's2', title: '2. Aufnahme und Sichtung', body: 'Die Aufnahme erfolgt über das jährliche Sichtungstraining im Dezember. Kriterien sind Wettkampfergebnisse der laufenden Saison, läuferische und koordinative Tests sowie eine Trainerempfehlung. Über die Aufnahme entscheidet eine Kommission aus Regionaltrainerin und Landesverband.', tags: ['aufnahme'] },
+    { key: 's3', title: '3. Trainingsstruktur und Umfang', body: 'Der Trainingsumfang richtet sich nach Altersklasse: U12 zwei, U14 drei, ab U16 bis zu vier Einheiten pro Woche. Hinzu kommen zentrale Sichtungen und mindestens ein mehrtägiges Trainingslager pro Jahr. Trainingsinhalte und -pläne werden individuell von der zugeordneten Trainerin bzw. dem zugeordneten Trainer gepflegt.', tags: ['training'] },
+    { key: 's4', title: '4. Rechte und Pflichten der Eltern', body: 'Eltern erhalten über das Eltern-Portal vollständigen Einblick in Trainingspläne, Termine und kaderweite Dokumente ihres Kindes. Im Gegenzug wird erwartet, dass Rückmeldungen zu Terminen (Zusage/Absage) zuverlässig und zeitnah erfolgen und Fahrdienste zu auswärtigen Terminen nach Möglichkeit mitgetragen werden.', tags: ['eltern'] },
+    { key: 's5', title: '5. Finanzierung und Beitragsordnung', body: 'Die Kaderförderung wird über einen zusätzlichen, gestaffelten Förderbeitrag mitfinanziert, der neben dem regulären BETAMOVE-Vereinsbeitrag erhoben wird. Die aktuelle Beitragsordnung sowie etwaige Ermäßigungen (z. B. Geschwisterkinder) sind als Dokument im Eltern-Portal hinterlegt.', tags: ['beitrag'] },
+    { key: 's6', title: '6. Abmeldung und Ausschluss', body: 'Eine freiwillige Abmeldung aus dem Kader ist mit vierwöchiger Frist zum Quartalsende schriftlich möglich. Ein Ausschluss durch den Landesverband ist bei dauerhaft unentschuldigtem Fehlen oder grob vereinswidrigem Verhalten vorgesehen und wird den Eltern vorab schriftlich angekündigt.', tags: ['abmeldung'] },
+    { key: 's7', title: '7. Datenschutz und Zugriffsrechte', body: 'Zugriff auf kaderbezogene Daten (Trainingsplan, Termine, Dokumente-Status) haben ausschließlich die Regionaltrainerin für den gesamten Kader sowie die jeweils zugeordnete Trainerin bzw. der zugeordnete Trainer für die eigenen Athletinnen und Athleten – technisch über Zugriffsrechte abgesichert. Die Rechtsgrundlage und weitere Details regelt die Datenschutzerklärung, der die Eltern bei Account-Erstellung ausdrücklich zustimmen.', tags: ['datenschutz'] },
+  ];
+  const CHIPS = [
+    { id: 'alle', label: 'Alle' },
+    { id: 'aufnahme', label: 'Aufnahme' },
+    { id: 'training', label: 'Training' },
+    { id: 'beitrag', label: 'Beiträge' },
+    { id: 'abmeldung', label: 'Abmeldung' },
+    { id: 'eltern', label: 'Eltern' },
+    { id: 'datenschutz', label: 'Datenschutz' },
+  ];
+
+  let query = 'alle';
+  let expanded = null;
+
+  function render() {
+    document.getElementById('chips').innerHTML = CHIPS.map((c) =>
+      '<button class="filterpill' + (query === c.id ? ' active' : '') + '" data-chip="' + c.id + '">' + c.label + '</button>'
+    ).join('');
+    document.querySelectorAll('[data-chip]').forEach((btn) => btn.addEventListener('click', () => {
+      query = btn.dataset.chip;
+      expanded = null;
+      render();
+    }));
+
+    const matches = (item) => query === 'alle' || item.tags.indexOf(query) !== -1;
+    const faqTreffer = FAQ.filter(matches);
+    const sectionTreffer = SECTIONS.filter(matches);
+
+    function entryHtml(item) {
+      const offen = expanded === item.key;
+      return '<div class="entrycard" data-entry="' + item.key + '">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+          '<span style="font-weight:600;font-size:15px">' + item.title + '</span>' +
+          '<svg class="chev' + (offen ? ' offen' : '') + '" viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex-shrink:0"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</div>' +
+        (offen ? '<p style="margin:0;font-size:14px;color:#407397;line-height:1.5">' + item.body + '</p>' : '') +
+      '</div>';
+    }
+
+    document.getElementById('faqListe').innerHTML = faqTreffer.map(entryHtml).join('') ||
+      '<p style="margin:6px 0;font-size:14px;color:#407397">Keine FAQ zu dieser Auswahl – siehe vollständiges Konzept unten.</p>';
+    document.getElementById('sectionListe').innerHTML = sectionTreffer.map(entryHtml).join('') ||
+      '<p style="margin:6px 0;font-size:14px;color:#407397">Keine Abschnitte zu dieser Auswahl.</p>';
+
+    document.querySelectorAll('[data-entry]').forEach((el) => el.addEventListener('click', () => {
+      expanded = expanded === el.dataset.entry ? null : el.dataset.entry;
+      render();
+    }));
+
+    const aktivesLabel = CHIPS.find((c) => c.id === query).label;
+    const gesamt = faqTreffer.length + sectionTreffer.length;
+    document.getElementById('resultText').textContent = query === 'alle'
+      ? gesamt + ' Einträge insgesamt – FAQ und vollständiges Konzept.'
+      : gesamt + ' Treffer für „' + aktivesLabel + '".';
+  }
+
+  document.getElementById('pdfBtn').addEventListener('click', () => {
+    alert('Das PDF des Grundlagenkaderkonzepts wird noch vom Landesverband bereitgestellt – sobald es da ist, erscheint es hier und unter „Dokumente".');
+  });
+
+  (async function () {
+    const ctx = await window.ekShell.requireEltern('login.html');
+    if (!ctx) return;
+    const { client, familie } = ctx;
+    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'uebersicht', familie, kinder, client, loginHref: 'login.html' });
+
+    render();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+<div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</body>
+</html>

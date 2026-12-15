@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Termine — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
+  .daynum { font-size: 13px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+  .daycell { aspect-ratio: 1; border-radius: 10px; background: #ffffff; border: 1px solid rgba(17,74,122,0.12); display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 4px; }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div>
+            <h1 style="font-size:28px">Termine</h1>
+            <p id="unterzeile" style="margin:6px 0 0;font-size:15px;color:#407397"></p>
+          </div>
+          <button class="btn-ghost" id="icsBtn" style="border-color:#A85D49;color:#A85D49">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/><path d="M9 14l2 2 4-4"/></svg>
+            Kalender exportieren (ICS)
+          </button>
+        </div>
+
+        <div class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0;color:#114A7A"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <span style="font-size:14px">Der Export lädt alle anstehenden Termine als .ics-Datei herunter, die du in Google-/Apple-/Outlook-Kalender importieren kannst.</span>
+        </div>
+
+        <div style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;width:fit-content">
+          <button class="tabbtn" id="tabListe">Liste</button>
+          <button class="tabbtn" id="tabKalender">Kalender</button>
+        </div>
+
+        <div id="listeView" style="display:flex;flex-direction:column;gap:20px"></div>
+        <div id="kalenderView" hidden></div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const TYP_LABEL = { training: 'Training', wettkampf: 'Wettkampf', frist: 'Frist' };
+  const TYP_FARBE = { training: '#114A7A', wettkampf: '#A85D49', frist: '#9C6B1F' };
+  const TYP_PILL_BG = { training: '#DEE4EC', wettkampf: '#f0ddd6', frist: '#F3E8CF' };
+
+  function toIcsDate(datum, uhrzeit) {
+    const [h, m] = (uhrzeit || '09:00').split(/[:–-]/).map((s) => s.trim());
+    return datum.replace(/-/g, '') + 'T' + String(h || '09').padStart(2, '0') + String(m || '00').padStart(2, '0') + '00';
+  }
+
+  (async function () {
+    const ctx = await window.ekShell.requireEltern('login.html');
+    if (!ctx) return;
+    const { client, familie } = ctx;
+    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'termine', familie, kinder, client, loginHref: 'login.html' });
+    document.getElementById('unterzeile').textContent = kinder.length
+      ? 'Alle wichtigen Termine für ' + kinder.map((k) => k.vorname).join(' und ') + ' auf einen Blick.'
+      : 'Alle wichtigen Termine für den Kader auf einen Blick.';
+
+    const kindIds = kinder.map((k) => k.id);
+    const kindNameById = {};
+    kinder.forEach((k) => { kindNameById[k.id] = k.vorname; });
+    const heute = new Date().toISOString().slice(0, 10);
+
+    let termine = [];
+    const orFilter = kindIds.length ? 'fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')' : 'fuer_kind_id.is.null';
+    const { data } = await client.from('ek_termin').select('id, titel, typ, datum, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant').or(orFilter).gte('datum', heute).order('datum');
+    termine = data || [];
+
+    const { data: rsvpRows } = kindIds.length
+      ? await client.from('ek_termin_rsvp').select('termin_id, kind_id, status').in('kind_id', kindIds)
+      : { data: [] };
+    const rsvpByKey = {};
+    (rsvpRows || []).forEach((r) => { rsvpByKey[r.termin_id + ':' + r.kind_id] = r.status; });
+
+    function renderListe() {
+      const gruppen = {};
+      termine.forEach((t) => {
+        const monatLabel = new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+        (gruppen[monatLabel] = gruppen[monatLabel] || []).push(t);
+      });
+      const view = document.getElementById('listeView');
+      if (!termine.length) { view.innerHTML = '<p style="font-size:14px;color:#407397">Keine anstehenden Termine.</p>'; return; }
+      view.innerHTML = Object.keys(gruppen).map((monat) => {
+        const items = gruppen[monat].map((t) => {
+          const d = new Date(t.datum + 'T00:00:00');
+          const tag = d.getDate();
+          const wochentag = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+          const farbe = TYP_FARBE[t.typ];
+          const pillBg = TYP_PILL_BG[t.typ];
+          const istAkzent = t.typ !== 'training';
+          const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
+          let rsvpHtml = '';
+          if (t.rsvp_relevant && kindIds.length) {
+            rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
+              const status = rsvpByKey[t.id + ':' + kid];
+              const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+              const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+              return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
+                '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
+            }).join('') + '</div>';
+          }
+          const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
+          return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
+            '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
+              '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
+              '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+            '</div>' +
+            '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px">' + t.titel + '</div>' +
+              '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
+            '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
+            rsvpHtml + anmeldeHtml +
+          '</div>';
+        }).join('');
+        return '<div style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:15px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monat + '</h3>' + items + '</div>';
+      }).join('');
+
+      view.querySelectorAll('[data-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
+        const [terminId, kindId, status] = btn.dataset.rsvp.split(':');
+        const aktuell = rsvpByKey[terminId + ':' + kindId];
+        if (aktuell === status) {
+          await client.from('ek_termin_rsvp').delete().eq('termin_id', terminId).eq('kind_id', kindId);
+          delete rsvpByKey[terminId + ':' + kindId];
+        } else {
+          await client.from('ek_termin_rsvp').upsert({ termin_id: terminId, kind_id: kindId, status });
+          rsvpByKey[terminId + ':' + kindId] = status;
+        }
+        renderListe();
+      }));
+    }
+
+    function renderKalender() {
+      const jetzt = new Date();
+      const jahr = jetzt.getFullYear(), monatIdx = jetzt.getMonth();
+      const ersterTag = new Date(jahr, monatIdx, 1);
+      const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
+      const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
+      const terminProTag = {};
+      termine.forEach((t) => {
+        const d = new Date(t.datum + 'T00:00:00');
+        if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
+          (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t.typ);
+        }
+      });
+      let cells = '';
+      for (let i = 0; i < startOffset; i++) cells += '<div class="daycell" style="border:none"></div>';
+      for (let tag = 1; tag <= anzahlTage; tag++) {
+        const typen = terminProTag[tag] || [];
+        const istHeute = tag === jetzt.getDate();
+        const dots = typen.map((t) => '<span class="dot" style="background:' + (istHeute ? '#ffffff' : TYP_FARBE[t]) + '"></span>').join('');
+        cells += '<div class="daycell" style="' + (istHeute ? 'background:#114A7A;color:#ffffff;border-color:#114A7A' : '') + '"><span class="daynum">' + tag + '</span>' + dots + '</div>';
+      }
+      document.getElementById('kalenderView').innerHTML =
+        '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +
+          '<h3 style="font-size:17px">' + jetzt.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + '</h3>' +
+          '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">' +
+            ['Mo','Di','Mi','Do','Fr','Sa','So'].map((d) => '<div style="font-size:11px;font-weight:600;color:#407397;text-align:center;padding:4px 0">' + d + '</div>').join('') +
+            cells +
+          '</div>' +
+          '<div style="display:flex;gap:16px;font-size:12px;color:#407397;flex-wrap:wrap">' +
+            '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#114A7A"></span> Training</span>' +
+            '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
+            '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#9C6B1F"></span> Frist</span>' +
+          '</div>' +
+          '<p style="margin:0;font-size:13px;color:#407397">Termine der Folgemonate siehe Liste-Ansicht.</p>' +
+        '</div>';
+    }
+
+    const tabListe = document.getElementById('tabListe');
+    const tabKalender = document.getElementById('tabKalender');
+    const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
+    const inactiveStyle = 'background:transparent;color:#407397';
+    function setTab(tab) {
+      document.getElementById('listeView').hidden = tab !== 'liste';
+      document.getElementById('kalenderView').hidden = tab !== 'kalender';
+      tabListe.style.cssText = tab === 'liste' ? activeStyle : inactiveStyle;
+      tabKalender.style.cssText = tab === 'kalender' ? activeStyle : inactiveStyle;
+      if (tab === 'kalender') renderKalender();
+    }
+    tabListe.addEventListener('click', () => setTab('liste'));
+    tabKalender.addEventListener('click', () => setTab('kalender'));
+    setTab('liste');
+    renderListe();
+
+    document.getElementById('icsBtn').addEventListener('click', () => {
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BETAMOVE//Sachsen-Kader//DE'];
+      termine.forEach((t) => {
+        lines.push('BEGIN:VEVENT', 'UID:' + t.id + '@betamove.de', 'DTSTART:' + toIcsDate(t.datum, t.uhrzeit), 'SUMMARY:' + t.titel, 'LOCATION:' + (t.ort || ''), 'END:VEVENT');
+      });
+      lines.push('END:VCALENDAR');
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sachsen-kader-termine.ics';
+      a.click();
+    });
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

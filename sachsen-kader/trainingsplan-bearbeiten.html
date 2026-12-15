@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingsplan bearbeiten — Sachsen-Kader</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .navlink2 { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; font-weight: 500; color: #114A7A; }
+  .navlink2.active { background: #DCEEE5; color: #2F6A54; font-weight: 600; }
+  .daycard { border: 1px solid rgba(47,106,84,0.30); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #407397; text-transform: uppercase; letter-spacing: 0.03em; }
+  .rt-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+  .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
+  .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  @media (max-width: 760px) { .rt-body { flex-direction: column; padding: 16px; } .rt-sidebar { min-width: 0 !important; } }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="rt-body" id="content" hidden>
+
+    <div class="rt-sidebar">
+      <div class="card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">
+        <span style="font-size:15px;font-weight:600">Meine Athlet*innen</span>
+        <span style="font-size:13px;color:#407397" id="athletenLabel">–</span>
+      </div>
+      <div id="athletAuswahlFeld" hidden class="field"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
+      <nav style="display:flex;flex-direction:column;gap:4px">
+        <a href="trainingsplan-bearbeiten.html" class="navlink2 active">Trainingsplan bearbeiten</a>
+        <a href="regionaltrainer.html" class="navlink2">← Zum Dashboard</a>
+      </nav>
+      <div class="card" style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
+        Hinweis: Du siehst hier nur deine zugeordneten Athlet*innen. Die Regionaltrainerin sieht hier den gesamten Kader.
+      </div>
+    </div>
+
+    <div class="rt-main">
+
+      <div>
+        <h1 style="font-size:26px" id="pageTitle">Trainingsplan bearbeiten</h1>
+        <p style="margin:6px 0 0;font-size:15px;color:#407397">Änderungen erscheinen sofort bei der Athletin/dem Athleten und den Eltern unter „Trainingsplan".</p>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;flex-wrap:wrap;gap:14px">
+          <div class="field" style="flex:1 1 260px"><label>Plan-Name</label><input class="input" id="pName"></div>
+          <div class="field" style="flex:1 1 200px"><label>Phase</label><input class="input" id="pPhase" placeholder="z. B. Maximalkraft"></div>
+          <div class="field" style="flex:0 0 140px"><label>Woche</label><input class="input" id="pWoche" placeholder="z. B. 3 von 6"></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn-ghost" id="wocheDuplizieren">Woche duplizieren</button>
+          <button class="btn-ghost" id="neueWoche">+ Neue Woche</button>
+          <span style="margin-left:auto;display:flex;gap:6px;align-items:center;font-size:13px;color:#407397">
+            <button class="btn-ghost" id="wocheZurueck" style="padding:6px 10px">←</button>
+            <span id="wocheLabel">–</span>
+            <button class="btn-ghost" id="wocheVor" style="padding:6px 10px">→</button>
+          </span>
+        </div>
+      </div>
+
+      <div id="dayGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start"></div>
+
+      <div id="fehler" style="display:none;font-size:13px;color:#A85D49"></div>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn" id="speichern" style="background:#2F6A54">Änderungen speichern</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+  function formatiereDatum(iso) {
+    return new Date(iso + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  }
+  function isoVonDatum(d) { return d.toISOString().slice(0, 10); }
+
+  (async function () {
+    const ctx = await window.ekShell.requireTrainer('login.html');
+    if (!ctx) return;
+    const { client, trainer } = ctx;
+    const istRegio = !!trainer.ist_regionaltrainer;
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+
+    let athleten;
+    if (istRegio) {
+      const { data } = await client.from('ek_kind').select('id, vorname, nachname').order('vorname');
+      athleten = data || [];
+    } else {
+      const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname)').eq('trainer_id', trainer.id);
+      athleten = (data || []).map((z) => z.ek_kind).filter(Boolean);
+    }
+    if (!athleten.length) {
+      document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397;padding:32px">Dir sind noch keine Athlet*innen zugeordnet.</p>';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
+      return;
+    }
+    document.getElementById('athletenLabel').textContent = athleten.length + ' zugeordnet: ' + athleten.map((a) => a.vorname + ' ' + a.nachname).join(', ');
+    document.getElementById('athletAuswahlFeld').hidden = athleten.length <= 1;
+    const auswahl = document.getElementById('athletAuswahl');
+    auswahl.innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('');
+
+    let aktiverAthlet = athleten[0];
+    let plan = null;
+    let alleTage = [];
+    let wocheIndex = 0; // Index in 7er-Blöcken über alleTage (sortiert nach Datum)
+
+    function wochenBloecke() {
+      const bloecke = [];
+      for (let i = 0; i < alleTage.length; i += 7) bloecke.push(alleTage.slice(i, i + 7));
+      return bloecke;
+    }
+
+    function renderTage() {
+      const bloecke = wochenBloecke();
+      if (!bloecke.length) {
+        document.getElementById('dayGrid').innerHTML = '<p style="font-size:13px;color:#407397">Noch keine Trainingstage – mit „+ Neue Woche" die erste Woche anlegen.</p>';
+        document.getElementById('wocheLabel').textContent = '–';
+        return;
+      }
+      wocheIndex = Math.max(0, Math.min(wocheIndex, bloecke.length - 1));
+      const woche = bloecke[wocheIndex];
+      document.getElementById('wocheLabel').textContent = 'Woche ' + (wocheIndex + 1) + ' von ' + bloecke.length + (woche.length ? ' (' + formatiereDatum(woche[0].datum) + ' – ' + formatiereDatum(woche[woche.length - 1].datum) + ')' : '');
+      document.getElementById('wocheZurueck').disabled = wocheIndex === 0;
+      document.getElementById('wocheVor').disabled = wocheIndex >= bloecke.length - 1;
+
+      document.getElementById('dayGrid').innerHTML = woche.map((tag) =>
+        '<div class="daycard" data-tag-id="' + tag.id + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
+            '<span style="font-weight:600;font-size:14px">' + tag.wochentag.slice(0, 2) + ', ' + formatiereDatum(tag.datum) + '</span>' +
+          '</div>' +
+          '<div class="field"><label>Titel</label><input class="input" data-feld="titel" value="' + (tag.titel || '').replace(/"/g, '&quot;') + '"></div>' +
+          '<div style="display:flex;gap:10px">' +
+            '<div class="field" style="flex:1"><label>Dauer</label><input class="input" data-feld="dauer_text" value="' + (tag.dauer_text || '').replace(/"/g, '&quot;') + '"></div>' +
+          '</div>' +
+          '<div class="field"><label>Fokus</label><input class="input" data-feld="fokus" value="' + (tag.fokus || '').replace(/"/g, '&quot;') + '"></div>' +
+          '<div class="field"><label>Hinweis für Athlet*in &amp; Eltern</label><textarea class="input" rows="2" style="resize:vertical;font-family:inherit" data-feld="hinweis">' + (tag.hinweis || '') + '</textarea></div>' +
+          '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#407397">' +
+            '<input type="checkbox" data-feld="ist_ruhetag" ' + (tag.ist_ruhetag ? 'checked' : '') + '> Ruhetag' +
+          '</label>' +
+        '</div>'
+      ).join('');
+    }
+
+    async function ladeAthlet() {
+      document.getElementById('pageTitle').textContent = 'Trainingsplan von ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname + ' bearbeiten';
+      const { data: gefundenerPlan } = await client.from('ek_trainingsplan').select('id, name, phase_text').eq('kind_id', aktiverAthlet.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      plan = gefundenerPlan;
+      if (plan) {
+        document.getElementById('pName').value = plan.name || '';
+        const match = /^(.*)\s·\sWoche\s(.+)$/.exec(plan.phase_text || '');
+        document.getElementById('pPhase').value = match ? match[1] : (plan.phase_text || '');
+        document.getElementById('pWoche').value = match ? match[2] : '';
+        const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
+        alleTage = tage || [];
+      } else {
+        document.getElementById('pName').value = '';
+        document.getElementById('pPhase').value = '';
+        document.getElementById('pWoche').value = '';
+        alleTage = [];
+      }
+      wocheIndex = Math.max(0, wochenBloecke().length - 1);
+      renderTage();
+    }
+
+    auswahl.addEventListener('change', () => {
+      aktiverAthlet = athleten.find((a) => a.id === auswahl.value);
+      ladeAthlet();
+    });
+    document.getElementById('wocheZurueck').addEventListener('click', () => { wocheIndex--; renderTage(); });
+    document.getElementById('wocheVor').addEventListener('click', () => { wocheIndex++; renderTage(); });
+
+    async function stelleSicherPlanExistiert() {
+      if (plan) return plan;
+      const name = document.getElementById('pName').value.trim() || 'Trainingsplan';
+      const { data: neuerPlan, error } = await client.from('ek_trainingsplan').insert({ kind_id: aktiverAthlet.id, name, erstellt_von: trainer.id }).select('id, name, phase_text').single();
+      if (error) throw error;
+      plan = neuerPlan;
+      return plan;
+    }
+
+    async function legeWocheAn(tageVorlage) {
+      await stelleSicherPlanExistiert();
+      const letztesDatum = alleTage.length ? new Date(alleTage[alleTage.length - 1].datum + 'T00:00:00') : new Date(Date.now() - 86400000);
+      const neueTage = [];
+      for (let i = 0; i < 7; i++) {
+        const datum = new Date(letztesDatum);
+        datum.setDate(datum.getDate() + 1 + i);
+        const vorlage = tageVorlage ? tageVorlage[i] : null;
+        neueTage.push({
+          trainingsplan_id: plan.id,
+          wochentag: WOCHENTAGE[(datum.getDay() + 6) % 7],
+          datum: isoVonDatum(datum),
+          titel: vorlage ? vorlage.titel : 'Ruhetag',
+          dauer_text: vorlage ? vorlage.dauer_text : null,
+          fokus: vorlage ? vorlage.fokus : null,
+          hinweis: vorlage ? vorlage.hinweis : null,
+          ist_ruhetag: vorlage ? vorlage.ist_ruhetag : true,
+        });
+      }
+      const { error } = await client.from('ek_trainingstag').insert(neueTage);
+      if (error) throw error;
+      const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
+      alleTage = tage || [];
+      wocheIndex = wochenBloecke().length - 1;
+      renderTage();
+    }
+
+    document.getElementById('neueWoche').addEventListener('click', async () => {
+      try { await legeWocheAn(null); } catch (e) { zeigeFehler('Konnte neue Woche nicht anlegen: ' + e.message); }
+    });
+    document.getElementById('wocheDuplizieren').addEventListener('click', async () => {
+      const aktuelleWoche = wochenBloecke()[wocheIndex];
+      if (!aktuelleWoche || !aktuelleWoche.length) { zeigeFehler('Keine Woche zum Duplizieren ausgewählt.'); return; }
+      try { await legeWocheAn(aktuelleWoche); } catch (e) { zeigeFehler('Konnte Woche nicht duplizieren: ' + e.message); }
+    });
+
+    function zeigeFehler(text) {
+      const el = document.getElementById('fehler');
+      el.textContent = text;
+      el.style.display = 'block';
+    }
+
+    document.getElementById('speichern').addEventListener('click', async () => {
+      document.getElementById('fehler').style.display = 'none';
+      try {
+        await stelleSicherPlanExistiert();
+        const phase = document.getElementById('pPhase').value.trim();
+        const woche = document.getElementById('pWoche').value.trim();
+        const phaseText = woche ? (phase + ' · Woche ' + woche) : phase;
+        const { error: planError } = await client.from('ek_trainingsplan').update({
+          name: document.getElementById('pName').value.trim() || 'Trainingsplan',
+          phase_text: phaseText || null,
+        }).eq('id', plan.id);
+        if (planError) throw planError;
+
+        const karten = document.querySelectorAll('[data-tag-id]');
+        for (const karte of karten) {
+          const tagId = karte.dataset.tagId;
+          const update = {
+            titel: karte.querySelector('[data-feld="titel"]').value.trim() || 'Training',
+            dauer_text: karte.querySelector('[data-feld="dauer_text"]').value.trim() || null,
+            fokus: karte.querySelector('[data-feld="fokus"]').value.trim() || null,
+            hinweis: karte.querySelector('[data-feld="hinweis"]').value.trim() || null,
+            ist_ruhetag: karte.querySelector('[data-feld="ist_ruhetag"]').checked,
+          };
+          const { error } = await client.from('ek_trainingstag').update(update).eq('id', tagId);
+          if (error) throw error;
+        }
+        const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
+        alleTage = tage || [];
+        renderTage();
+        alert('Änderungen gespeichert.');
+      } catch (e) {
+        zeigeFehler('Konnte nicht speichern: ' + e.message);
+      }
+    });
+
+    await ladeAthlet();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>
