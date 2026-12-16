@@ -78,7 +78,8 @@
     }
 
     const { data: rt } = await client.from('ek_trainer').select('id, vorname, nachname').eq('ist_regionaltrainer', true).limit(1).maybeSingle();
-    if (rt) document.getElementById('rtName').textContent = rt.vorname + ' ' + rt.nachname;
+    const rtNameEl = document.getElementById('rtName');
+    if (rt && rtNameEl) rtNameEl.textContent = rt.vorname + ' ' + rt.nachname;
     const rtInitialen = rt ? (rt.vorname[0] + rt.nachname[0]) : '??';
     const rtAvatar = '<div style="width:38px;height:38px;border-radius:999px;background:#5B4B8A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">' + rtInitialen + '</div>';
 
