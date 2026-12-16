@@ -34,12 +34,18 @@
 
         <div id="ankView" style="display:flex;flex-direction:column;gap:16px"></div>
 
-        <div id="direktView" hidden class="card" style="display:flex;flex-direction:column;gap:16px;min-height:560px">
-          <div id="direktHeader" style="display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(17,74,122,0.20);padding-bottom:14px"></div>
-          <div id="direktThread" style="display:flex;flex-direction:column;gap:12px;flex:1"></div>
-          <div style="display:flex;gap:10px;align-items:center">
-            <input class="input" id="direktInput" placeholder="Nachricht …">
-            <button class="sendbtn" id="direktSend">Senden</button>
+        <div id="direktView" hidden style="display:flex;flex-direction:column;gap:14px">
+          <div id="direktPartnerFeld" class="field" style="max-width:360px">
+            <label id="direktPartnerLabel">Trainer*in auswählen</label>
+            <select class="input" id="direktPartnerSelect"></select>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column;gap:16px;min-height:480px">
+            <div id="direktHeader" style="display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(17,74,122,0.20);padding-bottom:14px"></div>
+            <div id="direktThread" style="display:flex;flex-direction:column;gap:12px;flex:1"></div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <input class="input" id="direktInput" placeholder="Nachricht …">
+              <button class="sendbtn" id="direktSend">Senden</button>
+            </div>
           </div>
         </div>
 
@@ -67,14 +73,14 @@
     if (!ctx) return;
     const { client, role } = ctx;
     const familie = ctx.familie || null;
+    let kinder = [];
     if (role === 'eltern') {
-      const kinder = await window.ekShell.ladeKinderMitTrainern(client, ctx.familie.id);
+      kinder = await window.ekShell.ladeKinderMitTrainern(client, ctx.familie.id);
       window.ekShell.renderElternShell({ activeKey: 'kommunikation', familie: ctx.familie, kinder, client, loginHref: 'login.html' });
     } else {
       window.ekShell.renderTrainerSharedShell({ activeKey: 'kommunikation', trainer: ctx.trainer, client, loginHref: 'login.html' });
-      document.getElementById('tabDirekt').hidden = true;
       document.getElementById('pageTitel').textContent = 'Kommunikation';
-      document.getElementById('pageUnterzeile').textContent = 'Ankündigungen der Regionaltrainerin an alle Kader-Familien.';
+      document.getElementById('pageUnterzeile').textContent = 'Ankündigungen an alle Kader-Familien und Direktnachrichten mit Eltern.';
     }
 
     const { data: rt } = await client.from('ek_trainer').select('id, vorname, nachname').eq('ist_regionaltrainer', true).limit(1).maybeSingle();
@@ -89,8 +95,13 @@
     }
 
     async function renderAnk() {
-      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
+      const { data: ankuendigungen, error: ankFehler } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
       const view = document.getElementById('ankView');
+      if (ankFehler) {
+        console.error('Ankündigungen konnten nicht geladen werden:', ankFehler);
+        view.innerHTML = '<p style="font-size:14px;color:#A85D49">Ankündigungen konnten nicht geladen werden: ' + ankFehler.message + '</p>';
+        return;
+      }
       if (!ankuendigungen || !ankuendigungen.length) {
         view.innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Ankündigungen.</p>';
         return;
@@ -144,10 +155,69 @@
       }
     }
 
+    // --- Direktnachricht: Eltern wählen eine/n zugeordnete/n Trainer*in (oder
+    // die Regionaltrainerin), Trainer*innen wählen eine betreute Familie ---
+    let direktPartner = []; // {id, name} — bei Eltern Trainer*innen, bei Trainer*in Familien
+    let aktuellerPartnerId = null;
+
+    async function ladeDirektPartner() {
+      if (role === 'eltern') {
+        const kindIds = kinder.map((k) => k.id);
+        const trainerMap = {};
+        if (kindIds.length) {
+          const { data: zuordnungen } = await client.from('ek_zuordnung').select('ek_trainer(id, vorname, nachname)').in('kind_id', kindIds);
+          (zuordnungen || []).forEach((z) => { if (z.ek_trainer) trainerMap[z.ek_trainer.id] = z.ek_trainer.vorname + ' ' + z.ek_trainer.nachname; });
+        }
+        if (rt) trainerMap[rt.id] = rt.vorname + ' ' + rt.nachname;
+        direktPartner = Object.keys(trainerMap).map((id) => ({ id, name: trainerMap[id] }));
+      } else if (ctx.trainer.ist_regionaltrainer) {
+        const { data } = await client.from('ek_familie').select('id, name').order('name');
+        direktPartner = data || [];
+      } else {
+        const { data: zuordnungen } = await client.from('ek_zuordnung').select('kind_id').eq('trainer_id', ctx.trainer.id);
+        const kindIds = (zuordnungen || []).map((z) => z.kind_id);
+        const familienMap = {};
+        if (kindIds.length) {
+          const { data: kinderRows } = await client.from('ek_kind').select('ek_familie(id, name)').in('id', kindIds);
+          (kinderRows || []).forEach((k) => { if (k.ek_familie) familienMap[k.ek_familie.id] = k.ek_familie.name; });
+        }
+        direktPartner = Object.keys(familienMap).map((id) => ({ id, name: familienMap[id] }));
+      }
+    }
+
+    function renderDirektPartnerSelect() {
+      document.getElementById('direktPartnerLabel').textContent = role === 'eltern' ? 'Trainer*in auswählen' : 'Familie auswählen';
+      const select = document.getElementById('direktPartnerSelect');
+      select.innerHTML = direktPartner.map((p) => '<option value="' + p.id + '">' + p.name + '</option>').join('');
+      if (direktPartner.length) {
+        const passtNoch = direktPartner.some((p) => p.id === aktuellerPartnerId);
+        if (!passtNoch) aktuellerPartnerId = (role === 'eltern' && rt && direktPartner.some((p) => p.id === rt.id)) ? rt.id : direktPartner[0].id;
+        select.value = aktuellerPartnerId;
+      }
+    }
+
     async function renderDirekt() {
-      if (!rt) { document.getElementById('direktView').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Regionaltrainerin hinterlegt.</p>'; return; }
-      document.getElementById('direktHeader').innerHTML = rtAvatar + '<div style="font-weight:600;font-size:15px">' + rt.vorname + ' ' + rt.nachname + ' – Regionaltrainerin</div>';
-      const { data: nachrichten } = await client.from('ek_direktnachricht').select('text, autor_user_id, created_at').eq('familie_id', familie.id).eq('trainer_id', rt.id).order('created_at');
+      document.getElementById('direktPartnerFeld').hidden = !direktPartner.length;
+      if (!direktPartner.length) {
+        document.getElementById('direktHeader').innerHTML = '';
+        document.getElementById('direktThread').innerHTML = '<p style="font-size:14px;color:#407397">' + (role === 'eltern' ? 'Noch keine Trainer*in zugeordnet.' : 'Dir sind noch keine Familien zugeordnet.') + '</p>';
+        document.getElementById('direktInput').disabled = true;
+        document.getElementById('direktSend').disabled = true;
+        return;
+      }
+      document.getElementById('direktInput').disabled = false;
+      document.getElementById('direktSend').disabled = false;
+      const partner = direktPartner.find((p) => p.id === aktuellerPartnerId) || direktPartner[0];
+      const familieId = role === 'eltern' ? familie.id : partner.id;
+      const trainerId = role === 'eltern' ? partner.id : ctx.trainer.id;
+      const initialen = window.ekShell.initialenAus(partner.name);
+      const avatarHtml = role === 'eltern'
+        ? '<div style="width:38px;height:38px;border-radius:999px;background:#5B4B8A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">' + initialen + '</div>'
+        : '<div style="width:38px;height:38px;border-radius:999px;background:#DEE4EC;color:#114A7A;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">' + initialen + '</div>';
+      document.getElementById('direktHeader').innerHTML = avatarHtml +
+        '<div style="font-weight:600;font-size:15px">' + partner.name + (role === 'eltern' && rt && partner.id === rt.id ? ' – Regionaltrainerin' : '') + '</div>';
+      const { data: nachrichten, error } = await client.from('ek_direktnachricht').select('text, autor_user_id, created_at').eq('familie_id', familieId).eq('trainer_id', trainerId).order('created_at');
+      if (error) console.error('Direktnachrichten konnten nicht geladen werden:', error);
       const meineId = ctx.session.user.id;
       document.getElementById('direktThread').innerHTML = (nachrichten || []).map((n) => {
         const vonUns = n.autor_user_id === meineId;
@@ -155,12 +225,23 @@
       }).join('') || '<p style="font-size:13px;color:#407397">Noch keine Nachrichten.</p>';
     }
 
+    await ladeDirektPartner();
+    renderDirektPartnerSelect();
+    document.getElementById('direktPartnerSelect').addEventListener('change', (e) => {
+      aktuellerPartnerId = e.target.value;
+      renderDirekt();
+    });
+
     document.getElementById('direktSend').addEventListener('click', async () => {
-      if (!rt) return;
+      if (!direktPartner.length) return;
+      const partner = direktPartner.find((p) => p.id === aktuellerPartnerId) || direktPartner[0];
+      const familieId = role === 'eltern' ? familie.id : partner.id;
+      const trainerId = role === 'eltern' ? partner.id : ctx.trainer.id;
       const input = document.getElementById('direktInput');
       const text = input.value.trim();
       if (!text) return;
-      await client.from('ek_direktnachricht').insert({ familie_id: familie.id, trainer_id: rt.id, autor_user_id: ctx.session.user.id, text });
+      const { error } = await client.from('ek_direktnachricht').insert({ familie_id: familieId, trainer_id: trainerId, autor_user_id: ctx.session.user.id, text });
+      if (error) { alert('Nachricht konnte nicht gesendet werden: ' + error.message); return; }
       input.value = '';
       renderDirekt();
     });

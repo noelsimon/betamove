@@ -22,6 +22,7 @@
     <div class="ek-sidebar" id="ekSidebar"></div>
     <div class="ek-main">
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="fehler" hidden style="font-size:14px;color:#A85D49">Die Seite konnte nicht geladen werden.</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
@@ -69,6 +70,7 @@
   }
 
   (async function () {
+   try {
     const ctx = await window.ekShell.requireElternOderTrainer('login.html');
     if (!ctx) return;
     const { client, role } = ctx;
@@ -109,15 +111,22 @@
     const istRegio = role === 'trainer' && !!ctx.trainer.ist_regionaltrainer;
     const trainerRsvpByTermin = {};
     const trainerRsvpAlleByTermin = {};
+    const trainerKindSet = {}; // trainer_id -> Set(kind_id) — welche Trainer*in betreut welches Kind (für die Anzeige-Filterung unten)
     if (role === 'trainer') {
-      const { data: trainerRsvpRows } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', ctx.trainer.id);
+      const { data: trainerRsvpRows, error: eigeneErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', ctx.trainer.id);
+      if (eigeneErr) console.error('Eigene Trainer-RSVPs konnten nicht geladen werden:', eigeneErr);
       (trainerRsvpRows || []).forEach((r) => { trainerRsvpByTermin[r.termin_id] = r.status; });
 
       const terminIdsMitRsvp = termine.filter((t) => t.rsvp_relevant).map((t) => t.id);
       if (terminIdsMitRsvp.length) {
-        const { data: alleTrainerRsvps } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status, bestaetigt, ek_trainer(id, vorname, nachname)').in('termin_id', terminIdsMitRsvp);
+        const { data: alleTrainerRsvps, error: alleErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status, bestaetigt, ek_trainer(id, vorname, nachname, ist_regionaltrainer)').in('termin_id', terminIdsMitRsvp);
+        if (alleErr) console.error('Trainer-RSVP-Übersicht konnte nicht geladen werden (evtl. Schema-SQL noch nicht neu ausgeführt):', alleErr);
         (alleTrainerRsvps || []).forEach((r) => { (trainerRsvpAlleByTermin[r.termin_id] = trainerRsvpAlleByTermin[r.termin_id] || []).push(r); });
       }
+
+      const { data: zuordnungen, error: zuErr } = await client.from('ek_zuordnung').select('kind_id, trainer_id');
+      if (zuErr) console.error('Trainer-Zuordnungen konnten nicht geladen werden:', zuErr);
+      (zuordnungen || []).forEach((z) => { (trainerKindSet[z.trainer_id] = trainerKindSet[z.trainer_id] || new Set()).add(z.kind_id); });
     }
 
     function renderListe() {
@@ -174,7 +183,12 @@
           }
           let trainerRsvpUebersichtHtml = '';
           if (t.rsvp_relevant && role === 'trainer') {
-            const trainerRsvps = trainerRsvpAlleByTermin[t.id] || [];
+            const trainerRsvps = (trainerRsvpAlleByTermin[t.id] || []).filter((r) => {
+              if (!t.fuer_kind_id) return true; // Kader-weiter Termin: alle Rückmeldungen zählen
+              if (r.ek_trainer && r.ek_trainer.ist_regionaltrainer) return true; // Regio ist immer zuständig
+              const tid = r.ek_trainer && r.ek_trainer.id;
+              return !!tid && !!trainerKindSet[tid] && trainerKindSet[tid].has(t.fuer_kind_id);
+            });
             const chipsHtml = trainerRsvps.map((r) => {
               const name = r.ek_trainer ? r.ek_trainer.vorname + ' ' + r.ek_trainer.nachname : '';
               if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + ' – Absage</span>';
@@ -236,7 +250,7 @@
         const eigeneRows = trainerRsvpAlleByTermin[terminId] || [];
         const eigeneRow = eigeneRows.find((r) => r.ek_trainer && r.ek_trainer.id === ctx.trainer.id);
         if (eigeneRow) { eigeneRow.status = trainerRsvpByTermin[terminId] || null; if (status === 'abgesagt') eigeneRow.bestaetigt = false; }
-        else if (trainerRsvpByTermin[terminId]) { eigeneRows.push({ termin_id: terminId, status: trainerRsvpByTermin[terminId], bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname } }); trainerRsvpAlleByTermin[terminId] = eigeneRows; }
+        else if (trainerRsvpByTermin[terminId]) { eigeneRows.push({ termin_id: terminId, status: trainerRsvpByTermin[terminId], bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname, ist_regionaltrainer: istRegio } }); trainerRsvpAlleByTermin[terminId] = eigeneRows; }
         renderListe();
       }));
 
@@ -259,20 +273,36 @@
       const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
       const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
       const terminProTag = {};
+      const termineImMonat = [];
       termine.forEach((t) => {
         const d = new Date(t.datum + 'T00:00:00');
         if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
-          (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t.typ);
+          (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t);
+          termineImMonat.push(t);
         }
       });
+      termineImMonat.sort((a, b) => a.datum.localeCompare(b.datum));
       let cells = '';
       for (let i = 0; i < startOffset; i++) cells += '<div class="daycell" style="border:none"></div>';
       for (let tag = 1; tag <= anzahlTage; tag++) {
-        const typen = terminProTag[tag] || [];
+        const termineAmTag = terminProTag[tag] || [];
         const istHeute = jahr === heuteDatum.getFullYear() && monatIdx === heuteDatum.getMonth() && tag === heuteDatum.getDate();
-        const dots = typen.map((t) => '<span class="dot" style="background:' + (istHeute ? '#ffffff' : TYP_FARBE[t]) + '"></span>').join('');
-        cells += '<div class="daycell" style="' + (istHeute ? 'background:#114A7A;color:#ffffff;border-color:#114A7A' : '') + '"><span class="daynum">' + tag + '</span>' + dots + '</div>';
+        const dots = termineAmTag.map((t) => '<span class="dot" style="background:' + (istHeute ? '#ffffff' : TYP_FARBE[t.typ]) + '"></span>').join('');
+        const titelTitle = termineAmTag.map((t) => t.titel + ' (' + TYP_LABEL[t.typ] + ')').join(', ');
+        cells += '<div class="daycell"' + (titelTitle ? ' title="' + titelTitle.replace(/"/g, '&quot;') + '"' : '') + ' style="' + (istHeute ? 'background:#114A7A;color:#ffffff;border-color:#114A7A' : '') + '"><span class="daynum">' + tag + '</span>' + dots + '</div>';
       }
+      const monatListeHtml = termineImMonat.length
+        ? '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(17,74,122,0.20);padding-top:14px">' +
+            termineImMonat.map((t) => {
+              const d = new Date(t.datum + 'T00:00:00');
+              return '<div style="display:flex;align-items:center;gap:10px;font-size:13px">' +
+                '<span style="font-weight:600;color:#114A7A;min-width:34px">' + d.getDate() + '.' + (d.getMonth() + 1) + '.</span>' +
+                '<span class="pill" style="background:' + TYP_PILL_BG[t.typ] + ';color:' + TYP_FARBE[t.typ] + '">' + TYP_LABEL[t.typ] + '</span>' +
+                '<span>' + t.titel + '</span>' +
+              '</div>';
+            }).join('') +
+          '</div>'
+        : '<p style="margin:0;font-size:13px;color:#407397">Keine Termine in diesem Monat.</p>';
       document.getElementById('kalenderView').innerHTML =
         '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
@@ -289,6 +319,7 @@
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#9C6B1F"></span> Frist</span>' +
           '</div>' +
+          monatListeHtml +
         '</div>';
       document.getElementById('kalVorMonat').addEventListener('click', () => {
         kalAnzeigeMonat--; if (kalAnzeigeMonat < 0) { kalAnzeigeMonat = 11; kalAnzeigeJahr--; }
@@ -331,6 +362,12 @@
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
+   } catch (e) {
+    console.error('Termine konnten nicht geladen werden:', e);
+    document.getElementById('loading').hidden = true;
+    document.getElementById('fehler').hidden = false;
+    document.getElementById('fehler').textContent = 'Die Seite konnte nicht geladen werden: ' + (e && e.message ? e.message : e);
+   }
   })();
 })();
 </script>

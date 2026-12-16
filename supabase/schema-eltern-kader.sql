@@ -1109,6 +1109,56 @@ create policy "ek_familie_select_trainer"
 
 
 -- ============================================================================
+-- 14) Direktnachricht: Eltern können jede/n zugeordnete/n Trainer*in
+--     anschreiben, nicht mehr nur die Regionaltrainerin — und die
+--     angeschriebene Trainer*in (auch wenn nicht Regio) darf den Thread
+--     lesen und beantworten.
+-- ============================================================================
+comment on table public.ek_direktnachricht is 'Direktnachrichten-Thread zwischen einer Familie und einer Trainer*in (Regionaltrainerin oder einer dem Kind zugeordneten Trainer*in).';
+
+drop policy if exists "ek_direktnachricht_select" on public.ek_direktnachricht;
+create policy "ek_direktnachricht_select"
+  on public.ek_direktnachricht for select
+  to authenticated
+  using (
+    exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+    or exists (select 1 from public.ek_trainer t where t.id = trainer_id and t.user_id = auth.uid())
+    or public.ek_is_regionaltrainer()
+  );
+
+drop policy if exists "ek_direktnachricht_insert" on public.ek_direktnachricht;
+create policy "ek_direktnachricht_insert"
+  on public.ek_direktnachricht for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and (
+      public.ek_is_regionaltrainer()
+      or exists (select 1 from public.ek_trainer t where t.id = trainer_id and t.user_id = auth.uid())
+      or (
+        exists (select 1 from public.ek_familie f where f.id = familie_id and f.eltern_user_id = auth.uid())
+        and exists (
+          select 1 from public.ek_trainer t
+          where t.id = trainer_id
+            and (
+              t.ist_regionaltrainer
+              or exists (
+                select 1 from public.ek_zuordnung z
+                join public.ek_kind k on k.id = z.kind_id
+                where k.familie_id = ek_direktnachricht.familie_id and z.trainer_id = t.id
+              )
+            )
+        )
+      )
+    )
+  );
+-- Eltern dürfen an die Regionaltrainerin (immer) oder an eine Trainer*in
+-- schreiben, die einem ihrer Kinder über ek_zuordnung zugeordnet ist; die
+-- angeschriebene Trainer*in selbst darf immer in ihren eigenen Threads
+-- schreiben (Antwort), die Regionaltrainerin in allen Threads.
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1117,4 +1167,13 @@ create policy "ek_familie_select_trainer"
 -- Erste Regionaltrainer*in: zuerst ganz normal über sachsen-kader/login.html
 -- als Trainer*in registrieren, dann im SQL Editor das Update aus Abschnitt 1
 -- ausführen (ist_regionaltrainer = true).
+--
+-- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
+-- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
+--   select column_name from information_schema.columns
+--   where table_name = 'ek_termin_trainer_rsvp' and column_name = 'bestaetigt';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 12 aktiv. Kommt nichts
+-- zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt) neu aus
+-- GitHub kopieren und im SQL Editor ausführen — der Editor cacht sonst
+-- leicht eine ältere Version in einem offenen Tab.
 -- ============================================================================

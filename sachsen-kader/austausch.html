@@ -24,10 +24,15 @@
     <div class="ek-sidebar" id="ekSidebar"></div>
     <div class="ek-main">
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="fehler" hidden style="font-size:14px;color:#A85D49">Die Seite konnte nicht geladen werden.</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
           <div>
+            <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+              Zurück zur Übersichtsseite
+            </a>
             <h1 id="pageTitle" style="font-size:26px">Austausch mit Trainer*in</h1>
             <p style="margin:6px 0 0;font-size:15px;color:#407397">Beiträge &amp; Kommentare zwischen Athlet*in und Trainer*in – wie ein kleines Team-Board.</p>
           </div>
@@ -89,6 +94,7 @@
   // statt (wie im Mockup) über einen Demo-Umschalter. Reihenfolge Eltern ->
   // Kind -> Trainer, analog zu trainingsplan.html.
   (async function () {
+   try {
     const { client: elternClient } = window.ekGetClient('eltern');
     const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
 
@@ -106,7 +112,7 @@
       kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
       window.ekShell.renderElternShell({ activeKey: 'austausch', familie, kinder, client, loginHref: 'login.html' });
       if (!kinder.length) {
-        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
+        document.getElementById('content').innerHTML = '<a href="uebersicht.html" style="font-size:13px;font-weight:600">← Zurück zur Übersichtsseite</a><p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
         document.getElementById('loading').hidden = true;
         document.getElementById('content').hidden = false;
         return;
@@ -149,7 +155,7 @@
           kinder = (data || []).map((z) => z.ek_kind).filter(Boolean);
         }
         if (!kinder.length) {
-          document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Dir sind noch keine Athlet*innen zugeordnet.</p>';
+          document.getElementById('content').innerHTML = '<a href="regionaltrainer.html" style="font-size:13px;font-weight:600">← Zurück zur Übersichtsseite</a><p style="font-size:14px;color:#407397">Dir sind noch keine Athlet*innen zugeordnet.</p>';
           document.getElementById('loading').hidden = true;
           document.getElementById('content').hidden = false;
           return;
@@ -171,6 +177,9 @@
 
     const canPost = true; // Kind, Trainer*in und Eltern dürfen alle schreiben
     document.getElementById('neuerBeitragBtn').hidden = !canPost;
+
+    const zurueckHref = rolle === 'eltern' ? 'uebersicht.html' : rolle === 'kind' ? 'kind-start.html' : 'regionaltrainer.html';
+    document.getElementById('zurueckLink').href = zurueckHref;
 
     function renderTabs() {
       if (rolle !== 'eltern') return;
@@ -371,6 +380,12 @@
     await ladeAlles();
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
+   } catch (e) {
+    console.error('Austausch konnte nicht geladen werden:', e);
+    document.getElementById('loading').hidden = true;
+    document.getElementById('fehler').hidden = false;
+    document.getElementById('fehler').textContent = 'Die Seite konnte nicht geladen werden: ' + (e && e.message ? e.message : e);
+   }
   })();
 })();
 </script>

@@ -23,6 +23,7 @@
 <div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
   <div class="ek-topbar" id="ekTopbar"></div>
   <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div id="fehler" hidden style="padding:32px;font-size:14px;color:#A85D49">Die Seite konnte nicht geladen werden.</div>
   <div class="rt-body" id="content" hidden>
 
     <div class="rt-sidebar">
@@ -146,24 +147,9 @@
         </div>
       </div>
 
-      <div class="card" id="einheitCard" style="display:flex;flex-direction:column;gap:14px">
-        <h3 style="font-size:17px">Trainingseinheit anlegen</h3>
-        <p style="margin:0;font-size:13px;color:#407397">Erscheint sofort im Trainingsplan der Athletin/des Athleten und bei den Eltern unter „Trainingsplan".</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end">
-          <div class="field"><label>Athlet*in</label><select class="input" id="eAthlet"></select></div>
-          <div class="field"><label>Datum</label><input class="input" id="eDatum" type="date"></div>
-          <div class="field"><label>Dauer / Uhrzeit</label><input class="input" id="eDauer" placeholder="16:30–18:00"></div>
-          <div class="field"><label>Titel</label>
-            <select class="input" id="eTitel"><option>Krafttraining</option><option>Ausdauertraining</option><option>Techniktraining</option><option>Beweglichkeit</option><option>Ruhetag</option></select>
-          </div>
-          <button class="btn" id="eAnlegen" style="background:#2F6A54">Einheit anlegen</button>
-        </div>
-        <div id="einheitFehler" style="display:none;font-size:13px;color:#A85D49"></div>
-      </div>
-
       <div class="card" style="display:flex;flex-direction:column;gap:14px;background:#DCEEF0;border:none;box-shadow:none">
         <svg viewBox="0 0 24 24" fill="none" stroke="#1F6E7A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-        <p style="margin:0;font-size:14px;color:#1F6E7A">Den vollständigen Trainingsplan (Wochen, Phasen, Fokus &amp; Hinweise pro Tag) bearbeitest du unter <a href="trainingsplan-bearbeiten.html" style="font-weight:600;color:#1F6E7A">„Trainingsplan bearbeiten" →</a>. Was du dort oder hier anlegst, ist derselbe Datensatz.</p>
+        <p style="margin:0;font-size:14px;color:#1F6E7A">Den Trainingsplan (Wochen, Phasen, Fokus &amp; Hinweise pro Tag) bearbeitest du unter <a href="trainingsplan-bearbeiten.html" style="font-weight:600;color:#1F6E7A">„Trainingsplan bearbeiten" →</a>.</p>
       </div>
 
       <div class="card" id="ankuendigungCard" style="display:flex;flex-direction:column;gap:14px">
@@ -201,6 +187,7 @@
   }
 
   (async function () {
+   try {
     const ctx = await window.ekShell.requireTrainer('login.html');
     if (!ctx) return;
     const { client, session, trainer } = ctx;
@@ -229,7 +216,6 @@
     document.getElementById('kaderCountLabel').textContent = athleten.length + ' Athlet*in' + (athleten.length === 1 ? '' : 'nen') + ' im Kader';
     document.getElementById('statAthleten').textContent = String(athleten.length);
 
-    document.getElementById('eAthlet').innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('') || '<option value="">Keine Athlet*innen</option>';
     document.getElementById('tFuerWen').innerHTML = '<option value="">Gesamter Kader</option>' + athleten.map((a) => '<option value="' + a.id + '">Nur ' + a.vorname + ' ' + a.nachname + '</option>').join('');
 
     // Für die Verknüpfung Termin<->Dokument bzw. Ankündigung<->Termin/Dokument
@@ -446,32 +432,6 @@
       await renderOffeneRegistrierungen();
     }
 
-    // --- Trainingseinheit anlegen (Regio + zugeordnete Trainer*innen) ---
-    document.getElementById('eAnlegen').addEventListener('click', async () => {
-      const fehlerEl = document.getElementById('einheitFehler');
-      fehlerEl.style.display = 'none';
-      const kindId = document.getElementById('eAthlet').value;
-      const datum = document.getElementById('eDatum').value;
-      if (!kindId || !datum) { fehlerEl.textContent = 'Athlet*in und Datum sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
-      let { data: plan } = await client.from('ek_trainingsplan').select('id').eq('kind_id', kindId).order('created_at', { ascending: false }).limit(1).maybeSingle();
-      if (!plan) {
-        const { data: neuerPlan, error: planError } = await client.from('ek_trainingsplan')
-          .insert({ kind_id: kindId, name: 'Trainingsplan', erstellt_von: trainer.id }).select('id').single();
-        if (planError) { fehlerEl.textContent = 'Konnte Trainingsplan nicht anlegen: ' + planError.message; fehlerEl.style.display = 'block'; return; }
-        plan = neuerPlan;
-      }
-      const titel = document.getElementById('eTitel').value;
-      const wochentag = new Date(datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'long' });
-      const { error } = await client.from('ek_trainingstag').insert({
-        trainingsplan_id: plan.id, wochentag, datum, titel,
-        dauer_text: document.getElementById('eDauer').value.trim() || null,
-        ist_ruhetag: titel === 'Ruhetag',
-      });
-      if (error) { fehlerEl.textContent = 'Konnte Einheit nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
-      document.getElementById('eDauer').value = '';
-      alert('Trainingseinheit angelegt.');
-    });
-
     // --- Ankündigung (nur Regio) ---
     if (istRegio) {
       document.getElementById('aVeroeffentlichen').addEventListener('click', async () => {
@@ -499,6 +459,12 @@
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
+   } catch (e) {
+    console.error('Trainer-Dashboard konnte nicht geladen werden:', e);
+    document.getElementById('loading').hidden = true;
+    document.getElementById('fehler').hidden = false;
+    document.getElementById('fehler').textContent = 'Die Seite konnte nicht geladen werden: ' + (e && e.message ? e.message : e);
+   }
   })();
 })();
 </script>
