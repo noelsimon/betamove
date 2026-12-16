@@ -21,7 +21,7 @@
       icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
     { key: 'austausch', href: 'austausch.html', label: 'Austausch mit Trainer*in', bg: '#DCEEF0', fg: '#1F6E7A',
       icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/>' },
-    { key: 'kinder-verwalten', href: 'kinder-verwalten.html', label: 'Kinder verwalten', bg: '#F3DEE7', fg: '#8C4060',
+    { key: 'kinder-verwalten', href: 'kinder-verwalten.html', label: 'Athlet*innen verwalten', bg: '#F3DEE7', fg: '#8C4060',
       icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' },
   ];
 
@@ -97,7 +97,7 @@
       if (abmeldenLink) abmeldenLink.addEventListener('click', (e) => { e.preventDefault(); logoutUndWeiter(client, loginHref); });
     }
 
-    const kinderLabel = kinder.length ? kinder.map((k) => k.vorname).join(' & ') + (kinder.length === 1 ? ' im Kader' : ' im Kader') : 'Noch kein Kind erfasst';
+    const kinderLabel = kinder.length ? kinder.map((k) => k.vorname).join(' & ') + (kinder.length === 1 ? ' im Kader' : ' im Kader') : 'Noch keine Athlet*innen erfasst';
 
     const sidebar = document.getElementById('ekSidebar');
     if (sidebar) {

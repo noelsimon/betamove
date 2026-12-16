@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Start — Sachsen-Kader Kind-Zugang</title>
+<title>Start — Sachsen-Kader Athlet*innen-Zugang</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
 <link rel="stylesheet" href="../css/fonts.css">
@@ -68,13 +68,13 @@
 <script>
 (function () {
   (async function () {
-    const ctx = await window.ekShell.requireKind('kind-login.html');
+    const ctx = await window.ekShell.requireKind('athlet-login.html');
     if (!ctx) return;
     const { client, session, kind } = ctx;
 
     document.getElementById('hallo').textContent = 'Hallo, ' + kind.vorname + '!';
     document.getElementById('avatar').textContent = (kind.vorname[0] || '?').toUpperCase();
-    document.getElementById('abmelden').addEventListener('click', (e) => { e.preventDefault(); window.ekShell.logoutUndWeiter(client, 'kind-login.html'); });
+    document.getElementById('abmelden').addEventListener('click', (e) => { e.preventDefault(); window.ekShell.logoutUndWeiter(client, 'athlet-login.html'); });
     window.ekShell.renderKindTabBar('start');
 
     const heute = new Date().toISOString().slice(0, 10);

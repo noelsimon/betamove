@@ -54,7 +54,7 @@
         </a>
 
         <div style="display:flex;flex-direction:column;gap:12px">
-          <h2 style="font-size:19px">Deine Kinder im Kader</h2>
+          <h2 style="font-size:19px">Deine Athlet*innen im Kader</h2>
           <div id="kinderGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px"></div>
         </div>
 
@@ -109,7 +109,7 @@
     document.getElementById('hallo').textContent = 'Hallo, ' + familie.name;
     document.getElementById('unterzeile').textContent = kinder.length
       ? 'Alles Wichtige rund um ' + kinder.map((k) => k.vorname).join(' und ') + ' im Kader auf einen Blick.'
-      : 'Sobald dein Kind zugeordnet ist, siehst du hier alles Wichtige.';
+      : 'Sobald deine Athlet*innen zugeordnet sind, siehst du hier alles Wichtige.';
 
     const kindIds = kinder.map((k) => k.id);
     const heute = new Date().toISOString().slice(0, 10);
@@ -165,7 +165,7 @@
           '<a href="austausch.html?kind=' + k.id + '" style="font-size:13px;font-weight:600">Austausch ansehen →</a>' +
         '</div></div>';
     }));
-    kinderGrid.innerHTML = kinderHtml.join('') || '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+    kinderGrid.innerHTML = kinderHtml.join('') || '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
 
     // Ankündigungen-Vorschau
     const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('titel, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false }).limit(2);

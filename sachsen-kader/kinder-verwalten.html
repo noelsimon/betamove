@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kinder verwalten — Sachsen-Kader Eltern-Portal</title>
+<title>Athlet*innen verwalten — Sachsen-Kader Eltern-Portal</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
 <link rel="stylesheet" href="../css/fonts.css">
@@ -23,18 +23,18 @@
 
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
           <div>
-            <h1 style="font-size:28px">Kinder verwalten</h1>
-            <p style="margin:6px 0 0;font-size:15px;color:#407397" id="subtitleText">Eure Kinder melden sich mit Benutzername &amp; Passwort an – ganz ohne eigene E-Mail-Adresse.</p>
+            <h1 style="font-size:28px">Athlet*innen verwalten</h1>
+            <p style="margin:6px 0 0;font-size:15px;color:#407397" id="subtitleText">Eure Athlet*innen melden sich mit Benutzername &amp; Passwort an – ganz ohne eigene E-Mail-Adresse.</p>
           </div>
-          <button class="btn" id="neuesKindBtn">+ Neues Kind hinzufügen</button>
+          <button class="btn" id="neuesKindBtn">+ Athlet*in hinzufügen</button>
         </div>
 
         <div id="kinderListe" style="display:flex;flex-direction:column;gap:12px"></div>
 
         <div class="card" id="form" hidden style="display:flex;flex-direction:column;gap:16px">
-          <h3 style="font-size:17px">Neues Kind hinzufügen</h3>
+          <h3 style="font-size:17px">Athlet*in hinzufügen</h3>
           <div class="field" id="auswahlFeld">
-            <label>Welches Kind?</label>
+            <label>Welche*r Athlet*in?</label>
             <select class="input" id="fKindAuswahl"></select>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
@@ -56,7 +56,7 @@
 
         <div class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-          <span style="font-size:14px">Der Zugang eines Kindes zeigt nur den Trainingsplan und den Austausch mit der zugeordneten Trainerin bzw. dem Trainer – keine Dokumente, Termine oder Kommunikation mit der Regionaltrainerin.</span>
+          <span style="font-size:14px">Der Zugang für Athlet*innen zeigt nur den Trainingsplan und den Austausch mit der zugeordneten Trainerin bzw. dem Trainer – keine Dokumente, Termine oder Kommunikation mit der Regionaltrainerin.</span>
         </div>
 
       </div>
@@ -147,7 +147,7 @@
             '<button class="btn-ghost" data-reset-abbrechen="' + k.id + '" type="button">Abbrechen</button>' +
           '</div>' +
         '</div>';
-      }).join('') || '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet – das passiert bei der Registrierung oder über die Regionaltrainerin.</p>';
+      }).join('') || '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet – das passiert bei der Registrierung oder über die Regionaltrainerin.</p>';
 
       document.querySelectorAll('[data-anzeigen]').forEach((btn) => btn.addEventListener('click', () => {
         const id = btn.dataset.anzeigen;
@@ -211,7 +211,7 @@
 
     document.getElementById('neuesKindBtn').addEventListener('click', () => {
       if (!kinderOhneZugang().length) {
-        alert('Allen deinen Kindern ist bereits ein Zugang eingerichtet. Ein weiteres Kind fügt die Regionaltrainerin dem Kader-Roster hinzu.');
+        alert('Allen deinen Athlet*innen ist bereits ein Zugang eingerichtet. Weitere Athlet*innen fügt die Regionaltrainerin dem Kader-Roster hinzu.');
         return;
       }
       document.getElementById('formFehler').style.display = 'none';

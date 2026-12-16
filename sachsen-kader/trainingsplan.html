@@ -76,7 +76,7 @@
       kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
       window.ekShell.renderElternShell({ activeKey: 'trainingsplan', familie, kinder, client, loginHref: 'login.html' });
       if (!kinder.length) {
-        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
         document.getElementById('loading').hidden = true;
         document.getElementById('content').hidden = false;
         return;
@@ -84,7 +84,7 @@
       const vonUrl = new URLSearchParams(location.search).get('kind');
       aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
     } else {
-      const kindCtx = await window.ekShell.requireKind('kind-login.html');
+      const kindCtx = await window.ekShell.requireKind('athlet-login.html');
       if (!kindCtx) return;
       client = kindCtx.client;
       aktivesKind = { id: kindCtx.kind.id, vorname: kindCtx.kind.vorname };

@@ -35,13 +35,13 @@
         </div>
 
         <div id="trainerKindPicker" hidden class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <label style="font-size:13px;font-weight:600" for="trainerKindSelect">Kind auswählen:</label>
+          <label style="font-size:13px;font-weight:600" for="trainerKindSelect">Athlet*in auswählen:</label>
           <select class="input" id="trainerKindSelect" style="max-width:280px"></select>
         </div>
 
         <div id="elternHinweis" hidden class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-          <span style="font-size:14px" id="elternHinweisText">Du siehst diesen Austausch nur – schreiben können dein Kind und seine Trainer*in.</span>
+          <span style="font-size:14px" id="elternHinweisText">Du siehst diesen Austausch nur – schreiben können deine Athlet*innen und ihre Trainer*innen.</span>
         </div>
 
         <button class="btn" id="neuerBeitragBtn" hidden style="align-self:flex-start">+ Neuen Beitrag teilen</button>
@@ -109,7 +109,7 @@
       kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
       window.ekShell.renderElternShell({ activeKey: 'austausch', familie, kinder, client, loginHref: 'login.html' });
       if (!kinder.length) {
-        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch kein Kind zugeordnet.</p>';
+        document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
         document.getElementById('loading').hidden = true;
         document.getElementById('content').hidden = false;
         return;
