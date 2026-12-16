@@ -590,6 +590,28 @@ create policy "ek_dokument_delete"
   to authenticated
   using (public.ek_is_regionaltrainer());
 
+-- Storage-RLS für den Bucket "ek-dokumente" (muss im Dashboard einmalig als
+-- privater Bucket angelegt werden, siehe Hinweis am Ende dieser Datei).
+-- Ohne diese Policies blockt Supabase Storage jeden Zugriff per Default,
+-- obwohl ek_dokument selbst schon passende Policies hat.
+drop policy if exists "ek_dokumente_storage_select" on storage.objects;
+create policy "ek_dokumente_storage_select"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'ek-dokumente');
+
+drop policy if exists "ek_dokumente_storage_insert" on storage.objects;
+create policy "ek_dokumente_storage_insert"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'ek-dokumente' and public.ek_is_regionaltrainer());
+
+drop policy if exists "ek_dokumente_storage_delete" on storage.objects;
+create policy "ek_dokumente_storage_delete"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'ek-dokumente' and public.ek_is_regionaltrainer());
+
 create table if not exists public.ek_dokument_gelesen (
   dokument_id uuid not null references public.ek_dokument(id) on delete cascade,
   familie_id  uuid not null references public.ek_familie(id) on delete cascade,
@@ -968,6 +990,8 @@ create policy "ek_beitrag_kommentar_insert"
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
+-- Die RLS-Policies für den Bucket legt dieses Skript selbst an (Abschnitt
+-- "ek_dokument"), der Bucket selbst muss aber im Dashboard erstellt werden.
 -- Erste Regionaltrainer*in: zuerst ganz normal über sachsen-kader/login.html
 -- als Trainer*in registrieren, dann im SQL Editor das Update aus Abschnitt 1
 -- ausführen (ist_regionaltrainer = true).
