@@ -97,10 +97,10 @@
 
     let termine = [];
     const orFilter = kindIds.length ? 'fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')' : 'fuer_kind_id.is.null';
-    const { data } = await client.from('ek_termin').select('id, titel, typ, datum, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant').or(orFilter).gte('datum', heute).order('datum');
+    const { data } = await client.from('ek_termin').select('id, titel, typ, datum, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant, dokument_id, ek_dokument(titel, dateipfad)').or(orFilter).gte('datum', heute).order('datum');
     termine = data || [];
 
-    const { data: rsvpRows } = role === 'eltern' && kindIds.length
+    const { data: rsvpRows } = kindIds.length
       ? await client.from('ek_termin_rsvp').select('termin_id, kind_id, status').in('kind_id', kindIds)
       : { data: [] };
     const rsvpByKey = {};
@@ -147,7 +147,25 @@
               '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
             '</div>';
           }
+          let rsvpUebersichtHtml = '';
+          if (t.rsvp_relevant && role === 'trainer') {
+            const relevanteKindIds = t.fuer_kind_id ? (kindIds.includes(t.fuer_kind_id) ? [t.fuer_kind_id] : []) : kindIds;
+            const zugesagtNamen = [], abgesagtNamen = [], offenNamen = [];
+            relevanteKindIds.forEach((kid) => {
+              const status = rsvpByKey[t.id + ':' + kid];
+              const name = kindNameById[kid] || '';
+              if (status === 'zugesagt') zugesagtNamen.push(name);
+              else if (status === 'abgesagt') abgesagtNamen.push(name);
+              else offenNamen.push(name);
+            });
+            rsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
+              '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
+              '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
+              '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
+            '</div>';
+          }
           const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
+          const dokumentHtml = t.ek_dokument ? '<button class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '" data-oeffnen-pfad="' + t.ek_dokument.dateipfad + '">' + t.ek_dokument.titel + ' öffnen</button>' : '';
           return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
             '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
               '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
@@ -156,11 +174,17 @@
             '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px">' + t.titel + '</div>' +
               '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
             '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
-            rsvpHtml + anmeldeHtml +
+            rsvpHtml + anmeldeHtml + dokumentHtml +
+            rsvpUebersichtHtml +
           '</div>';
         }).join('');
         return '<div style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:15px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monat + '</h3>' + items + '</div>';
       }).join('');
+
+      view.querySelectorAll('[data-oeffnen-pfad]').forEach((btn) => btn.addEventListener('click', async () => {
+        const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.oeffnenPfad, 60);
+        if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
+      }));
 
       view.querySelectorAll('[data-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
         const [terminId, kindId, status] = btn.dataset.rsvp.split(':');

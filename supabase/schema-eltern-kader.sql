@@ -987,6 +987,24 @@ create policy "ek_beitrag_kommentar_insert"
 
 
 -- ============================================================================
+-- 11) Verknüpfung Ankündigung <-> Termin <-> Dokument
+-- ============================================================================
+-- Alle drei Tabellen existieren schon weiter oben — hier nur nachträglich per
+-- ALTER TABLE ergänzt (siehe Hinweis bei ek_trainingstag.ist_kadertraining:
+-- CREATE TABLE IF NOT EXISTS legt neue Spalten einer bestehenden Tabelle
+-- nicht nachträglich an).
+
+alter table public.ek_termin add column if not exists dokument_id uuid references public.ek_dokument(id) on delete set null;
+comment on column public.ek_termin.dokument_id is 'Optionaler Bezug auf ein Dokument (z.B. Ausschreibung) zu diesem Termin.';
+
+alter table public.ek_ankuendigung add column if not exists termin_id uuid references public.ek_termin(id) on delete set null;
+comment on column public.ek_ankuendigung.termin_id is 'Optionaler Bezug auf einen Termin (z.B. Anmeldeschluss für eine Sichtung).';
+
+alter table public.ek_ankuendigung add column if not exists dokument_id uuid references public.ek_dokument(id) on delete set null;
+comment on column public.ek_ankuendigung.dokument_id is 'Optionaler Bezug auf ein Dokument (z.B. Ausschreibung) zu dieser Ankündigung.';
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).

@@ -19,6 +19,7 @@
     <div class="ek-sidebar" id="ekSidebar"></div>
     <div class="ek-main">
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="fehler" hidden style="font-size:14px;color:#A85D49">Die Seite konnte nicht geladen werden.</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
         <div>
@@ -61,6 +62,7 @@
   }
 
   (async function () {
+   try {
     const ctx = await window.ekShell.requireElternOderTrainer('login.html');
     if (!ctx) return;
     const { client, role } = ctx;
@@ -86,7 +88,7 @@
     }
 
     async function renderAnk() {
-      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false });
+      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, termin_id, dokument_id, ek_trainer(vorname, nachname), ek_termin(titel, datum), ek_dokument(titel, dateipfad)').order('created_at', { ascending: false });
       const view = document.getElementById('ankView');
       if (!ankuendigungen || !ankuendigungen.length) {
         view.innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Ankündigungen.</p>';
@@ -95,6 +97,12 @@
       const cardsHtml = await Promise.all(ankuendigungen.map(async (a) => {
         const kommentare = await ladeKommentare(a.id);
         const kommentareHtml = kommentare.map((k) => '<div style="font-size:13px"><strong>' + (k.ek_familie ? k.ek_familie.name : 'Familie') + ':</strong> ' + k.text + '</div>').join('');
+        const verknuepftHtml = (a.ek_termin || a.ek_dokument)
+          ? '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#DEE4EC;border-radius:12px;padding:10px 14px">' +
+              (a.ek_termin ? '<span style="font-size:13px;color:#114A7A">📅 Termin: ' + a.ek_termin.titel + ' am ' + new Date(a.ek_termin.datum + 'T00:00:00').toLocaleDateString('de-DE') + '</span>' : '') +
+              (a.ek_dokument ? '<span style="font-size:13px;color:#114A7A">📄 ' + a.ek_dokument.titel + '</span><button class="sendbtn" style="padding:6px 12px;font-size:13px" data-oeffnen-pfad="' + a.ek_dokument.dateipfad + '">Öffnen</button>' : '') +
+            '</div>'
+          : '';
         return '<div class="card" data-ank="' + a.id + '" style="display:flex;flex-direction:column;gap:14px">' +
           '<div style="display:flex;align-items:center;gap:10px">' + rtAvatar +
             '<div><div style="font-weight:600;font-size:14px">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' <span class="pill" style="background:#E6E1F2;color:#5B4B8A;margin-left:6px">Regionaltrainerin</span></div>' +
@@ -102,6 +110,7 @@
           '</div>' +
           '<div style="font-weight:600;font-size:16px">' + a.titel + '</div>' +
           '<div style="font-size:14px;line-height:1.5">' + a.text + '</div>' +
+          verknuepftHtml +
           '<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(17,74,122,0.20);padding-top:12px">' +
             kommentareHtml +
             (role === 'eltern'
@@ -114,6 +123,10 @@
         '</div>';
       }));
       view.innerHTML = cardsHtml.join('');
+      view.querySelectorAll('[data-oeffnen-pfad]').forEach((btn) => btn.addEventListener('click', async () => {
+        const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.oeffnenPfad, 60);
+        if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
+      }));
       if (role === 'eltern') {
         view.querySelectorAll('[data-ank]').forEach((card) => {
           const ankId = card.dataset.ank;
@@ -167,6 +180,12 @@
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
+   } catch (e) {
+    console.error('Kommunikation konnte nicht geladen werden:', e);
+    document.getElementById('loading').hidden = true;
+    document.getElementById('fehler').hidden = false;
+    document.getElementById('fehler').textContent = 'Die Seite konnte nicht geladen werden: ' + (e && e.message ? e.message : e);
+   }
   })();
 })();
 </script>

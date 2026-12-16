@@ -116,6 +116,7 @@
             <div class="field"><label>Uhrzeit (von – bis)</label><input class="input" id="tUhrzeit" placeholder="z. B. 09:00–16:00"></div>
             <div class="field"><label>Ort</label><input class="input" id="tOrt" placeholder="z. B. Landesleistungszentrum Chemnitz"></div>
             <div class="field"><label>Für wen</label><select class="input" id="tFuerWen"><option value="">Gesamter Kader</option></select></div>
+            <div class="field"><label>Dokument verknüpfen (optional)</label><select class="input" id="tDokument"><option value="">– kein Dokument –</option></select></div>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px">
             <input type="checkbox" id="tRsvp"> RSVP (Zu-/Absage) von den Eltern einholen
@@ -168,7 +169,11 @@
       <div class="card" id="ankuendigungCard" style="display:flex;flex-direction:column;gap:14px">
         <h3 style="font-size:17px">Neue Ankündigung an alle Eltern</h3>
         <div class="field"><label>Titel</label><input class="input" id="aTitel" placeholder="z. B. Änderung Trainingszeiten"></div>
-        <div class="field"><label>Text</label><input class="input" id="aText" placeholder="Nachricht an alle Kader-Eltern"></div>
+        <div class="field"><label>Text</label><textarea class="input" id="aText" placeholder="Nachricht an alle Kader-Eltern" style="min-height:140px;resize:vertical"></textarea></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+          <div class="field"><label>Termin verknüpfen (optional)</label><select class="input" id="aTermin"><option value="">– kein Termin –</option></select></div>
+          <div class="field"><label>Dokument verknüpfen (optional)</label><select class="input" id="aDokument"><option value="">– kein Dokument –</option></select></div>
+        </div>
         <div id="aFehler" style="display:none;font-size:13px;color:#A85D49"></div>
         <button class="btn" id="aVeroeffentlichen" style="background:#5B4B8A;align-self:flex-start">Ankündigung veröffentlichen</button>
       </div>
@@ -222,6 +227,19 @@
 
     document.getElementById('eAthlet').innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('') || '<option value="">Keine Athlet*innen</option>';
     document.getElementById('tFuerWen').innerHTML = '<option value="">Gesamter Kader</option>' + athleten.map((a) => '<option value="' + a.id + '">Nur ' + a.vorname + ' ' + a.nachname + '</option>').join('');
+
+    // Für die Verknüpfung Termin<->Dokument bzw. Ankündigung<->Termin/Dokument
+    // (nur Regio, da diese Formulare nur ihr angezeigt werden).
+    if (istRegio) {
+      const [{ data: dokListeFuerAuswahl }, { data: terminListeFuerAuswahl }] = await Promise.all([
+        client.from('ek_dokument').select('id, titel').order('titel'),
+        client.from('ek_termin').select('id, titel, datum').order('datum', { ascending: false }),
+      ]);
+      const dokOptionsHtml = '<option value="">– kein Dokument –</option>' + (dokListeFuerAuswahl || []).map((d) => '<option value="' + d.id + '">' + d.titel + '</option>').join('');
+      document.getElementById('tDokument').innerHTML = dokOptionsHtml;
+      document.getElementById('aDokument').innerHTML = dokOptionsHtml;
+      document.getElementById('aTermin').innerHTML = '<option value="">– kein Termin –</option>' + (terminListeFuerAuswahl || []).map((t) => '<option value="' + t.id + '">' + t.titel + ' (' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + ')</option>').join('');
+    }
 
     // Stat: RSVPs für die nächste Kader-weite Sichtung/Wettkampf mit RSVP.
     (async () => {
@@ -325,11 +343,13 @@
           fuer_kind_id: document.getElementById('tFuerWen').value || null,
           rsvp_relevant: document.getElementById('tRsvp').checked,
           anmeldelink: document.getElementById('tAnmeldelink').value.trim() || null,
+          dokument_id: document.getElementById('tDokument').value || null,
           erstellt_von: trainer.id,
         };
         const { error } = await client.from('ek_termin').insert(zeile);
         if (error) { fehlerEl.textContent = 'Konnte Termin nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
         ['tTitel', 'tUhrzeit', 'tOrt', 'tAnmeldelink'].forEach((id) => { document.getElementById(id).value = ''; });
+        document.getElementById('tDokument').value = '';
         document.getElementById('tRsvp').checked = false;
         document.getElementById('terminForm').hidden = true;
         document.getElementById('terminToggle').textContent = '+ Neuer Kader-Termin';
@@ -451,10 +471,14 @@
         const titel = document.getElementById('aTitel').value.trim();
         const text = document.getElementById('aText').value.trim();
         if (!titel || !text) { fehlerEl.textContent = 'Titel und Text sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
-        const { error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text });
+        const termin_id = document.getElementById('aTermin').value || null;
+        const dokument_id = document.getElementById('aDokument').value || null;
+        const { error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text, termin_id, dokument_id });
         if (error) { fehlerEl.textContent = 'Konnte Ankündigung nicht veröffentlichen: ' + error.message; fehlerEl.style.display = 'block'; return; }
         document.getElementById('aTitel').value = '';
         document.getElementById('aText').value = '';
+        document.getElementById('aTermin').value = '';
+        document.getElementById('aDokument').value = '';
         alert('Ankündigung veröffentlicht.');
       });
     }
