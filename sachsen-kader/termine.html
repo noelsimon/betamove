@@ -12,7 +12,10 @@
   .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
   .daynum { font-size: 13px; font-weight: 600; }
   .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
-  .daycell { aspect-ratio: 1; border-radius: 10px; background: #ffffff; border: 1px solid rgba(17,74,122,0.12); display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 4px; }
+  .daycell { min-height: 86px; border-radius: 10px; background: #ffffff; border: 1px solid rgba(17,74,122,0.12); display: flex; flex-direction: column; align-items: stretch; padding: 6px; gap: 3px; }
+  .daycell.hat-termine { cursor: pointer; }
+  .daycell.hat-termine:hover { border-color: #114A7A; box-shadow: 0 1px 4px rgba(17,74,122,0.15); }
+  .event-chip { font-size: 10px; font-weight: 600; border-radius: 5px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 </style>
 </head>
 <body class="ek-body">
@@ -53,6 +56,15 @@
     </div>
   </div>
   <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+  <div id="terminModal" hidden style="position:fixed;inset:0;background:rgba(17,74,122,0.35);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50">
+    <div class="card" style="max-width:560px;width:100%;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <h3 id="terminModalTitel" style="font-size:17px;margin:0"></h3>
+        <button class="btn-ghost" id="terminModalSchliessen" style="padding:6px 12px;flex-shrink:0">Schließen</button>
+      </div>
+      <div id="terminModalInhalt" style="display:flex;flex-direction:column;gap:14px"></div>
+    </div>
+  </div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -129,102 +141,92 @@
       (zuordnungen || []).forEach((z) => { (trainerKindSet[z.trainer_id] = trainerKindSet[z.trainer_id] || new Set()).add(z.kind_id); });
     }
 
-    function renderListe() {
-      const gruppen = {};
-      termine.forEach((t) => {
-        const monatLabel = new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-        (gruppen[monatLabel] = gruppen[monatLabel] || []).push(t);
-      });
-      const view = document.getElementById('listeView');
-      if (!termine.length) { view.innerHTML = '<p style="font-size:14px;color:#407397">Keine anstehenden Termine.</p>'; return; }
-      view.innerHTML = Object.keys(gruppen).map((monat) => {
-        const items = gruppen[monat].map((t) => {
-          const d = new Date(t.datum + 'T00:00:00');
-          const tag = d.getDate();
-          const wochentag = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
-          const farbe = TYP_FARBE[t.typ];
-          const pillBg = TYP_PILL_BG[t.typ];
-          const istAkzent = t.typ !== 'training';
-          const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
-          let rsvpHtml = '';
-          if (t.rsvp_relevant && role === 'eltern' && kindIds.length) {
-            rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
-              const status = rsvpByKey[t.id + ':' + kid];
-              const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-              const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
-              return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
-                '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
-            }).join('') + '</div>';
-          } else if (t.rsvp_relevant && role === 'trainer') {
-            const status = trainerRsvpByTermin[t.id];
-            const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-            const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
-            rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
-              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
-            '</div>';
-          }
-          let rsvpUebersichtHtml = '';
-          if (t.rsvp_relevant && role === 'trainer') {
-            const relevanteKindIds = t.fuer_kind_id ? (kindIds.includes(t.fuer_kind_id) ? [t.fuer_kind_id] : []) : kindIds;
-            const zugesagtNamen = [], abgesagtNamen = [], offenNamen = [];
-            relevanteKindIds.forEach((kid) => {
-              const status = rsvpByKey[t.id + ':' + kid];
-              const name = kindNameById[kid] || '';
-              if (status === 'zugesagt') zugesagtNamen.push(name);
-              else if (status === 'abgesagt') abgesagtNamen.push(name);
-              else offenNamen.push(name);
-            });
-            rsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
-              '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
-              '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
-              '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
-            '</div>';
-          }
-          let trainerRsvpUebersichtHtml = '';
-          if (t.rsvp_relevant && role === 'trainer') {
-            const trainerRsvps = (trainerRsvpAlleByTermin[t.id] || []).filter((r) => {
-              if (!t.fuer_kind_id) return true; // Kader-weiter Termin: alle Rückmeldungen zählen
-              if (r.ek_trainer && r.ek_trainer.ist_regionaltrainer) return true; // Regio ist immer zuständig
-              const tid = r.ek_trainer && r.ek_trainer.id;
-              return !!tid && !!trainerKindSet[tid] && trainerKindSet[tid].has(t.fuer_kind_id);
-            });
-            const chipsHtml = trainerRsvps.map((r) => {
-              const name = r.ek_trainer ? r.ek_trainer.vorname + ' ' + r.ek_trainer.nachname : '';
-              if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + ' – Absage</span>';
-              if (r.bestaetigt) return '<span class="pill" style="background:#DCEEE5;color:#2F6A54">' + name + ' – bestätigt ✓</span>';
-              return '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">' + name + ' – Zusage' +
-                (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
-                '</span>';
-            }).join(' ');
-            trainerRsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-              '<strong style="color:#114A7A;font-size:12px">Trainer*innen:</strong>' +
-              (chipsHtml || '<span>noch keine Rückmeldung</span>') +
-            '</div>';
-          }
-          const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
-          const dokumentHtml = t.ek_dokument ? '<button class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '" data-oeffnen-pfad="' + t.ek_dokument.dateipfad + '">' + t.ek_dokument.titel + ' öffnen</button>' : '';
-          return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
-            '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
-              '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
-              '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
-            '</div>' +
-            '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px">' + t.titel + '</div>' +
-              '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
-            '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
-            rsvpHtml + anmeldeHtml + dokumentHtml +
-            rsvpUebersichtHtml + trainerRsvpUebersichtHtml +
-          '</div>';
-        }).join('');
-        return '<div style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:15px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monat + '</h3>' + items + '</div>';
-      }).join('');
+    function terminKarteHtml(t) {
+      const d = new Date(t.datum + 'T00:00:00');
+      const tag = d.getDate();
+      const wochentag = d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+      const farbe = TYP_FARBE[t.typ];
+      const pillBg = TYP_PILL_BG[t.typ];
+      const istAkzent = t.typ !== 'training';
+      const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
+      let rsvpHtml = '';
+      if (t.rsvp_relevant && role === 'eltern' && kindIds.length) {
+        rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
+          const status = rsvpByKey[t.id + ':' + kid];
+          const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+          const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+          return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
+            '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
+        }).join('') + '</div>';
+      } else if (t.rsvp_relevant && role === 'trainer') {
+        const status = trainerRsvpByTermin[t.id];
+        const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+        const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+        rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
+          '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
+        '</div>';
+      }
+      let rsvpUebersichtHtml = '';
+      if (t.rsvp_relevant && role === 'trainer') {
+        const relevanteKindIds = t.fuer_kind_id ? (kindIds.includes(t.fuer_kind_id) ? [t.fuer_kind_id] : []) : kindIds;
+        const zugesagtNamen = [], abgesagtNamen = [], offenNamen = [];
+        relevanteKindIds.forEach((kid) => {
+          const status = rsvpByKey[t.id + ':' + kid];
+          const name = kindNameById[kid] || '';
+          if (status === 'zugesagt') zugesagtNamen.push(name);
+          else if (status === 'abgesagt') abgesagtNamen.push(name);
+          else offenNamen.push(name);
+        });
+        rsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
+          '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
+          '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
+          '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
+        '</div>';
+      }
+      let trainerRsvpUebersichtHtml = '';
+      if (t.rsvp_relevant && role === 'trainer') {
+        const trainerRsvps = (trainerRsvpAlleByTermin[t.id] || []).filter((r) => {
+          if (!t.fuer_kind_id) return true; // Kader-weiter Termin: alle Rückmeldungen zählen
+          if (r.ek_trainer && r.ek_trainer.ist_regionaltrainer) return true; // Regio ist immer zuständig
+          const tid = r.ek_trainer && r.ek_trainer.id;
+          return !!tid && !!trainerKindSet[tid] && trainerKindSet[tid].has(t.fuer_kind_id);
+        });
+        const chipsHtml = trainerRsvps.map((r) => {
+          const name = r.ek_trainer ? r.ek_trainer.vorname + ' ' + r.ek_trainer.nachname : '';
+          if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + ' – Absage</span>';
+          if (r.bestaetigt) return '<span class="pill" style="background:#DCEEE5;color:#2F6A54">' + name + ' – bestätigt ✓</span>';
+          return '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">' + name + ' – Zusage' +
+            (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
+            '</span>';
+        }).join(' ');
+        trainerRsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+          '<strong style="color:#114A7A;font-size:12px">Trainer*innen:</strong>' +
+          (chipsHtml || '<span>noch keine Rückmeldung</span>') +
+        '</div>';
+      }
+      const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
+      const dokumentHtml = t.ek_dokument ? '<button class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '" data-oeffnen-pfad="' + t.ek_dokument.dateipfad + '">' + t.ek_dokument.titel + ' öffnen</button>' : '';
+      return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
+        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
+          '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
+          '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+        '</div>' +
+        '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px">' + t.titel + '</div>' +
+          '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
+        '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
+        rsvpHtml + anmeldeHtml + dokumentHtml +
+        rsvpUebersichtHtml + trainerRsvpUebersichtHtml +
+      '</div>';
+    }
 
-      view.querySelectorAll('[data-oeffnen-pfad]').forEach((btn) => btn.addEventListener('click', async () => {
+    function wireTerminEvents(container) {
+      container.querySelectorAll('[data-oeffnen-pfad]').forEach((btn) => btn.addEventListener('click', async () => {
         const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.oeffnenPfad, 60);
         if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
       }));
 
-      view.querySelectorAll('[data-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
+      container.querySelectorAll('[data-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
         const [terminId, kindId, status] = btn.dataset.rsvp.split(':');
         const aktuell = rsvpByKey[terminId + ':' + kindId];
         if (aktuell === status) {
@@ -234,10 +236,10 @@
           await client.from('ek_termin_rsvp').upsert({ termin_id: terminId, kind_id: kindId, status });
           rsvpByKey[terminId + ':' + kindId] = status;
         }
-        renderListe();
+        refreshAlles();
       }));
 
-      view.querySelectorAll('[data-trainer-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
+      container.querySelectorAll('[data-trainer-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
         const [terminId, status] = btn.dataset.trainerRsvp.split(':');
         const aktuell = trainerRsvpByTermin[terminId];
         if (aktuell === status) {
@@ -251,16 +253,65 @@
         const eigeneRow = eigeneRows.find((r) => r.ek_trainer && r.ek_trainer.id === ctx.trainer.id);
         if (eigeneRow) { eigeneRow.status = trainerRsvpByTermin[terminId] || null; if (status === 'abgesagt') eigeneRow.bestaetigt = false; }
         else if (trainerRsvpByTermin[terminId]) { eigeneRows.push({ termin_id: terminId, status: trainerRsvpByTermin[terminId], bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname, ist_regionaltrainer: istRegio } }); trainerRsvpAlleByTermin[terminId] = eigeneRows; }
-        renderListe();
+        refreshAlles();
       }));
 
-      view.querySelectorAll('[data-trainer-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
+      container.querySelectorAll('[data-trainer-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
         const [terminId, trainerId] = btn.dataset.trainerBestaetigen.split(':');
         await client.from('ek_termin_trainer_rsvp').update({ bestaetigt: true }).eq('termin_id', terminId).eq('trainer_id', trainerId);
         const row = (trainerRsvpAlleByTermin[terminId] || []).find((r) => r.ek_trainer && r.ek_trainer.id === trainerId);
         if (row) row.bestaetigt = true;
-        renderListe();
+        refreshAlles();
       }));
+    }
+
+    function renderListe() {
+      const gruppen = {};
+      termine.forEach((t) => {
+        const monatLabel = new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+        (gruppen[monatLabel] = gruppen[monatLabel] || []).push(t);
+      });
+      const view = document.getElementById('listeView');
+      if (!termine.length) { view.innerHTML = '<p style="font-size:14px;color:#407397">Keine anstehenden Termine.</p>'; return; }
+      view.innerHTML = Object.keys(gruppen).map((monat) => {
+        const items = gruppen[monat].map((t) => terminKarteHtml(t)).join('');
+        return '<div style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:15px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monat + '</h3>' + items + '</div>';
+      }).join('');
+      wireTerminEvents(view);
+    }
+
+    let modalAktuellerTag = null; // { jahr, monatIdx, tag } wenn das Termin-Detail-Popup offen ist
+
+    function terminModalInhaltRendern() {
+      if (!modalAktuellerTag) return;
+      const { jahr, monatIdx, tag } = modalAktuellerTag;
+      const termineAmTag = termine.filter((t) => {
+        const d = new Date(t.datum + 'T00:00:00');
+        return d.getFullYear() === jahr && d.getMonth() === monatIdx && d.getDate() === tag;
+      });
+      document.getElementById('terminModalTitel').textContent = tag + '. ' + new Date(jahr, monatIdx, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+      const inhalt = document.getElementById('terminModalInhalt');
+      inhalt.innerHTML = termineAmTag.length ? termineAmTag.map((t) => terminKarteHtml(t)).join('') : '<p style="font-size:13px;color:#407397">Keine Termine an diesem Tag.</p>';
+      wireTerminEvents(inhalt);
+    }
+
+    function terminModalOeffnen(jahr, monatIdx, tag) {
+      modalAktuellerTag = { jahr, monatIdx, tag };
+      terminModalInhaltRendern();
+      document.getElementById('terminModal').hidden = false;
+    }
+
+    function terminModalSchliessen() {
+      modalAktuellerTag = null;
+      document.getElementById('terminModal').hidden = true;
+    }
+
+    document.getElementById('terminModalSchliessen').addEventListener('click', terminModalSchliessen);
+    document.getElementById('terminModal').addEventListener('click', (e) => { if (e.target.id === 'terminModal') terminModalSchliessen(); });
+
+    function refreshAlles() {
+      renderListe();
+      if (modalAktuellerTag) terminModalInhaltRendern();
     }
 
     const heuteDatum = new Date();
@@ -273,36 +324,31 @@
       const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
       const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
       const terminProTag = {};
-      const termineImMonat = [];
       termine.forEach((t) => {
         const d = new Date(t.datum + 'T00:00:00');
         if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
           (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t);
-          termineImMonat.push(t);
         }
       });
-      termineImMonat.sort((a, b) => a.datum.localeCompare(b.datum));
       let cells = '';
       for (let i = 0; i < startOffset; i++) cells += '<div class="daycell" style="border:none"></div>';
+      const MAX_SICHTBAR = 2;
       for (let tag = 1; tag <= anzahlTage; tag++) {
-        const termineAmTag = terminProTag[tag] || [];
+        const termineAmTag = (terminProTag[tag] || []).slice().sort((a, b) => (a.uhrzeit || '').localeCompare(b.uhrzeit || ''));
         const istHeute = jahr === heuteDatum.getFullYear() && monatIdx === heuteDatum.getMonth() && tag === heuteDatum.getDate();
-        const dots = termineAmTag.map((t) => '<span class="dot" style="background:' + (istHeute ? '#ffffff' : TYP_FARBE[t.typ]) + '"></span>').join('');
-        const titelTitle = termineAmTag.map((t) => t.titel + ' (' + TYP_LABEL[t.typ] + ')').join(', ');
-        cells += '<div class="daycell"' + (titelTitle ? ' title="' + titelTitle.replace(/"/g, '&quot;') + '"' : '') + ' style="' + (istHeute ? 'background:#114A7A;color:#ffffff;border-color:#114A7A' : '') + '"><span class="daynum">' + tag + '</span>' + dots + '</div>';
+        const hatTermine = termineAmTag.length > 0;
+        const chipsHtml = termineAmTag.slice(0, MAX_SICHTBAR).map((t) =>
+          '<span class="event-chip" style="background:' + TYP_PILL_BG[t.typ] + ';color:' + TYP_FARBE[t.typ] + '">' + t.titel + '</span>'
+        ).join('');
+        const mehrHtml = termineAmTag.length > MAX_SICHTBAR
+          ? '<span style="font-size:10px;font-weight:600;color:#407397">+' + (termineAmTag.length - MAX_SICHTBAR) + ' weitere</span>'
+          : '';
+        cells += '<div class="daycell' + (hatTermine ? ' hat-termine' : '') + '"' + (hatTermine ? ' data-tag="' + tag + '"' : '') +
+          ' style="' + (istHeute ? 'border:2px solid #114A7A' : '') + '">' +
+          '<span class="daynum" style="' + (istHeute ? 'color:#114A7A' : '') + '">' + tag + '</span>' +
+          chipsHtml + mehrHtml +
+        '</div>';
       }
-      const monatListeHtml = termineImMonat.length
-        ? '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid rgba(17,74,122,0.20);padding-top:14px">' +
-            termineImMonat.map((t) => {
-              const d = new Date(t.datum + 'T00:00:00');
-              return '<div style="display:flex;align-items:center;gap:10px;font-size:13px">' +
-                '<span style="font-weight:600;color:#114A7A;min-width:34px">' + d.getDate() + '.' + (d.getMonth() + 1) + '.</span>' +
-                '<span class="pill" style="background:' + TYP_PILL_BG[t.typ] + ';color:' + TYP_FARBE[t.typ] + '">' + TYP_LABEL[t.typ] + '</span>' +
-                '<span>' + t.titel + '</span>' +
-              '</div>';
-            }).join('') +
-          '</div>'
-        : '<p style="margin:0;font-size:13px;color:#407397">Keine Termine in diesem Monat.</p>';
       document.getElementById('kalenderView').innerHTML =
         '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
@@ -319,7 +365,6 @@
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#9C6B1F"></span> Frist</span>' +
           '</div>' +
-          monatListeHtml +
         '</div>';
       document.getElementById('kalVorMonat').addEventListener('click', () => {
         kalAnzeigeMonat--; if (kalAnzeigeMonat < 0) { kalAnzeigeMonat = 11; kalAnzeigeJahr--; }
@@ -328,6 +373,9 @@
       document.getElementById('kalNaechMonat').addEventListener('click', () => {
         kalAnzeigeMonat++; if (kalAnzeigeMonat > 11) { kalAnzeigeMonat = 0; kalAnzeigeJahr++; }
         renderKalender();
+      });
+      document.getElementById('kalenderView').querySelectorAll('[data-tag]').forEach((cell) => {
+        cell.addEventListener('click', () => terminModalOeffnen(jahr, monatIdx, Number(cell.dataset.tag)));
       });
     }
 
