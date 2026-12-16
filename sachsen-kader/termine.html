@@ -69,12 +69,24 @@
   }
 
   (async function () {
-    const ctx = await window.ekShell.requireEltern('login.html');
+    const ctx = await window.ekShell.requireElternOderTrainer('login.html');
     if (!ctx) return;
-    const { client, familie } = ctx;
-    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
-    window.ekShell.renderElternShell({ activeKey: 'termine', familie, kinder, client, loginHref: 'login.html' });
-    document.getElementById('unterzeile').textContent = kinder.length
+    const { client, role } = ctx;
+    let kinder = [];
+    if (role === 'eltern') {
+      kinder = await window.ekShell.ladeKinderMitTrainern(client, ctx.familie.id);
+      window.ekShell.renderElternShell({ activeKey: 'termine', familie: ctx.familie, kinder, client, loginHref: 'login.html' });
+    } else {
+      window.ekShell.renderTrainerSharedShell({ activeKey: 'termine', trainer: ctx.trainer, client, loginHref: 'login.html' });
+      if (ctx.trainer.ist_regionaltrainer) {
+        const { data } = await client.from('ek_kind').select('id, vorname, nachname');
+        kinder = data || [];
+      } else {
+        const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname)').eq('trainer_id', ctx.trainer.id);
+        kinder = (data || []).map((z) => z.ek_kind).filter(Boolean);
+      }
+    }
+    document.getElementById('unterzeile').textContent = role === 'eltern' && kinder.length
       ? 'Alle wichtigen Termine für ' + kinder.map((k) => k.vorname).join(' und ') + ' auf einen Blick.'
       : 'Alle wichtigen Termine für den Kader auf einen Blick.';
 
@@ -88,11 +100,17 @@
     const { data } = await client.from('ek_termin').select('id, titel, typ, datum, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant').or(orFilter).gte('datum', heute).order('datum');
     termine = data || [];
 
-    const { data: rsvpRows } = kindIds.length
+    const { data: rsvpRows } = role === 'eltern' && kindIds.length
       ? await client.from('ek_termin_rsvp').select('termin_id, kind_id, status').in('kind_id', kindIds)
       : { data: [] };
     const rsvpByKey = {};
     (rsvpRows || []).forEach((r) => { rsvpByKey[r.termin_id + ':' + r.kind_id] = r.status; });
+
+    const trainerRsvpByTermin = {};
+    if (role === 'trainer') {
+      const { data: trainerRsvpRows } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', ctx.trainer.id);
+      (trainerRsvpRows || []).forEach((r) => { trainerRsvpByTermin[r.termin_id] = r.status; });
+    }
 
     function renderListe() {
       const gruppen = {};
@@ -112,7 +130,7 @@
           const istAkzent = t.typ !== 'training';
           const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
           let rsvpHtml = '';
-          if (t.rsvp_relevant && kindIds.length) {
+          if (t.rsvp_relevant && role === 'eltern' && kindIds.length) {
             rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
               const status = rsvpByKey[t.id + ':' + kid];
               const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
@@ -120,6 +138,14 @@
               return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
                 '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
             }).join('') + '</div>';
+          } else if (t.rsvp_relevant && role === 'trainer') {
+            const status = trainerRsvpByTermin[t.id];
+            const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+            const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+            rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
+              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
+            '</div>';
           }
           const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
           return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
@@ -145,6 +171,19 @@
         } else {
           await client.from('ek_termin_rsvp').upsert({ termin_id: terminId, kind_id: kindId, status });
           rsvpByKey[terminId + ':' + kindId] = status;
+        }
+        renderListe();
+      }));
+
+      view.querySelectorAll('[data-trainer-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
+        const [terminId, status] = btn.dataset.trainerRsvp.split(':');
+        const aktuell = trainerRsvpByTermin[terminId];
+        if (aktuell === status) {
+          await client.from('ek_termin_trainer_rsvp').delete().eq('termin_id', terminId).eq('trainer_id', ctx.trainer.id);
+          delete trainerRsvpByTermin[terminId];
+        } else {
+          await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: ctx.trainer.id, status });
+          trainerRsvpByTermin[terminId] = status;
         }
         renderListe();
       }));

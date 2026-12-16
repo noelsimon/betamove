@@ -706,6 +706,33 @@ create policy "ek_termin_rsvp_write"
   using (public.ek_is_eltern_von(kind_id) or public.ek_is_kind_selbst(kind_id))
   with check (public.ek_is_eltern_von(kind_id) or public.ek_is_kind_selbst(kind_id));
 
+create table if not exists public.ek_termin_trainer_rsvp (
+  termin_id  uuid not null references public.ek_termin(id) on delete cascade,
+  trainer_id uuid not null references public.ek_trainer(id) on delete cascade,
+  status     text not null,
+  updated_at timestamptz not null default now(),
+
+  primary key (termin_id, trainer_id),
+  constraint ek_termin_trainer_rsvp_status check (status in ('zugesagt', 'abgesagt'))
+);
+
+comment on table public.ek_termin_trainer_rsvp is 'Zu-/Absage von Trainer*innen zu einem Termin (z.B. Teilnahme an einer Trainingsmaßnahme als Betreuer*in). Fehlende Zeile = noch keine Rückmeldung.';
+
+alter table public.ek_termin_trainer_rsvp enable row level security;
+
+drop policy if exists "ek_termin_trainer_rsvp_select" on public.ek_termin_trainer_rsvp;
+create policy "ek_termin_trainer_rsvp_select"
+  on public.ek_termin_trainer_rsvp for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_termin_trainer_rsvp_write_self" on public.ek_termin_trainer_rsvp;
+create policy "ek_termin_trainer_rsvp_write_self"
+  on public.ek_termin_trainer_rsvp for all
+  to authenticated
+  using (exists (select 1 from public.ek_trainer t where t.id = trainer_id and t.user_id = auth.uid()))
+  with check (exists (select 1 from public.ek_trainer t where t.id = trainer_id and t.user_id = auth.uid()));
+
 
 -- ============================================================================
 -- 9) ek_trainingsplan + ek_trainingstag (Trainingsplan.dc.html)

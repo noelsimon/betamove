@@ -204,6 +204,72 @@
     return { client, session, trainer };
   }
 
+  // Für Seiten, die sowohl Eltern als auch Trainer*innen offenstehen
+  // (Dokumente/Termine/Kommunikation): prüft erst die Eltern-, dann die
+  // Trainer-Session (beide sind unabhängige Supabase-Clients mit eigenem
+  // storageKey) und liefert die jeweils passende Rolle zurück.
+  async function requireElternOderTrainer(loginHref) {
+    const { client: elternClient } = window.ekGetClient('eltern');
+    if (elternClient) {
+      const { data: { session } } = await elternClient.auth.getSession();
+      if (session) {
+        const { data: familie } = await elternClient
+          .from('ek_familie').select('id, name, eltern_user_id').eq('eltern_user_id', session.user.id).maybeSingle();
+        if (familie) return { role: 'eltern', client: elternClient, session, familie };
+      }
+    }
+    const { client: trainerClient } = window.ekGetClient('trainer');
+    if (trainerClient) {
+      const { data: { session } } = await trainerClient.auth.getSession();
+      if (session) {
+        const { data: trainer } = await trainerClient
+          .from('ek_trainer').select('id, vorname, nachname, ist_regionaltrainer').eq('user_id', session.user.id).maybeSingle();
+        if (trainer) return { role: 'trainer', client: trainerClient, session, trainer };
+      }
+    }
+    location.href = loginHref;
+    return null;
+  }
+
+  const TRAINER_SHARED_KEYS = ['dokumente', 'termine', 'kommunikation'];
+
+  // Topbar + Sidebar für Trainer*innen, die eine der drei gemeinsamen
+  // Eltern-Seiten (Dokumente/Termine/Kommunikation) ansehen — gleiche
+  // Trainer-Topbar wie auf regionaltrainer.html, aber mit einer schlanken
+  // Sidebar statt der Eltern-Kinderübersicht.
+  function renderTrainerSharedShell(opts) {
+    const { activeKey, trainer, client, loginHref } = opts;
+    renderTrainerTopbar(trainer, client, loginHref);
+
+    const navItems = NAV_ITEMS.filter((item) => TRAINER_SHARED_KEYS.includes(item.key));
+
+    const sidebar = document.getElementById('ekSidebar');
+    if (sidebar) {
+      const navHtml = navItems.map((item) => {
+        const active = item.key === activeKey;
+        const style = active ? 'background:' + item.bg + ';color:' + item.fg + ';font-weight:600' : 'color:#114A7A';
+        return '<a href="' + item.href + '" class="navlink' + (active ? ' active' : '') + '" style="' + style + '">' +
+          '<span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 17) + '</span>' +
+          item.label +
+        '</a>';
+      }).join('');
+
+      const dashboardLinkHtml =
+        '<a href="regionaltrainer.html" class="navlink" style="color:#114A7A">' +
+          '<span class="navicon" style="background:#DEE4EC;color:#114A7A">' + svgIcon('<path d="M15 18l-6-6 6-6"/>', 17) + '</span>Zum Dashboard' +
+        '</a>';
+      sidebar.innerHTML = '<nav style="display:flex;flex-direction:column;gap:4px">' + dashboardLinkHtml + navHtml + '</nav>';
+    }
+
+    const bottomTabs = document.getElementById('ekBottomTabs');
+    if (bottomTabs) {
+      bottomTabs.innerHTML = navItems.map((item) => {
+        const active = item.key === activeKey;
+        return '<a href="' + item.href + '"><span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 18) + '</span></a>';
+      }).join('');
+    }
+  }
+
   // Schliesst eine Eltern-Registrierung ab: legt die ek_familie-Zeile an
   // (einmalig, idempotent) und löst die beim Signup gewählte Kind-Zuordnung
   // auf. Läuft entweder sofort nach signUp() (wenn die E-Mail-Bestätigung
@@ -248,6 +314,8 @@
     ladeTrainerFuerKind,
     renderTrainerTopbar,
     requireTrainer,
+    requireElternOderTrainer,
+    renderTrainerSharedShell,
     logoutUndWeiter,
     vervollstaendigeRegistrierungEltern,
   };

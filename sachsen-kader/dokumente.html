@@ -56,15 +56,21 @@
   ];
 
   (async function () {
-    const ctx = await window.ekShell.requireEltern('login.html');
+    const ctx = await window.ekShell.requireElternOderTrainer('login.html');
     if (!ctx) return;
-    const { client, familie } = ctx;
-    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
-    window.ekShell.renderElternShell({ activeKey: 'dokumente', familie, kinder, client, loginHref: 'login.html' });
+    const { client, role } = ctx;
+    if (role === 'eltern') {
+      const kinder = await window.ekShell.ladeKinderMitTrainern(client, ctx.familie.id);
+      window.ekShell.renderElternShell({ activeKey: 'dokumente', familie: ctx.familie, kinder, client, loginHref: 'login.html' });
+    } else {
+      window.ekShell.renderTrainerSharedShell({ activeKey: 'dokumente', trainer: ctx.trainer, client, loginHref: 'login.html' });
+    }
 
     const { count: familienAnzahl } = await client.from('ek_familie').select('id', { count: 'exact', head: true });
     const { data: alleDocs } = await client.from('ek_dokument').select('id, titel, kategorie, dateipfad, dateityp, dateigroesse_kb, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false });
-    const { data: gelesenRows } = await client.from('ek_dokument_gelesen').select('dokument_id').eq('familie_id', familie.id);
+    const { data: gelesenRows } = role === 'eltern'
+      ? await client.from('ek_dokument_gelesen').select('dokument_id').eq('familie_id', ctx.familie.id)
+      : { data: [] };
     const gelesenSet = new Set((gelesenRows || []).map((r) => r.dokument_id));
 
     const docGelesenCounts = {};
@@ -102,8 +108,8 @@
       list.querySelectorAll('[data-oeffnen]').forEach((btn) => btn.addEventListener('click', async () => {
         const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.pfad, 60);
         if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
-        if (!gelesenSet.has(btn.dataset.oeffnen)) {
-          await client.from('ek_dokument_gelesen').upsert({ dokument_id: btn.dataset.oeffnen, familie_id: familie.id });
+        if (role === 'eltern' && !gelesenSet.has(btn.dataset.oeffnen)) {
+          await client.from('ek_dokument_gelesen').upsert({ dokument_id: btn.dataset.oeffnen, familie_id: ctx.familie.id });
           gelesenSet.add(btn.dataset.oeffnen);
           docGelesenCounts[btn.dataset.oeffnen] = (docGelesenCounts[btn.dataset.oeffnen] || 0) + 1;
           renderDocs();
