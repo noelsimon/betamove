@@ -106,10 +106,18 @@
     const rsvpByKey = {};
     (rsvpRows || []).forEach((r) => { rsvpByKey[r.termin_id + ':' + r.kind_id] = r.status; });
 
+    const istRegio = role === 'trainer' && !!ctx.trainer.ist_regionaltrainer;
     const trainerRsvpByTermin = {};
+    const trainerRsvpAlleByTermin = {};
     if (role === 'trainer') {
       const { data: trainerRsvpRows } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', ctx.trainer.id);
       (trainerRsvpRows || []).forEach((r) => { trainerRsvpByTermin[r.termin_id] = r.status; });
+
+      const terminIdsMitRsvp = termine.filter((t) => t.rsvp_relevant).map((t) => t.id);
+      if (terminIdsMitRsvp.length) {
+        const { data: alleTrainerRsvps } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status, bestaetigt, ek_trainer(id, vorname, nachname)').in('termin_id', terminIdsMitRsvp);
+        (alleTrainerRsvps || []).forEach((r) => { (trainerRsvpAlleByTermin[r.termin_id] = trainerRsvpAlleByTermin[r.termin_id] || []).push(r); });
+      }
     }
 
     function renderListe() {
@@ -164,6 +172,22 @@
               '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
             '</div>';
           }
+          let trainerRsvpUebersichtHtml = '';
+          if (t.rsvp_relevant && role === 'trainer') {
+            const trainerRsvps = trainerRsvpAlleByTermin[t.id] || [];
+            const chipsHtml = trainerRsvps.map((r) => {
+              const name = r.ek_trainer ? r.ek_trainer.vorname + ' ' + r.ek_trainer.nachname : '';
+              if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + ' – Absage</span>';
+              if (r.bestaetigt) return '<span class="pill" style="background:#DCEEE5;color:#2F6A54">' + name + ' – bestätigt ✓</span>';
+              return '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">' + name + ' – Zusage' +
+                (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
+                '</span>';
+            }).join(' ');
+            trainerRsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<strong style="color:#114A7A;font-size:12px">Trainer*innen:</strong>' +
+              (chipsHtml || '<span>noch keine Rückmeldung</span>') +
+            '</div>';
+          }
           const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
           const dokumentHtml = t.ek_dokument ? '<button class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '" data-oeffnen-pfad="' + t.ek_dokument.dateipfad + '">' + t.ek_dokument.titel + ' öffnen</button>' : '';
           return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
@@ -175,7 +199,7 @@
               '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
             '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
             rsvpHtml + anmeldeHtml + dokumentHtml +
-            rsvpUebersichtHtml +
+            rsvpUebersichtHtml + trainerRsvpUebersichtHtml +
           '</div>';
         }).join('');
         return '<div style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:15px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monat + '</h3>' + items + '</div>';
@@ -206,16 +230,31 @@
           await client.from('ek_termin_trainer_rsvp').delete().eq('termin_id', terminId).eq('trainer_id', ctx.trainer.id);
           delete trainerRsvpByTermin[terminId];
         } else {
-          await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: ctx.trainer.id, status });
+          await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: ctx.trainer.id, status, bestaetigt: status === 'abgesagt' ? false : undefined });
           trainerRsvpByTermin[terminId] = status;
         }
+        const eigeneRows = trainerRsvpAlleByTermin[terminId] || [];
+        const eigeneRow = eigeneRows.find((r) => r.ek_trainer && r.ek_trainer.id === ctx.trainer.id);
+        if (eigeneRow) { eigeneRow.status = trainerRsvpByTermin[terminId] || null; if (status === 'abgesagt') eigeneRow.bestaetigt = false; }
+        else if (trainerRsvpByTermin[terminId]) { eigeneRows.push({ termin_id: terminId, status: trainerRsvpByTermin[terminId], bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname } }); trainerRsvpAlleByTermin[terminId] = eigeneRows; }
+        renderListe();
+      }));
+
+      view.querySelectorAll('[data-trainer-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
+        const [terminId, trainerId] = btn.dataset.trainerBestaetigen.split(':');
+        await client.from('ek_termin_trainer_rsvp').update({ bestaetigt: true }).eq('termin_id', terminId).eq('trainer_id', trainerId);
+        const row = (trainerRsvpAlleByTermin[terminId] || []).find((r) => r.ek_trainer && r.ek_trainer.id === trainerId);
+        if (row) row.bestaetigt = true;
         renderListe();
       }));
     }
 
+    const heuteDatum = new Date();
+    let kalAnzeigeJahr = heuteDatum.getFullYear();
+    let kalAnzeigeMonat = heuteDatum.getMonth();
+
     function renderKalender() {
-      const jetzt = new Date();
-      const jahr = jetzt.getFullYear(), monatIdx = jetzt.getMonth();
+      const jahr = kalAnzeigeJahr, monatIdx = kalAnzeigeMonat;
       const ersterTag = new Date(jahr, monatIdx, 1);
       const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
       const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
@@ -230,13 +269,17 @@
       for (let i = 0; i < startOffset; i++) cells += '<div class="daycell" style="border:none"></div>';
       for (let tag = 1; tag <= anzahlTage; tag++) {
         const typen = terminProTag[tag] || [];
-        const istHeute = tag === jetzt.getDate();
+        const istHeute = jahr === heuteDatum.getFullYear() && monatIdx === heuteDatum.getMonth() && tag === heuteDatum.getDate();
         const dots = typen.map((t) => '<span class="dot" style="background:' + (istHeute ? '#ffffff' : TYP_FARBE[t]) + '"></span>').join('');
         cells += '<div class="daycell" style="' + (istHeute ? 'background:#114A7A;color:#ffffff;border-color:#114A7A' : '') + '"><span class="daynum">' + tag + '</span>' + dots + '</div>';
       }
       document.getElementById('kalenderView').innerHTML =
         '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +
-          '<h3 style="font-size:17px">' + jetzt.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + '</h3>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+            '<button class="btn-ghost" id="kalVorMonat" style="padding:6px 14px">←</button>' +
+            '<h3 style="font-size:17px;margin:0">' + new Date(jahr, monatIdx, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + '</h3>' +
+            '<button class="btn-ghost" id="kalNaechMonat" style="padding:6px 14px">→</button>' +
+          '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">' +
             ['Mo','Di','Mi','Do','Fr','Sa','So'].map((d) => '<div style="font-size:11px;font-weight:600;color:#407397;text-align:center;padding:4px 0">' + d + '</div>').join('') +
             cells +
@@ -246,8 +289,15 @@
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#9C6B1F"></span> Frist</span>' +
           '</div>' +
-          '<p style="margin:0;font-size:13px;color:#407397">Termine der Folgemonate siehe Liste-Ansicht.</p>' +
         '</div>';
+      document.getElementById('kalVorMonat').addEventListener('click', () => {
+        kalAnzeigeMonat--; if (kalAnzeigeMonat < 0) { kalAnzeigeMonat = 11; kalAnzeigeJahr--; }
+        renderKalender();
+      });
+      document.getElementById('kalNaechMonat').addEventListener('click', () => {
+        kalAnzeigeMonat++; if (kalAnzeigeMonat > 11) { kalAnzeigeMonat = 0; kalAnzeigeJahr++; }
+        renderKalender();
+      });
     }
 
     const tabListe = document.getElementById('tabListe');

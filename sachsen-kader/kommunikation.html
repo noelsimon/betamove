@@ -89,7 +89,7 @@
     }
 
     async function renderAnk() {
-      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, termin_id, dokument_id, ek_trainer(vorname, nachname), ek_termin(titel, datum), ek_dokument(titel, dateipfad)').order('created_at', { ascending: false });
+      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
       const view = document.getElementById('ankView');
       if (!ankuendigungen || !ankuendigungen.length) {
         view.innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Ankündigungen.</p>';
@@ -98,10 +98,12 @@
       const cardsHtml = await Promise.all(ankuendigungen.map(async (a) => {
         const kommentare = await ladeKommentare(a.id);
         const kommentareHtml = kommentare.map((k) => '<div style="font-size:13px"><strong>' + (k.ek_familie ? k.ek_familie.name : 'Familie') + ':</strong> ' + k.text + '</div>').join('');
-        const verknuepftHtml = (a.ek_termin || a.ek_dokument)
+        const verknuepfteTermine = (a.ek_ankuendigung_termin || []).map((v) => v.ek_termin).filter(Boolean);
+        const verknuepfteDokumente = (a.ek_ankuendigung_dokument || []).map((v) => v.ek_dokument).filter(Boolean);
+        const verknuepftHtml = (verknuepfteTermine.length || verknuepfteDokumente.length)
           ? '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#DEE4EC;border-radius:12px;padding:10px 14px">' +
-              (a.ek_termin ? '<span style="font-size:13px;color:#114A7A">📅 Termin: ' + a.ek_termin.titel + ' am ' + new Date(a.ek_termin.datum + 'T00:00:00').toLocaleDateString('de-DE') + '</span>' : '') +
-              (a.ek_dokument ? '<span style="font-size:13px;color:#114A7A">📄 ' + a.ek_dokument.titel + '</span><button class="sendbtn" style="padding:6px 12px;font-size:13px" data-oeffnen-pfad="' + a.ek_dokument.dateipfad + '">Öffnen</button>' : '') +
+              verknuepfteTermine.map((t) => '<span style="font-size:13px;color:#114A7A">📅 ' + t.titel + ' am ' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + '</span>').join('') +
+              verknuepfteDokumente.map((d) => '<span style="font-size:13px;color:#114A7A">📄 ' + d.titel + '</span><button class="sendbtn" style="padding:6px 12px;font-size:13px" data-oeffnen-pfad="' + d.dateipfad + '">Öffnen</button>').join('') +
             '</div>'
           : '';
         return '<div class="card" data-ank="' + a.id + '" style="display:flex;flex-direction:column;gap:14px">' +

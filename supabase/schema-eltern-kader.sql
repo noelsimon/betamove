@@ -989,19 +989,123 @@ create policy "ek_beitrag_kommentar_insert"
 -- ============================================================================
 -- 11) Verknüpfung Ankündigung <-> Termin <-> Dokument
 -- ============================================================================
--- Alle drei Tabellen existieren schon weiter oben — hier nur nachträglich per
--- ALTER TABLE ergänzt (siehe Hinweis bei ek_trainingstag.ist_kadertraining:
--- CREATE TABLE IF NOT EXISTS legt neue Spalten einer bestehenden Tabelle
--- nicht nachträglich an).
+-- Termin -> Dokument bleibt 1:1 (z.B. Ausschreibung zu einer Sichtung).
+-- Ankündigung <-> Termin und Ankündigung <-> Dokument sind many-to-many: eine
+-- Ankündigung kann z.B. gleichzeitig zu einem Wettkampf UND einer
+-- Trainingsmaßnahme gehören und mehrere Dokumente betreffen — daher zwei
+-- Verknüpfungstabellen statt der ursprünglich einzelnen Spalten (die beide
+-- erst in der vorherigen Version dieses Skripts angelegt wurden und hier
+-- durch die Verknüpfungstabellen ersetzt werden).
 
 alter table public.ek_termin add column if not exists dokument_id uuid references public.ek_dokument(id) on delete set null;
 comment on column public.ek_termin.dokument_id is 'Optionaler Bezug auf ein Dokument (z.B. Ausschreibung) zu diesem Termin.';
 
-alter table public.ek_ankuendigung add column if not exists termin_id uuid references public.ek_termin(id) on delete set null;
-comment on column public.ek_ankuendigung.termin_id is 'Optionaler Bezug auf einen Termin (z.B. Anmeldeschluss für eine Sichtung).';
+alter table public.ek_ankuendigung drop column if exists termin_id;
+alter table public.ek_ankuendigung drop column if exists dokument_id;
 
-alter table public.ek_ankuendigung add column if not exists dokument_id uuid references public.ek_dokument(id) on delete set null;
-comment on column public.ek_ankuendigung.dokument_id is 'Optionaler Bezug auf ein Dokument (z.B. Ausschreibung) zu dieser Ankündigung.';
+create table if not exists public.ek_ankuendigung_termin (
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  termin_id       uuid not null references public.ek_termin(id) on delete cascade,
+  primary key (ankuendigung_id, termin_id)
+);
+
+comment on table public.ek_ankuendigung_termin is 'Many-to-many: eine Ankündigung kann mehrere Termine betreffen (z.B. Wettkampf + Trainingsmaßnahme).';
+
+alter table public.ek_ankuendigung_termin enable row level security;
+
+drop policy if exists "ek_ankuendigung_termin_select" on public.ek_ankuendigung_termin;
+create policy "ek_ankuendigung_termin_select"
+  on public.ek_ankuendigung_termin for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_ankuendigung_termin_write" on public.ek_ankuendigung_termin;
+create policy "ek_ankuendigung_termin_write"
+  on public.ek_ankuendigung_termin for all
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+create table if not exists public.ek_ankuendigung_dokument (
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  dokument_id     uuid not null references public.ek_dokument(id) on delete cascade,
+  primary key (ankuendigung_id, dokument_id)
+);
+
+comment on table public.ek_ankuendigung_dokument is 'Many-to-many: eine Ankündigung kann mehrere Dokumente betreffen.';
+
+alter table public.ek_ankuendigung_dokument enable row level security;
+
+drop policy if exists "ek_ankuendigung_dokument_select" on public.ek_ankuendigung_dokument;
+create policy "ek_ankuendigung_dokument_select"
+  on public.ek_ankuendigung_dokument for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_ankuendigung_dokument_write" on public.ek_ankuendigung_dokument;
+create policy "ek_ankuendigung_dokument_write"
+  on public.ek_ankuendigung_dokument for all
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+
+-- ============================================================================
+-- 12) Trainer*innen-RSVP: Regionaltrainerin bestätigt die Teilnahme explizit
+-- ============================================================================
+-- Eine Zusage einer Trainerin/eines Trainers ist erstmal nur "interessiert/
+-- verfügbar"; final gilt die Teilnahme erst, wenn die Regionaltrainerin sie
+-- bestätigt (z.B. weil nicht für jede Trainingsmaßnahme alle gebraucht werden).
+
+alter table public.ek_termin_trainer_rsvp add column if not exists bestaetigt boolean not null default false;
+comment on column public.ek_termin_trainer_rsvp.bestaetigt is 'Erst wenn true, gilt die Zusage der Trainer*in als von der Regionaltrainerin final bestätigt.';
+
+drop policy if exists "ek_termin_trainer_rsvp_regio_bestaetigen" on public.ek_termin_trainer_rsvp;
+create policy "ek_termin_trainer_rsvp_regio_bestaetigen"
+  on public.ek_termin_trainer_rsvp for update
+  to authenticated
+  using (public.ek_is_regionaltrainer())
+  with check (public.ek_is_regionaltrainer());
+
+
+-- ============================================================================
+-- 13) Eltern dürfen im Austausch (ek_beitrag) jetzt auch selbst schreiben
+-- ============================================================================
+drop policy if exists "ek_beitrag_insert" on public.ek_beitrag;
+create policy "ek_beitrag_insert"
+  on public.ek_beitrag for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and (public.ek_is_kind_selbst(kind_id) or public.ek_is_trainer_von(kind_id) or public.ek_is_eltern_von(kind_id))
+  );
+
+drop policy if exists "ek_beitrag_kommentar_insert" on public.ek_beitrag_kommentar;
+create policy "ek_beitrag_kommentar_insert"
+  on public.ek_beitrag_kommentar for insert
+  to authenticated
+  with check (
+    autor_user_id = auth.uid()
+    and exists (
+      select 1 from public.ek_beitrag b
+      where b.id = ek_beitrag_kommentar.beitrag_id
+        and (public.ek_is_kind_selbst(b.kind_id) or public.ek_is_trainer_von(b.kind_id) or public.ek_is_eltern_von(b.kind_id))
+    )
+  );
+
+-- Damit Kind/Trainer*in einen Eltern-Beitrag in austausch.html korrekt mit
+-- Namen anzeigen können, muss auch eine zugeordnete Trainer*in die Familie
+-- des Kindes lesen dürfen (vorher nur die Eltern selbst + Regio, siehe
+-- Abschnitt 2 — hier als zusätzliche, separate Policy ergänzt statt die
+-- bestehende zu ändern, weil ek_kind an der Stelle von Abschnitt 2 noch
+-- nicht existiert hätte).
+drop policy if exists "ek_familie_select_trainer" on public.ek_familie;
+create policy "ek_familie_select_trainer"
+  on public.ek_familie for select
+  to authenticated
+  using (
+    exists (select 1 from public.ek_kind k where k.familie_id = ek_familie.id and public.ek_is_trainer_von(k.id))
+  );
 
 
 -- ============================================================================

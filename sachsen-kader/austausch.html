@@ -39,11 +39,6 @@
           <select class="input" id="trainerKindSelect" style="max-width:280px"></select>
         </div>
 
-        <div id="elternHinweis" hidden class="card" style="background:#DEE4EC;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-          <span style="font-size:14px" id="elternHinweisText">Du siehst diesen Austausch nur – schreiben können deine Athlet*innen und ihre Trainer*innen.</span>
-        </div>
-
         <button class="btn" id="neuerBeitragBtn" hidden style="align-self:flex-start">+ Neuen Beitrag teilen</button>
 
         <div class="card" id="composer" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -97,12 +92,14 @@
     const { client: elternClient } = window.ekGetClient('eltern');
     const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
 
-    let client, kinder, aktivesKind, rolle; // rolle: 'eltern' | 'kind' | 'trainer'
+    let client, kinder, aktivesKind, rolle, familie; // rolle: 'eltern' | 'kind' | 'trainer'
     let trainerSelbst = null; // nur bei rolle === 'trainer'
     let trainerSelbstUserId = null;
+    let familieVonKind = null; // für resolveAutor: Familie des gerade aktiven Kindes (wird in ladeAlles() aktualisiert)
 
     if (elternSession) {
-      const { data: familie } = await elternClient.from('ek_familie').select('id, name').eq('eltern_user_id', elternSession.user.id).maybeSingle();
+      const { data: familieRow } = await elternClient.from('ek_familie').select('id, name, eltern_user_id').eq('eltern_user_id', elternSession.user.id).maybeSingle();
+      familie = familieRow;
       if (!familie) { location.href = 'login.html'; return; }
       client = elternClient;
       rolle = 'eltern';
@@ -172,9 +169,8 @@
       }
     }
 
-    const canPost = rolle === 'kind' || rolle === 'trainer';
+    const canPost = true; // Kind, Trainer*in und Eltern dürfen alle schreiben
     document.getElementById('neuerBeitragBtn').hidden = !canPost;
-    document.getElementById('elternHinweis').hidden = rolle !== 'eltern';
 
     function renderTabs() {
       if (rolle !== 'eltern') return;
@@ -200,6 +196,9 @@
     function resolveAutor(userId) {
       if (userId === aktivesKind.auth_user_id) {
         return { name: aktivesKind.vorname, pillLabel: null, avatarBg: '#F3DEE7', avatarFg: '#8C4060' };
+      }
+      if (familieVonKind && userId === familieVonKind.eltern_user_id) {
+        return { name: familieVonKind.name, pillLabel: 'Eltern', avatarBg: '#DEE4EC', avatarFg: '#114A7A' };
       }
       const t = trainerListe.find((tr) => tr.user_id === userId);
       const name = t ? (t.vorname + ' ' + t.nachname) : (rolle === 'trainer' && userId === trainerSelbstUserId ? (trainerSelbst.vorname + ' ' + trainerSelbst.nachname) : 'Trainer*in');
@@ -299,7 +298,9 @@
 
       document.getElementById('beitraegeListe').innerHTML = beitraege.map((p) => {
         const autor = resolveAutor(p.autor_user_id);
-        const istTrainerPost = autor.pillLabel === 'Trainer*in';
+        const autorPillHtml = autor.pillLabel === 'Trainer*in' ? ' <span class="pill" style="background:#DCEEF0;color:#1F6E7A;margin-left:6px">Trainer*in</span>'
+          : autor.pillLabel === 'Eltern' ? ' <span class="pill" style="background:#DEE4EC;color:#114A7A;margin-left:6px">Eltern</span>'
+          : '';
         const bezugTag = p.bezug_trainingstag_id ? bezugMap[p.bezug_trainingstag_id] : null;
         const eigeneKommentare = kommentare.filter((k) => k.beitrag_id === p.id);
 
@@ -308,7 +309,7 @@
             '<div style="display:flex;align-items:center;gap:10px">' +
               '<div style="width:38px;height:38px;border-radius:999px;background:' + autor.avatarBg + ';color:' + autor.avatarFg + ';display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">' + initialenAus(autor.name) + '</div>' +
               '<div>' +
-                '<div style="font-weight:600;font-size:14px">' + autor.name + (istTrainerPost ? ' <span class="pill" style="background:#DCEEF0;color:#1F6E7A;margin-left:6px">Trainer*in</span>' : '') + '</div>' +
+                '<div style="font-weight:600;font-size:14px">' + autor.name + autorPillHtml + '</div>' +
                 '<div style="font-size:12px;color:#407397">' + zeitAngabe(p.created_at) + '</div>' +
               '</div>' +
             '</div>' +
@@ -349,8 +350,12 @@
       document.getElementById('pageTitle').textContent = 'Austausch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
       trainerListe = await window.ekShell.ladeTrainerFuerKind(client, aktivesKind.id);
       if (rolle === 'eltern') {
-        const trainerName = trainerListe.length ? trainerListe[0].vorname + ' ' + trainerListe[0].nachname : 'seine Trainer*in';
-        document.getElementById('elternHinweisText').textContent = 'Du siehst diesen Austausch nur – schreiben können ' + aktivesKind.vorname + ' und ' + trainerName + '.';
+        familieVonKind = familie;
+      } else {
+        const { data: kindRow } = await client.from('ek_kind').select('familie_id').eq('id', aktivesKind.id).maybeSingle();
+        familieVonKind = kindRow && kindRow.familie_id
+          ? (await client.from('ek_familie').select('id, name, eltern_user_id').eq('id', kindRow.familie_id).maybeSingle()).data
+          : null;
       }
       const { data: planAktuell } = await client.from('ek_trainingsplan').select('id').eq('kind_id', aktivesKind.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (planAktuell) {

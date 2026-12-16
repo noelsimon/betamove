@@ -170,9 +170,13 @@
         <h3 style="font-size:17px">Neue Ankündigung an alle Eltern</h3>
         <div class="field"><label>Titel</label><input class="input" id="aTitel" placeholder="z. B. Änderung Trainingszeiten"></div>
         <div class="field"><label>Text</label><textarea class="input" id="aText" placeholder="Nachricht an alle Kader-Eltern" style="min-height:140px;resize:vertical"></textarea></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
-          <div class="field"><label>Termin verknüpfen (optional)</label><select class="input" id="aTermin"><option value="">– kein Termin –</option></select></div>
-          <div class="field"><label>Dokument verknüpfen (optional)</label><select class="input" id="aDokument"><option value="">– kein Dokument –</option></select></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+          <div class="field"><label>Termine verknüpfen (optional, mehrere möglich)</label>
+            <div id="aTermineListe" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;border:1px solid rgba(17,74,122,0.20);border-radius:10px;padding:10px;font-size:13px">– keine Termine vorhanden –</div>
+          </div>
+          <div class="field"><label>Dokumente verknüpfen (optional, mehrere möglich)</label>
+            <div id="aDokumenteListe" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;border:1px solid rgba(17,74,122,0.20);border-radius:10px;padding:10px;font-size:13px">– keine Dokumente vorhanden –</div>
+          </div>
         </div>
         <div id="aFehler" style="display:none;font-size:13px;color:#A85D49"></div>
         <button class="btn" id="aVeroeffentlichen" style="background:#5B4B8A;align-self:flex-start">Ankündigung veröffentlichen</button>
@@ -235,10 +239,15 @@
         client.from('ek_dokument').select('id, titel').order('titel'),
         client.from('ek_termin').select('id, titel, datum').order('datum', { ascending: false }),
       ]);
-      const dokOptionsHtml = '<option value="">– kein Dokument –</option>' + (dokListeFuerAuswahl || []).map((d) => '<option value="' + d.id + '">' + d.titel + '</option>').join('');
-      document.getElementById('tDokument').innerHTML = dokOptionsHtml;
-      document.getElementById('aDokument').innerHTML = dokOptionsHtml;
-      document.getElementById('aTermin').innerHTML = '<option value="">– kein Termin –</option>' + (terminListeFuerAuswahl || []).map((t) => '<option value="' + t.id + '">' + t.titel + ' (' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + ')</option>').join('');
+      document.getElementById('tDokument').innerHTML = '<option value="">– kein Dokument –</option>' + (dokListeFuerAuswahl || []).map((d) => '<option value="' + d.id + '">' + d.titel + '</option>').join('');
+
+      document.getElementById('aDokumenteListe').innerHTML = (dokListeFuerAuswahl || []).map((d) =>
+        '<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" value="' + d.id + '" data-ank-dokument> ' + d.titel + '</label>'
+      ).join('') || '– keine Dokumente vorhanden –';
+
+      document.getElementById('aTermineListe').innerHTML = (terminListeFuerAuswahl || []).map((t) =>
+        '<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" value="' + t.id + '" data-ank-termin> ' + t.titel + ' (' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + ')</label>'
+      ).join('') || '– keine Termine vorhanden –';
     }
 
     // Stat: RSVPs für die nächste Kader-weite Sichtung/Wettkampf mit RSVP.
@@ -471,14 +480,19 @@
         const titel = document.getElementById('aTitel').value.trim();
         const text = document.getElementById('aText').value.trim();
         if (!titel || !text) { fehlerEl.textContent = 'Titel und Text sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
-        const termin_id = document.getElementById('aTermin').value || null;
-        const dokument_id = document.getElementById('aDokument').value || null;
-        const { error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text, termin_id, dokument_id });
+        const gewaehlteTermine = Array.from(document.querySelectorAll('[data-ank-termin]:checked')).map((c) => c.value);
+        const gewaehlteDokumente = Array.from(document.querySelectorAll('[data-ank-dokument]:checked')).map((c) => c.value);
+        const { data: neueAnk, error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text }).select('id').single();
         if (error) { fehlerEl.textContent = 'Konnte Ankündigung nicht veröffentlichen: ' + error.message; fehlerEl.style.display = 'block'; return; }
+        if (gewaehlteTermine.length) {
+          await client.from('ek_ankuendigung_termin').insert(gewaehlteTermine.map((termin_id) => ({ ankuendigung_id: neueAnk.id, termin_id })));
+        }
+        if (gewaehlteDokumente.length) {
+          await client.from('ek_ankuendigung_dokument').insert(gewaehlteDokumente.map((dokument_id) => ({ ankuendigung_id: neueAnk.id, dokument_id })));
+        }
         document.getElementById('aTitel').value = '';
         document.getElementById('aText').value = '';
-        document.getElementById('aTermin').value = '';
-        document.getElementById('aDokument').value = '';
+        document.querySelectorAll('[data-ank-termin], [data-ank-dokument]').forEach((c) => { c.checked = false; });
         alert('Ankündigung veröffentlicht.');
       });
     }
