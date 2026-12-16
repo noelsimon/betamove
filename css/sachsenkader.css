@@ -52,6 +52,15 @@ body.ek-body {
 .ek-error { margin: 0; font-size: 14px; color: #A85D49; }
 .ek-success { margin: 0; font-size: 14px; font-weight: 600; color: #1F6E7A; background: #DCEEF0; border-radius: 10px; padding: 12px 14px; }
 
+/* Mehrere Seiten setzen auf einem Element gleichzeitig das hidden-Attribut
+   UND ein display:flex (per Klasse oder Inline-style, z.B. .card.ek-authbox
+   oder style="...display:flex" neben hidden auf #content/#composer/Formularen).
+   Ohne diese Regel gewinnt die eigene display-Angabe gegen die unsichtbare
+   Browser-Standardregel für [hidden] (Autoren-CSS schlägt User-Agent-CSS
+   unabhängig von Spezifität) — das Element bleibt dann trotz hidden sichtbar.
+   !important stellt sicher, dass [hidden] in jedem Fall gewinnt. */
+[hidden] { display: none !important; }
+
 /* Shell: Topbar + Sidebar + Hauptinhalt, vom gemeinsamen Skript
    js/sachsenkader-shell.js in #ekTopbar / #ekSidebar / #ekBottomTabs
    gefüllt. */
