@@ -780,11 +780,14 @@ create table if not exists public.ek_trainingstag (
   titel           text not null,
   dauer_text      text,
   ist_ruhetag     boolean not null default false,
+  ist_kadertraining boolean not null default false,
   fokus           text,
   hinweis         text,
 
   constraint ek_trainingstag_titel_len check (char_length(trim(titel)) between 1 and 200)
 );
+
+comment on column public.ek_trainingstag.ist_kadertraining is 'Nur relevant wenn ist_ruhetag = false: true = Kadertraining (gemeinsame Einheit), false = eigenständiges Training der/des Athlet*in. Unabhängig davon kann der Tag trotzdem Übungen (ek_uebung) tragen.';
 
 comment on table public.ek_trainingstag is 'Die 7 Tageskarten eines Trainingsplans (Fokus + Trainerhinweis, aufklappbar).';
 
@@ -813,6 +816,56 @@ create policy "ek_trainingstag_write"
   )
   with check (
     exists (select 1 from public.ek_trainingsplan p where p.id = ek_trainingstag.trainingsplan_id and public.ek_is_trainer_von(p.kind_id))
+  );
+
+create table if not exists public.ek_uebung (
+  id                uuid primary key default gen_random_uuid(),
+  trainingstag_id   uuid not null references public.ek_trainingstag(id) on delete cascade,
+  name              text not null,
+  anzahl_text       text,
+  spezifikation     text,
+  reihenfolge       integer not null default 0,
+  created_at        timestamptz not null default now(),
+
+  constraint ek_uebung_name_len check (char_length(trim(name)) between 1 and 200)
+);
+
+comment on table public.ek_uebung is 'Einzelne Übungen innerhalb eines Trainingstags (z.B. "Fingerboard · 3x10 Sek. Hang" + Spezifikation als Fließtext, worauf zu achten ist). Unabhängig von ist_kadertraining/ist_ruhetag auf dem Trainingstag nutzbar.';
+
+create index if not exists ek_uebung_tag_idx on public.ek_uebung (trainingstag_id, reihenfolge);
+
+alter table public.ek_uebung enable row level security;
+
+drop policy if exists "ek_uebung_select" on public.ek_uebung;
+create policy "ek_uebung_select"
+  on public.ek_uebung for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.ek_trainingstag t
+      join public.ek_trainingsplan p on p.id = t.trainingsplan_id
+      where t.id = ek_uebung.trainingstag_id
+        and (public.ek_is_eltern_von(p.kind_id) or public.ek_is_kind_selbst(p.kind_id) or public.ek_is_trainer_von(p.kind_id))
+    )
+  );
+
+drop policy if exists "ek_uebung_write" on public.ek_uebung;
+create policy "ek_uebung_write"
+  on public.ek_uebung for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.ek_trainingstag t
+      join public.ek_trainingsplan p on p.id = t.trainingsplan_id
+      where t.id = ek_uebung.trainingstag_id and public.ek_is_trainer_von(p.kind_id)
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.ek_trainingstag t
+      join public.ek_trainingsplan p on p.id = t.trainingsplan_id
+      where t.id = ek_uebung.trainingstag_id and public.ek_is_trainer_von(p.kind_id)
+    )
   );
 
 

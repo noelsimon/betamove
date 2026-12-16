@@ -13,6 +13,8 @@
   .navlink2.active { background: #DCEEE5; color: #2F6A54; font-weight: 600; }
   .daycard { border: 1px solid rgba(47,106,84,0.30); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #407397; text-transform: uppercase; letter-spacing: 0.03em; }
+  .combo-custom { margin-top: 6px; }
+  .uebung-row { display: flex; flex-direction: column; border: 1px solid rgba(47,106,84,0.20); border-radius: 10px; padding: 10px; background: #FAFCFB; }
   .rt-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
   .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
@@ -32,6 +34,7 @@
       </div>
       <div id="athletAuswahlFeld" hidden class="field"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
       <nav style="display:flex;flex-direction:column;gap:4px">
+        <a href="athleten-uebersicht.html" class="navlink2">Athlet*innenübersicht</a>
         <a href="trainingsplan-bearbeiten.html" class="navlink2 active">Trainingsplan bearbeiten</a>
         <a href="regionaltrainer.html" class="navlink2">← Zum Dashboard</a>
       </nav>
@@ -64,7 +67,7 @@
         </div>
       </div>
 
-      <div id="dayGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start"></div>
+      <div id="dayGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start"></div>
 
       <div id="fehler" style="display:none;font-size:13px;color:#A85D49"></div>
       <div style="display:flex;justify-content:flex-end">
@@ -81,11 +84,98 @@
 <script>
 (function () {
   const WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+  const CUSTOM = '__custom__';
+  const TITEL_OPTIONEN = ['Techniktraining', 'Krafttraining', 'Ausdauertraining', 'Beweglichkeit / Mobility', 'Koordinationstraining', 'Wettkampfsimulation', 'Sichtungstraining', 'Eigenständiges Training', 'Kadertraining', 'Ruhetag'];
+  const DAUER_OPTIONEN = ['30 Min', '45 Min', '60 Min', '75 Min', '90 Min', '120 Min', 'Ganztägig'];
+  const FOKUS_OPTIONEN = ['Technik', 'Kraft', 'Ausdauer', 'Beweglichkeit', 'Koordination', 'Taktik & Mental', 'Wettkampfvorbereitung', 'Regeneration'];
+  const UEBUNG_OPTIONEN = ['Campusboard', 'Fingerboard / Hangboard', 'Bouldern', 'Seilklettern', 'Systemwand', 'Krafttraining Rumpf', 'Antagonisten-Training', 'Beweglichkeit / Stretching', 'Koordinationsübungen', 'Lauftraining', 'Techniktraining an der Wand'];
+  const ANZAHL_OPTIONEN = ['3x8', '3x10', '3x12', '4x6', '4x8', '5x5', '2x15', '3 Sätze à 30 Sek.', '10 Minuten'];
 
   function formatiereDatum(iso) {
     return new Date(iso + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
   }
   function isoVonDatum(d) { return d.toISOString().slice(0, 10); }
+
+  // Dropdown mit Preset-Werten + "Eigener Wert …"-Option, die ein daneben
+  // liegendes Textfeld einblendet — so bleibt (wie gewünscht) fast alles ein
+  // Dropdown, ohne dass Trainer*innen auf einen eigenen Wortlaut verzichten
+  // müssen.
+  function comboFieldHtml(feldAttr, options, currentValue) {
+    const val = currentValue || '';
+    const istPreset = options.includes(val);
+    const selectValue = val === '' ? '' : (istPreset ? val : CUSTOM);
+    const optionsHtml = '<option value="">–</option>' +
+      options.map((o) => '<option value="' + o + '"' + (o === selectValue ? ' selected' : '') + '>' + o + '</option>').join('') +
+      '<option value="' + CUSTOM + '"' + (selectValue === CUSTOM ? ' selected' : '') + '>Eigener Wert …</option>';
+    return '<select class="input" data-combo="' + feldAttr + '">' + optionsHtml + '</select>' +
+      '<input class="input combo-custom" data-combo-custom="' + feldAttr + '" placeholder="Eigener Wert" value="' + (selectValue === CUSTOM ? val.replace(/"/g, '&quot;') : '') + '" style="' + (selectValue === CUSTOM ? '' : 'display:none;') + '">';
+  }
+
+  function wireCombos(container) {
+    container.querySelectorAll('[data-combo]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const custom = container.querySelector('[data-combo-custom="' + select.dataset.combo + '"]');
+        if (!custom) return;
+        if (select.value === CUSTOM) { custom.style.display = ''; custom.focus(); }
+        else { custom.style.display = 'none'; }
+      });
+    });
+  }
+
+  function comboValue(container, feldAttr) {
+    const select = container.querySelector('[data-combo="' + feldAttr + '"]');
+    if (!select) return '';
+    if (select.value === CUSTOM) {
+      const custom = container.querySelector('[data-combo-custom="' + feldAttr + '"]');
+      return custom ? custom.value.trim() : '';
+    }
+    return select.value;
+  }
+
+  function uebungRowHtml(uebung) {
+    const id = uebung && uebung.id ? uebung.id : '';
+    return '<div class="uebung-row" data-uebung-id="' + id + '">' +
+      '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">' +
+        '<div class="field" style="flex:1 1 150px;margin:0"><label>Übung</label>' + comboFieldHtml('name', UEBUNG_OPTIONEN, uebung ? uebung.name : '') + '</div>' +
+        '<div class="field" style="flex:1 1 110px;margin:0"><label>Anzahl</label>' + comboFieldHtml('anzahl', ANZAHL_OPTIONEN, uebung ? uebung.anzahl_text : '') + '</div>' +
+        '<button type="button" class="btn-ghost" data-uebung-entfernen style="padding:8px 10px;flex-shrink:0">✕</button>' +
+      '</div>' +
+      '<textarea class="input" rows="2" style="resize:vertical;font-family:inherit;margin-top:6px" placeholder="Spezifikation / worauf achten? (optional)" data-feld="spezifikation">' + (uebung && uebung.spezifikation ? uebung.spezifikation : '') + '</textarea>' +
+    '</div>';
+  }
+
+  function wireUebungRow(rowEl) {
+    wireCombos(rowEl);
+    const removeBtn = rowEl.querySelector('[data-uebung-entfernen]');
+    if (removeBtn) removeBtn.addEventListener('click', () => {
+      const uebungId = rowEl.dataset.uebungId;
+      if (uebungId) geloeschteUebungIds.push(uebungId);
+      rowEl.remove();
+    });
+  }
+
+  function tagCardHtml(tag, uebungenMap) {
+    const tagtyp = tag.ist_ruhetag ? 'ruhetag' : (tag.ist_kadertraining ? 'kadertraining' : 'eigenstaendig');
+    const uebungen = uebungenMap[tag.id] || [];
+    return '<div class="daycard" data-tag-id="' + tag.id + '">' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
+        '<span style="font-weight:600;font-size:14px">' + tag.wochentag.slice(0, 2) + ', ' + formatiereDatum(tag.datum) + '</span>' +
+      '</div>' +
+      '<div class="field"><label>Tagtyp</label><select class="input" data-tagtyp>' +
+        '<option value="ruhetag"' + (tagtyp === 'ruhetag' ? ' selected' : '') + '>Ruhetag</option>' +
+        '<option value="kadertraining"' + (tagtyp === 'kadertraining' ? ' selected' : '') + '>Kadertraining</option>' +
+        '<option value="eigenstaendig"' + (tagtyp === 'eigenstaendig' ? ' selected' : '') + '>Eigenständiges Training</option>' +
+      '</select></div>' +
+      '<div class="field"><label>Titel</label>' + comboFieldHtml('titel', TITEL_OPTIONEN, tag.titel) + '</div>' +
+      '<div class="field"><label>Dauer</label>' + comboFieldHtml('dauer_text', DAUER_OPTIONEN, tag.dauer_text) + '</div>' +
+      '<div class="field"><label>Fokus</label>' + comboFieldHtml('fokus', FOKUS_OPTIONEN, tag.fokus) + '</div>' +
+      '<div class="field"><label>Hinweis für Athlet*in &amp; Eltern</label><textarea class="input" rows="2" style="resize:vertical;font-family:inherit" data-feld="hinweis">' + (tag.hinweis || '') + '</textarea></div>' +
+      '<div class="field"><label>Übungen</label>' +
+        '<div data-uebungen-liste style="display:flex;flex-direction:column;gap:8px">' + uebungen.map((u) => uebungRowHtml(u)).join('') + '</div>' +
+        '<button type="button" class="btn-ghost" data-uebung-hinzufuegen style="margin-top:8px">+ Übung hinzufügen</button>' +
+      '</div>' +
+    '</div>';
+  }
 
   (async function () {
     const ctx = await window.ekShell.requireTrainer('login.html');
@@ -113,15 +203,29 @@
     const auswahl = document.getElementById('athletAuswahl');
     auswahl.innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('');
 
-    let aktiverAthlet = athleten[0];
+    const kindAusUrl = new URLSearchParams(location.search).get('kind');
+    let aktiverAthlet = athleten.find((a) => a.id === kindAusUrl) || athleten[0];
+    auswahl.value = aktiverAthlet.id;
     let plan = null;
     let alleTage = [];
+    let alleUebungen = [];
+    let geloeschteUebungIds = [];
     let wocheIndex = 0; // Index in 7er-Blöcken über alleTage (sortiert nach Datum)
 
     function wochenBloecke() {
       const bloecke = [];
       for (let i = 0; i < alleTage.length; i += 7) bloecke.push(alleTage.slice(i, i + 7));
       return bloecke;
+    }
+
+    async function ladeTageUndUebungen() {
+      const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag, ist_kadertraining').eq('trainingsplan_id', plan.id).order('datum');
+      alleTage = tage || [];
+      const tagIds = alleTage.map((t) => t.id);
+      const { data: uebungen } = tagIds.length
+        ? await client.from('ek_uebung').select('id, trainingstag_id, name, anzahl_text, spezifikation, reihenfolge').in('trainingstag_id', tagIds).order('reihenfolge')
+        : { data: [] };
+      alleUebungen = uebungen || [];
     }
 
     function renderTage() {
@@ -137,26 +241,26 @@
       document.getElementById('wocheZurueck').disabled = wocheIndex === 0;
       document.getElementById('wocheVor').disabled = wocheIndex >= bloecke.length - 1;
 
-      document.getElementById('dayGrid').innerHTML = woche.map((tag) =>
-        '<div class="daycard" data-tag-id="' + tag.id + '">' +
-          '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-            '<span style="font-weight:600;font-size:14px">' + tag.wochentag.slice(0, 2) + ', ' + formatiereDatum(tag.datum) + '</span>' +
-          '</div>' +
-          '<div class="field"><label>Titel</label><input class="input" data-feld="titel" value="' + (tag.titel || '').replace(/"/g, '&quot;') + '"></div>' +
-          '<div style="display:flex;gap:10px">' +
-            '<div class="field" style="flex:1"><label>Dauer</label><input class="input" data-feld="dauer_text" value="' + (tag.dauer_text || '').replace(/"/g, '&quot;') + '"></div>' +
-          '</div>' +
-          '<div class="field"><label>Fokus</label><input class="input" data-feld="fokus" value="' + (tag.fokus || '').replace(/"/g, '&quot;') + '"></div>' +
-          '<div class="field"><label>Hinweis für Athlet*in &amp; Eltern</label><textarea class="input" rows="2" style="resize:vertical;font-family:inherit" data-feld="hinweis">' + (tag.hinweis || '') + '</textarea></div>' +
-          '<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#407397">' +
-            '<input type="checkbox" data-feld="ist_ruhetag" ' + (tag.ist_ruhetag ? 'checked' : '') + '> Ruhetag' +
-          '</label>' +
-        '</div>'
-      ).join('');
+      const uebungenMap = {};
+      alleUebungen.forEach((u) => { (uebungenMap[u.trainingstag_id] = uebungenMap[u.trainingstag_id] || []).push(u); });
+
+      const grid = document.getElementById('dayGrid');
+      grid.innerHTML = woche.map((tag) => tagCardHtml(tag, uebungenMap)).join('');
+      wireCombos(grid);
+      grid.querySelectorAll('[data-uebung-id]').forEach((row) => wireUebungRow(row));
+      grid.querySelectorAll('[data-uebung-hinzufuegen]').forEach((btn) => btn.addEventListener('click', () => {
+        const liste = btn.previousElementSibling;
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = uebungRowHtml(null);
+        const neueZeile = wrapper.firstElementChild;
+        liste.appendChild(neueZeile);
+        wireUebungRow(neueZeile);
+      }));
     }
 
     async function ladeAthlet() {
       document.getElementById('pageTitle').textContent = 'Trainingsplan von ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname + ' bearbeiten';
+      geloeschteUebungIds = [];
       const { data: gefundenerPlan } = await client.from('ek_trainingsplan').select('id, name, phase_text').eq('kind_id', aktiverAthlet.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       plan = gefundenerPlan;
       if (plan) {
@@ -164,13 +268,13 @@
         const match = /^(.*)\s·\sWoche\s(.+)$/.exec(plan.phase_text || '');
         document.getElementById('pPhase').value = match ? match[1] : (plan.phase_text || '');
         document.getElementById('pWoche').value = match ? match[2] : '';
-        const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
-        alleTage = tage || [];
+        await ladeTageUndUebungen();
       } else {
         document.getElementById('pName').value = '';
         document.getElementById('pPhase').value = '';
         document.getElementById('pWoche').value = '';
         alleTage = [];
+        alleUebungen = [];
       }
       wocheIndex = Math.max(0, wochenBloecke().length - 1);
       renderTage();
@@ -209,12 +313,26 @@
           fokus: vorlage ? vorlage.fokus : null,
           hinweis: vorlage ? vorlage.hinweis : null,
           ist_ruhetag: vorlage ? vorlage.ist_ruhetag : true,
+          ist_kadertraining: vorlage ? vorlage.ist_kadertraining : false,
         });
       }
-      const { error } = await client.from('ek_trainingstag').insert(neueTage);
+      const { data: eingefuegt, error } = await client.from('ek_trainingstag').insert(neueTage).select('id, datum');
       if (error) throw error;
-      const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
-      alleTage = tage || [];
+
+      if (tageVorlage) {
+        const sortiert = [...eingefuegt].sort((a, b) => a.datum.localeCompare(b.datum));
+        for (let i = 0; i < sortiert.length; i++) {
+          const vorlage = tageVorlage[i];
+          if (!vorlage) continue;
+          const { data: quellUebungen } = await client.from('ek_uebung').select('name, anzahl_text, spezifikation, reihenfolge').eq('trainingstag_id', vorlage.id).order('reihenfolge');
+          if (quellUebungen && quellUebungen.length) {
+            const { error: kopierError } = await client.from('ek_uebung').insert(quellUebungen.map((u) => ({ ...u, trainingstag_id: sortiert[i].id })));
+            if (kopierError) throw kopierError;
+          }
+        }
+      }
+
+      await ladeTageUndUebungen();
       wocheIndex = wochenBloecke().length - 1;
       renderTage();
     }
@@ -250,18 +368,48 @@
         const karten = document.querySelectorAll('[data-tag-id]');
         for (const karte of karten) {
           const tagId = karte.dataset.tagId;
+          const tagtyp = karte.querySelector('[data-tagtyp]').value;
           const update = {
-            titel: karte.querySelector('[data-feld="titel"]').value.trim() || 'Training',
-            dauer_text: karte.querySelector('[data-feld="dauer_text"]').value.trim() || null,
-            fokus: karte.querySelector('[data-feld="fokus"]').value.trim() || null,
+            titel: comboValue(karte, 'titel') || 'Training',
+            dauer_text: comboValue(karte, 'dauer_text') || null,
+            fokus: comboValue(karte, 'fokus') || null,
             hinweis: karte.querySelector('[data-feld="hinweis"]').value.trim() || null,
-            ist_ruhetag: karte.querySelector('[data-feld="ist_ruhetag"]').checked,
+            ist_ruhetag: tagtyp === 'ruhetag',
+            ist_kadertraining: tagtyp === 'kadertraining',
           };
           const { error } = await client.from('ek_trainingstag').update(update).eq('id', tagId);
           if (error) throw error;
+
+          const uebungZeilen = karte.querySelectorAll('[data-uebung-id]');
+          let reihenfolge = 0;
+          for (const zeile of uebungZeilen) {
+            const name = comboValue(zeile, 'name');
+            if (!name) continue;
+            const uebungUpdate = {
+              trainingstag_id: tagId,
+              name: name,
+              anzahl_text: comboValue(zeile, 'anzahl') || null,
+              spezifikation: zeile.querySelector('[data-feld="spezifikation"]').value.trim() || null,
+              reihenfolge: reihenfolge++,
+            };
+            const bestehendeId = zeile.dataset.uebungId;
+            if (bestehendeId) {
+              const { error: uErr } = await client.from('ek_uebung').update(uebungUpdate).eq('id', bestehendeId);
+              if (uErr) throw uErr;
+            } else {
+              const { error: uErr } = await client.from('ek_uebung').insert(uebungUpdate);
+              if (uErr) throw uErr;
+            }
+          }
         }
-        const { data: tage } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, fokus, hinweis, ist_ruhetag').eq('trainingsplan_id', plan.id).order('datum');
-        alleTage = tage || [];
+
+        if (geloeschteUebungIds.length) {
+          const { error: delErr } = await client.from('ek_uebung').delete().in('id', geloeschteUebungIds);
+          if (delErr) throw delErr;
+          geloeschteUebungIds = [];
+        }
+
+        await ladeTageUndUebungen();
         renderTage();
         alert('Änderungen gespeichert.');
       } catch (e) {
