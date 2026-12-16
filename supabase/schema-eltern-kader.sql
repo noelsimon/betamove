@@ -780,12 +780,17 @@ create table if not exists public.ek_trainingstag (
   titel           text not null,
   dauer_text      text,
   ist_ruhetag     boolean not null default false,
-  ist_kadertraining boolean not null default false,
   fokus           text,
   hinweis         text,
 
   constraint ek_trainingstag_titel_len check (char_length(trim(titel)) between 1 and 200)
 );
+
+-- "create table if not exists" oben ist bei bereits vorhandener Tabelle ein
+-- No-Op (auch für neu hinzugefügte Spalten in der Definition) — daher die
+-- neue Spalte separat per ALTER TABLE nachziehen, damit erneutes Ausführen
+-- dieses Skripts sie auch auf einer bestehenden Tabelle anlegt.
+alter table public.ek_trainingstag add column if not exists ist_kadertraining boolean not null default false;
 
 comment on column public.ek_trainingstag.ist_kadertraining is 'Nur relevant wenn ist_ruhetag = false: true = Kadertraining (gemeinsame Einheit), false = eigenständiges Training der/des Athlet*in. Unabhängig davon kann der Tag trotzdem Übungen (ek_uebung) tragen.';
 
