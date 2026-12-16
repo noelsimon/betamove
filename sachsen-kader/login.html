@@ -199,10 +199,16 @@
       // konnte beim Signup noch nicht angelegt werden (keine Session ohne
       // bestätigte E-Mail) — jetzt nachholen.
       const meta = session.user.user_metadata || {};
-      await client.from('ek_trainer').upsert(
+      const { error: upsertError } = await client.from('ek_trainer').upsert(
         { user_id: session.user.id, vorname: meta.vorname || 'Trainer*in', nachname: meta.nachname || '' },
         { onConflict: 'user_id' },
       );
+      if (upsertError) {
+        btn.disabled = false; btn.textContent = 'Anmelden';
+        errEl.hidden = false;
+        errEl.textContent = 'Konto konnte nicht eingerichtet werden: ' + upsertError.message;
+        return;
+      }
       trainer = { ist_regionaltrainer: false };
     }
     btn.disabled = false; btn.textContent = 'Anmelden';
@@ -227,7 +233,13 @@
     const { data, error } = await client.auth.signUp({ email, password, options: { data: { vorname, nachname }, emailRedirectTo: location.origin + location.pathname } });
     if (error) { btn.disabled = false; btn.textContent = 'Konto anlegen'; errEl.hidden = false; errEl.textContent = friendlyAuthError(error); return; }
     if (data && data.session) {
-      await client.from('ek_trainer').upsert({ user_id: data.user.id, vorname, nachname }, { onConflict: 'user_id' });
+      const { error: upsertError } = await client.from('ek_trainer').upsert({ user_id: data.user.id, vorname, nachname }, { onConflict: 'user_id' });
+      if (upsertError) {
+        btn.disabled = false; btn.textContent = 'Konto anlegen';
+        errEl.hidden = false;
+        errEl.textContent = 'Konto konnte nicht eingerichtet werden: ' + upsertError.message;
+        return;
+      }
       location.href = 'trainingsplan-bearbeiten.html';
       return;
     }
