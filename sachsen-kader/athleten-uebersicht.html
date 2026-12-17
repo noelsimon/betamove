@@ -77,7 +77,7 @@
     }
     document.getElementById('athletenLabel').textContent = athleten.length + ' zugeordnet';
 
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = window.ekHeute();
 
     const kartenHtml = await Promise.all(athleten.map(async (a) => {
       const [{ data: plan }, trainerListe, { count: beitraegeAnzahl }, { data: letzterBeitrag }] = await Promise.all([

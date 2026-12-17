@@ -77,7 +77,7 @@
     document.getElementById('abmelden').addEventListener('click', (e) => { e.preventDefault(); window.ekShell.logoutUndWeiter(client, 'athlet-login.html'); });
     window.ekShell.renderKindTabBar('start');
 
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = window.ekHeute();
 
     const [{ data: plan }, trainerListe] = await Promise.all([
       client.from('ek_trainingsplan').select('id, phase_text').eq('kind_id', kind.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),

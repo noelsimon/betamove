@@ -109,7 +109,7 @@
     const tage = [];
     const start = new Date(t.datum + 'T00:00:00');
     const end = new Date(t.enddatum + 'T00:00:00');
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) tage.push(d.toISOString().slice(0, 10));
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) tage.push(window.ekDatumStr(d));
     return tage;
   }
 
@@ -144,7 +144,7 @@
     const kindIds = kinder.map((k) => k.id);
     const kindNameById = {};
     kinder.forEach((k) => { kindNameById[k.id] = k.vorname; });
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = window.ekHeute();
 
     let termine = [];
     const orFilter = kindIds.length ? 'fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')' : 'fuer_kind_id.is.null';
@@ -473,7 +473,7 @@
         const tage = mehrtaegig ? Math.max(1, parseInt(document.getElementById('bTage').value, 10) || 1) : 1;
         const enddatumObj = new Date(datum + 'T00:00:00');
         enddatumObj.setDate(enddatumObj.getDate() + (tage - 1));
-        const enddatum = enddatumObj.toISOString().slice(0, 10);
+        const enddatum = window.ekDatumStr(enddatumObj);
         const zeile = {
           titel, typ, datum, enddatum,
           uhrzeit: document.getElementById('bUhrzeit').value.trim() || null,

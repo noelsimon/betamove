@@ -60,6 +60,23 @@
     return { email: data || null, error: data ? null : 'not_found' };
   }
 
+  // Formatiert ein Date-Objekt als lokales Kalenderdatum "YYYY-MM-DD".
+  // ACHTUNG: absichtlich NICHT d.toISOString().slice(0, 10) — das rechnet
+  // zuerst auf UTC um. Deutschland liegt ganzjährig vor UTC (MEZ/MESZ), d.h.
+  // ein lokales Datum um Mitternacht landet nach dieser Umrechnung auf dem
+  // VORTAG — bei jedem einzigen so gebauten Termin/Trainingstag, nicht nur
+  // nachts. Das war die Ursache dafür, dass neu angelegte Termine teils gar
+  // nicht gespeichert wurden (enddatum < datum verletzte die DB-Prüfung).
+  function ekDatumStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function ekHeute() {
+    return ekDatumStr(new Date());
+  }
+
   window.ekGetClient = ekGetClient;
   window.ekKindEmailFuerUsername = ekKindEmailFuerUsername;
+  window.ekDatumStr = ekDatumStr;
+  window.ekHeute = ekHeute;
 })();

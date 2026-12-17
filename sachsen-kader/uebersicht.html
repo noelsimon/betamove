@@ -112,7 +112,7 @@
       : 'Sobald deine Athlet*innen zugeordnet sind, siehst du hier alles Wichtige.';
 
     const kindIds = kinder.map((k) => k.id);
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = window.ekHeute();
 
     // Nächster Termin (Kader-weit oder für eines der eigenen Kinder)
     let naechsterTermin = null;

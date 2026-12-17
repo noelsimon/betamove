@@ -240,7 +240,7 @@
 
     // Stat: RSVPs für die nächste Kader-weite Sichtung/Wettkampf mit RSVP.
     (async () => {
-      const heute = new Date().toISOString().slice(0, 10);
+      const heute = window.ekHeute();
       const { data: naechster } = await client.from('ek_termin').select('id, titel').is('fuer_kind_id', null).eq('rsvp_relevant', true).gte('datum', heute).order('datum').limit(1).maybeSingle();
       if (!naechster) { document.getElementById('statRsvp').textContent = '–'; return; }
       const { data: rsvps } = await client.from('ek_termin_rsvp').select('kind_id, status').eq('termin_id', naechster.id);
@@ -351,7 +351,7 @@
         const tage = mehrtaegig ? Math.max(1, parseInt(document.getElementById('tTage').value, 10) || 1) : 1;
         const enddatumObj = new Date(datum + 'T00:00:00');
         enddatumObj.setDate(enddatumObj.getDate() + (tage - 1));
-        const enddatum = enddatumObj.toISOString().slice(0, 10);
+        const enddatum = window.ekDatumStr(enddatumObj);
         const zeile = {
           titel, typ, datum, enddatum,
           uhrzeit: document.getElementById('tUhrzeit').value.trim() || null,
