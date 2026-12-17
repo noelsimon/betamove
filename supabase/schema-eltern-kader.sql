@@ -1159,6 +1159,63 @@ create policy "ek_direktnachricht_insert"
 
 
 -- ============================================================================
+-- 15) Trainingslager/Trainingscamp (mehrtägig), Termin bearbeiten/absagen/
+--     löschen, Trainer*innen-RSVP pro Tag bei mehrtägigen Terminen
+-- ============================================================================
+
+-- Neue Termin-Arten: Trainingslager (TL) und Trainingscamp (TC), zusätzlich
+-- zu training/wettkampf/frist.
+alter table public.ek_termin drop constraint if exists ek_termin_typ;
+alter table public.ek_termin add constraint ek_termin_typ
+  check (typ in ('training', 'wettkampf', 'frist', 'trainingslager', 'trainingscamp'));
+
+-- Mehrtägige Termine: enddatum >= datum (bei eintägigen Terminen = datum).
+alter table public.ek_termin add column if not exists enddatum date;
+update public.ek_termin set enddatum = datum where enddatum is null;
+alter table public.ek_termin alter column enddatum set not null;
+alter table public.ek_termin drop constraint if exists ek_termin_enddatum_check;
+alter table public.ek_termin add constraint ek_termin_enddatum_check check (enddatum >= datum);
+comment on column public.ek_termin.enddatum is 'Letzter Tag des Termins (bei eintägigen Terminen identisch mit datum) — z.B. für ein 3-tägiges Trainingslager.';
+
+-- Termin absagen/löschen: erst absagen (storniert = true), erst danach darf
+-- er gelöscht werden (siehe Trigger unten).
+alter table public.ek_termin add column if not exists storniert boolean not null default false;
+alter table public.ek_termin add column if not exists storniert_am timestamptz;
+comment on column public.ek_termin.storniert is 'true = Termin wurde von der Regionaltrainerin abgesagt (bleibt sichtbar, aber markiert). Löschen ist erst danach möglich.';
+
+create or replace function public.ek_termin_loeschen_nur_wenn_storniert()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not old.storniert then
+    raise exception 'Dieser Termin muss zuerst abgesagt werden, bevor er gelöscht werden kann.';
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists ek_termin_vor_loeschen on public.ek_termin;
+create trigger ek_termin_vor_loeschen
+  before delete on public.ek_termin
+  for each row execute function public.ek_termin_loeschen_nur_wenn_storniert();
+
+-- Trainer*innen-RSVP pro Tag: bei mehrtägigen Trainingslagern/-camps kann
+-- eine Trainer*in für einzelne Tage statt für den gesamten Termin zusagen.
+-- tag_datum ist bei eintägigen Terminen immer gleich ek_termin.datum; bei
+-- "für alle Tage zusagen" legt die Oberfläche einfach eine Zeile pro Tag an.
+alter table public.ek_termin_trainer_rsvp add column if not exists tag_datum date;
+update public.ek_termin_trainer_rsvp r
+  set tag_datum = (select t.datum from public.ek_termin t where t.id = r.termin_id)
+  where tag_datum is null;
+alter table public.ek_termin_trainer_rsvp alter column tag_datum set not null;
+alter table public.ek_termin_trainer_rsvp drop constraint if exists ek_termin_trainer_rsvp_pkey;
+alter table public.ek_termin_trainer_rsvp add constraint ek_termin_trainer_rsvp_pkey
+  primary key (termin_id, trainer_id, tag_datum);
+comment on column public.ek_termin_trainer_rsvp.tag_datum is 'Der konkrete Tag, für den diese Zu-/Absage gilt (bei mehrtägigen Terminen pro Tag einzeln möglich).';
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1171,8 +1228,9 @@ create policy "ek_direktnachricht_insert"
 -- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
 -- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
 --   select column_name from information_schema.columns
---   where table_name = 'ek_termin_trainer_rsvp' and column_name = 'bestaetigt';
--- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 12 aktiv. Kommt nichts
+--   where table_name = 'ek_termin' and column_name = 'enddatum';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 15 (mehrtägige
+-- Trainingslager/-camps, Termin absagen/löschen) aktiv. Kommt nichts
 -- zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt) neu aus
 -- GitHub kopieren und im SQL Editor ausführen — der Editor cacht sonst
 -- leicht eine ältere Version in einem offenen Tab.

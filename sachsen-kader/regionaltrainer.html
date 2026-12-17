@@ -37,6 +37,7 @@
         <a href="trainingsplan-bearbeiten.html" class="navlink2">Trainingsplan bearbeiten</a>
         <a href="dokumente.html" class="navlink2">Dokumente</a>
         <a href="termine.html" class="navlink2">Termine</a>
+        <a href="trainer-termine.html" class="navlink2">Meine Zu-/Absagen</a>
         <a href="kommunikation.html" class="navlink2">Kommunikation</a>
       </nav>
       <div class="card" id="nichtRegioHinweis" hidden style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
@@ -111,9 +112,10 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
             <div class="field"><label>Titel</label><input class="input" id="tTitel" placeholder="z. B. Landeskader-Wettkampf"></div>
             <div class="field"><label>Art</label>
-              <select class="input" id="tTyp"><option value="wettkampf">Wettkampf</option><option value="training">Training</option><option value="frist">Frist</option></select>
+              <select class="input" id="tTyp"><option value="wettkampf">Wettkampf</option><option value="training">Training</option><option value="frist">Frist</option><option value="trainingslager">Trainingslager (TL)</option><option value="trainingscamp">Trainingscamp (TC)</option></select>
             </div>
-            <div class="field"><label>Datum</label><input class="input" id="tDatum" type="date"></div>
+            <div class="field"><label>Datum<span id="tDatumLabelZusatz"></span></label><input class="input" id="tDatum" type="date"></div>
+            <div class="field" id="tTageFeld" hidden><label>Anzahl Tage</label><input class="input" id="tTage" type="number" min="1" value="1"></div>
             <div class="field"><label>Uhrzeit (von – bis)</label><input class="input" id="tUhrzeit" placeholder="z. B. 09:00–16:00"></div>
             <div class="field"><label>Ort</label><input class="input" id="tOrt" placeholder="z. B. Landesleistungszentrum Chemnitz"></div>
             <div class="field"><label>Für wen</label><select class="input" id="tFuerWen"><option value="">Gesamter Kader</option></select></div>
@@ -325,14 +327,33 @@
     // --- Kader-weite Termine (nur Regio) ---
     if (istRegio) {
       toggle('terminToggle', 'terminForm', '+ Neuer Kader-Termin', 'Formular schließen');
+
+      const MEHRTAEGIGE_TYPEN = ['trainingslager', 'trainingscamp'];
+      const tTypEl = document.getElementById('tTyp');
+      const tTageFeldEl = document.getElementById('tTageFeld');
+      const tDatumLabelZusatzEl = document.getElementById('tDatumLabelZusatz');
+      const terminTypAktualisieren = () => {
+        const mehrtaegig = MEHRTAEGIGE_TYPEN.includes(tTypEl.value);
+        tTageFeldEl.hidden = !mehrtaegig;
+        tDatumLabelZusatzEl.textContent = mehrtaegig ? ' (erster Tag)' : '';
+      };
+      tTypEl.addEventListener('change', terminTypAktualisieren);
+      terminTypAktualisieren();
+
       document.getElementById('terminVeroeffentlichen').addEventListener('click', async () => {
         const fehlerEl = document.getElementById('terminFehler');
         fehlerEl.style.display = 'none';
         const titel = document.getElementById('tTitel').value.trim();
         const datum = document.getElementById('tDatum').value;
         if (!titel || !datum) { fehlerEl.textContent = 'Titel und Datum sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const typ = tTypEl.value;
+        const mehrtaegig = MEHRTAEGIGE_TYPEN.includes(typ);
+        const tage = mehrtaegig ? Math.max(1, parseInt(document.getElementById('tTage').value, 10) || 1) : 1;
+        const enddatumObj = new Date(datum + 'T00:00:00');
+        enddatumObj.setDate(enddatumObj.getDate() + (tage - 1));
+        const enddatum = enddatumObj.toISOString().slice(0, 10);
         const zeile = {
-          titel, typ: document.getElementById('tTyp').value, datum,
+          titel, typ, datum, enddatum,
           uhrzeit: document.getElementById('tUhrzeit').value.trim() || null,
           ort: document.getElementById('tOrt').value.trim() || null,
           fuer_kind_id: document.getElementById('tFuerWen').value || null,
@@ -345,6 +366,7 @@
         if (error) { fehlerEl.textContent = 'Konnte Termin nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
         ['tTitel', 'tUhrzeit', 'tOrt', 'tAnmeldelink'].forEach((id) => { document.getElementById(id).value = ''; });
         document.getElementById('tDokument').value = '';
+        document.getElementById('tTage').value = '1';
         document.getElementById('tRsvp').checked = false;
         document.getElementById('terminForm').hidden = true;
         document.getElementById('terminToggle').textContent = '+ Neuer Kader-Termin';

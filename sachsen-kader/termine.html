@@ -65,6 +65,33 @@
       <div id="terminModalInhalt" style="display:flex;flex-direction:column;gap:14px"></div>
     </div>
   </div>
+  <div id="terminBearbeitenModal" hidden style="position:fixed;inset:0;background:rgba(17,74,122,0.35);display:flex;align-items:center;justify-content:center;padding:20px;z-index:51">
+    <div class="card" style="max-width:520px;width:100%;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <h3 style="font-size:17px;margin:0">Termin bearbeiten</h3>
+        <button class="btn-ghost" id="bTerminSchliessen" style="padding:6px 12px;flex-shrink:0">Schließen</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
+        <div class="field"><label>Titel</label><input class="input" id="bTitel"></div>
+        <div class="field"><label>Art</label>
+          <select class="input" id="bTyp">
+            <option value="wettkampf">Wettkampf</option><option value="training">Training</option><option value="frist">Frist</option>
+            <option value="trainingslager">Trainingslager (TL)</option><option value="trainingscamp">Trainingscamp (TC)</option>
+          </select>
+        </div>
+        <div class="field"><label>Datum<span id="bDatumLabelZusatz"></span></label><input class="input" id="bDatum" type="date"></div>
+        <div class="field" id="bTageFeld" hidden><label>Anzahl Tage</label><input class="input" id="bTage" type="number" min="1" value="1"></div>
+        <div class="field"><label>Uhrzeit (von – bis)</label><input class="input" id="bUhrzeit"></div>
+        <div class="field"><label>Ort</label><input class="input" id="bOrt"></div>
+        <div class="field"><label>Für wen</label><select class="input" id="bFuerWen"><option value="">Gesamter Kader</option></select></div>
+        <div class="field"><label>Dokument verknüpfen (optional)</label><select class="input" id="bDokument"><option value="">– kein Dokument –</option></select></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="bRsvp"> RSVP (Zu-/Absage) einholen</label>
+      <input class="input" id="bAnmeldelink" placeholder="Externer Anmeldelink (optional), z. B. https://…">
+      <div id="bFehler" style="display:none;font-size:13px;color:#A85D49"></div>
+      <button class="btn" id="bSpeichern" style="background:#A85D49;align-self:flex-start">Speichern</button>
+    </div>
+  </div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -72,9 +99,19 @@
 <script src="../js/sachsenkader-shell.js"></script>
 <script>
 (function () {
-  const TYP_LABEL = { training: 'Training', wettkampf: 'Wettkampf', frist: 'Frist' };
-  const TYP_FARBE = { training: '#114A7A', wettkampf: '#A85D49', frist: '#9C6B1F' };
-  const TYP_PILL_BG = { training: '#DEE4EC', wettkampf: '#f0ddd6', frist: '#F3E8CF' };
+  const TYP_LABEL = { training: 'Training', wettkampf: 'Wettkampf', frist: 'Frist', trainingslager: 'Trainingslager', trainingscamp: 'Trainingscamp' };
+  const TYP_FARBE = { training: '#114A7A', wettkampf: '#A85D49', frist: '#9C6B1F', trainingslager: '#1F6E7A', trainingscamp: '#5B4B8A' };
+  const TYP_PILL_BG = { training: '#DEE4EC', wettkampf: '#f0ddd6', frist: '#F3E8CF', trainingslager: '#DCEEF0', trainingscamp: '#E6E1F2' };
+  const MEHRTAEGIGE_TYPEN = ['trainingslager', 'trainingscamp'];
+  const BESTAETIGUNG_RELEVANTE_TYPEN = ['training', 'trainingslager', 'trainingscamp'];
+
+  function terminTageListe(t) {
+    const tage = [];
+    const start = new Date(t.datum + 'T00:00:00');
+    const end = new Date(t.enddatum + 'T00:00:00');
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) tage.push(d.toISOString().slice(0, 10));
+    return tage;
+  }
 
   function toIcsDate(datum, uhrzeit) {
     const [h, m] = (uhrzeit || '09:00').split(/[:–-]/).map((s) => s.trim());
@@ -111,7 +148,7 @@
 
     let termine = [];
     const orFilter = kindIds.length ? 'fuer_kind_id.is.null,fuer_kind_id.in.(' + kindIds.join(',') + ')' : 'fuer_kind_id.is.null';
-    const { data } = await client.from('ek_termin').select('id, titel, typ, datum, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant, dokument_id, ek_dokument(titel, dateipfad)').or(orFilter).gte('datum', heute).order('datum');
+    const { data } = await client.from('ek_termin').select('id, titel, typ, datum, enddatum, storniert, storniert_am, uhrzeit, ort, fuer_kind_id, anmeldelink, rsvp_relevant, dokument_id, ek_dokument(titel, dateipfad)').or(orFilter).gte('enddatum', heute).order('datum');
     termine = data || [];
 
     const { data: rsvpRows } = kindIds.length
@@ -121,17 +158,17 @@
     (rsvpRows || []).forEach((r) => { rsvpByKey[r.termin_id + ':' + r.kind_id] = r.status; });
 
     const istRegio = role === 'trainer' && !!ctx.trainer.ist_regionaltrainer;
-    const trainerRsvpByTermin = {};
+    const trainerRsvpByTerminTag = {}; // "terminId:tagDatum" -> status, für die eigene Trainer*in
     const trainerRsvpAlleByTermin = {};
     const trainerKindSet = {}; // trainer_id -> Set(kind_id) — welche Trainer*in betreut welches Kind (für die Anzeige-Filterung unten)
     if (role === 'trainer') {
-      const { data: trainerRsvpRows, error: eigeneErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', ctx.trainer.id);
+      const { data: trainerRsvpRows, error: eigeneErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, tag_datum, status').eq('trainer_id', ctx.trainer.id);
       if (eigeneErr) console.error('Eigene Trainer-RSVPs konnten nicht geladen werden:', eigeneErr);
-      (trainerRsvpRows || []).forEach((r) => { trainerRsvpByTermin[r.termin_id] = r.status; });
+      (trainerRsvpRows || []).forEach((r) => { trainerRsvpByTerminTag[r.termin_id + ':' + r.tag_datum] = r.status; });
 
-      const terminIdsMitRsvp = termine.filter((t) => t.rsvp_relevant).map((t) => t.id);
+      const terminIdsMitRsvp = termine.filter((t) => t.rsvp_relevant && BESTAETIGUNG_RELEVANTE_TYPEN.includes(t.typ)).map((t) => t.id);
       if (terminIdsMitRsvp.length) {
-        const { data: alleTrainerRsvps, error: alleErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status, bestaetigt, ek_trainer(id, vorname, nachname, ist_regionaltrainer)').in('termin_id', terminIdsMitRsvp);
+        const { data: alleTrainerRsvps, error: alleErr } = await client.from('ek_termin_trainer_rsvp').select('termin_id, tag_datum, status, bestaetigt, ek_trainer(id, vorname, nachname, ist_regionaltrainer)').in('termin_id', terminIdsMitRsvp);
         if (alleErr) console.error('Trainer-RSVP-Übersicht konnte nicht geladen werden (evtl. Schema-SQL noch nicht neu ausgeführt):', alleErr);
         (alleTrainerRsvps || []).forEach((r) => { (trainerRsvpAlleByTermin[r.termin_id] = trainerRsvpAlleByTermin[r.termin_id] || []).push(r); });
       }
@@ -141,6 +178,14 @@
       (zuordnungen || []).forEach((z) => { (trainerKindSet[z.trainer_id] = trainerKindSet[z.trainer_id] || new Set()).add(z.kind_id); });
     }
 
+    function aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, status) {
+      const rows = trainerRsvpAlleByTermin[terminId] || (trainerRsvpAlleByTermin[terminId] = []);
+      const row = rows.find((r) => r.ek_trainer && r.ek_trainer.id === ctx.trainer.id && r.tag_datum === tagDatum);
+      if (status === null) { if (row) rows.splice(rows.indexOf(row), 1); return; }
+      if (row) { row.status = status; if (status === 'abgesagt') row.bestaetigt = false; }
+      else rows.push({ termin_id: terminId, tag_datum: tagDatum, status, bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname, ist_regionaltrainer: istRegio } });
+    }
+
     function terminKarteHtml(t) {
       const d = new Date(t.datum + 'T00:00:00');
       const tag = d.getDate();
@@ -148,9 +193,11 @@
       const farbe = TYP_FARBE[t.typ];
       const pillBg = TYP_PILL_BG[t.typ];
       const istAkzent = t.typ !== 'training';
+      const mehrtaegig = t.datum !== t.enddatum;
+      const zeitraumPrefix = mehrtaegig ? d.toLocaleDateString('de-DE') + ' – ' + new Date(t.enddatum + 'T00:00:00').toLocaleDateString('de-DE') + ' · ' : '';
       const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
       let rsvpHtml = '';
-      if (t.rsvp_relevant && role === 'eltern' && kindIds.length) {
+      if (t.rsvp_relevant && !t.storniert && role === 'eltern' && kindIds.length) {
         rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
           const status = rsvpByKey[t.id + ':' + kid];
           const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
@@ -158,17 +205,35 @@
           return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
             '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
         }).join('') + '</div>';
-      } else if (t.rsvp_relevant && role === 'trainer') {
-        const status = trainerRsvpByTermin[t.id];
-        const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-        const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
-        rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
-          '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
-        '</div>';
+      } else if (t.rsvp_relevant && !t.storniert && role === 'trainer' && BESTAETIGUNG_RELEVANTE_TYPEN.includes(t.typ)) {
+        const tage = terminTageListe(t);
+        if (tage.length <= 1) {
+          const status = trainerRsvpByTerminTag[t.id + ':' + t.datum];
+          const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+          const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+          rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + t.datum + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
+            '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + t.datum + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
+          '</div>';
+        } else {
+          const tageRows = tage.map((tagDatum) => {
+            const status = trainerRsvpByTerminTag[t.id + ':' + tagDatum];
+            const tagLabel = new Date(tagDatum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+            const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
+            const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
+            return '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#407397;width:40px">' + tagLabel + '</span>' +
+              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':zugesagt" style="' + zusageStyle + '">Zusage</button>' +
+              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':abgesagt" style="' + absageStyle + '">Absage</button></div>';
+          }).join('');
+          rsvpHtml = '<div style="display:flex;flex-direction:column;gap:6px;flex-basis:100%">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':zugesagt">Für alle Tage zusagen (als Trainer*in)</button>' +
+              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':abgesagt">Für alle Tage absagen (als Trainer*in)</button>' +
+            '</div>' + tageRows + '</div>';
+        }
       }
       let rsvpUebersichtHtml = '';
-      if (t.rsvp_relevant && role === 'trainer') {
+      if (t.rsvp_relevant && !t.storniert && role === 'trainer') {
         const relevanteKindIds = t.fuer_kind_id ? (kindIds.includes(t.fuer_kind_id) ? [t.fuer_kind_id] : []) : kindIds;
         const zugesagtNamen = [], abgesagtNamen = [], offenNamen = [];
         relevanteKindIds.forEach((kid) => {
@@ -185,7 +250,7 @@
         '</div>';
       }
       let trainerRsvpUebersichtHtml = '';
-      if (t.rsvp_relevant && role === 'trainer') {
+      if (t.rsvp_relevant && !t.storniert && role === 'trainer' && BESTAETIGUNG_RELEVANTE_TYPEN.includes(t.typ)) {
         const trainerRsvps = (trainerRsvpAlleByTermin[t.id] || []).filter((r) => {
           if (!t.fuer_kind_id) return true; // Kader-weiter Termin: alle Rückmeldungen zählen
           if (r.ek_trainer && r.ek_trainer.ist_regionaltrainer) return true; // Regio ist immer zuständig
@@ -194,10 +259,11 @@
         });
         const chipsHtml = trainerRsvps.map((r) => {
           const name = r.ek_trainer ? r.ek_trainer.vorname + ' ' + r.ek_trainer.nachname : '';
-          if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + ' – Absage</span>';
-          if (r.bestaetigt) return '<span class="pill" style="background:#DCEEE5;color:#2F6A54">' + name + ' – bestätigt ✓</span>';
-          return '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">' + name + ' – Zusage' +
-            (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
+          const tagLabel = mehrtaegig && r.tag_datum ? ' (' + new Date(r.tag_datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ')' : '';
+          if (r.status === 'abgesagt') return '<span class="pill" style="background:#f0ddd6;color:#a85d49">' + name + tagLabel + ' – Absage</span>';
+          if (r.bestaetigt) return '<span class="pill" style="background:#DCEEE5;color:#2F6A54">' + name + tagLabel + ' – bestätigt ✓</span>';
+          return '<span class="pill" style="background:#F3E8CF;color:#9C6B1F">' + name + tagLabel + ' – Zusage' +
+            (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + ':' + (r.tag_datum || '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
             '</span>';
         }).join(' ');
         trainerRsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
@@ -205,18 +271,29 @@
           (chipsHtml || '<span>noch keine Rückmeldung</span>') +
         '</div>';
       }
-      const anmeldeHtml = t.anmeldelink ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
+      const anmeldeHtml = (!t.storniert && t.anmeldelink) ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
       const dokumentHtml = t.ek_dokument ? '<button class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '" data-oeffnen-pfad="' + t.ek_dokument.dateipfad + '">' + t.ek_dokument.titel + ' öffnen</button>' : '';
-      return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
+      const abgesagtPill = t.storniert ? '<span class="pill" style="background:#f0ddd6;color:#A85D49;font-weight:700">Abgesagt</span>' : '';
+      let regioAktionenHtml = '';
+      if (istRegio) {
+        regioAktionenHtml = '<div style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">' +
+          '<button class="btn-ghost" data-termin-bearbeiten="' + t.id + '" style="padding:6px 12px;font-size:12px">Bearbeiten</button>' +
+          (!t.storniert
+            ? '<button class="btn-ghost" data-termin-absagen="' + t.id + '" style="padding:6px 12px;font-size:12px;border-color:#A85D49;color:#A85D49">Termin absagen</button>'
+            : '<button class="btn-ghost" data-termin-loeschen="' + t.id + '" style="padding:6px 12px;font-size:12px;border-color:#A85D49;color:#A85D49">Endgültig löschen</button>') +
+        '</div>';
+      }
+      return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap' + (t.storniert ? ';opacity:0.75' : '') + '">' +
         '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
           '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
           '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
         '</div>' +
-        '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px">' + t.titel + '</div>' +
-          '<div style="font-size:13px;color:#407397">' + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
+        '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
+          '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
         '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
+        abgesagtPill +
         rsvpHtml + anmeldeHtml + dokumentHtml +
-        rsvpUebersichtHtml + trainerRsvpUebersichtHtml +
+        rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
       '</div>';
     }
 
@@ -240,27 +317,63 @@
       }));
 
       container.querySelectorAll('[data-trainer-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {
-        const [terminId, status] = btn.dataset.trainerRsvp.split(':');
-        const aktuell = trainerRsvpByTermin[terminId];
+        const [terminId, tagDatum, status] = btn.dataset.trainerRsvp.split(':');
+        const key = terminId + ':' + tagDatum;
+        const aktuell = trainerRsvpByTerminTag[key];
         if (aktuell === status) {
-          await client.from('ek_termin_trainer_rsvp').delete().eq('termin_id', terminId).eq('trainer_id', ctx.trainer.id);
-          delete trainerRsvpByTermin[terminId];
+          await client.from('ek_termin_trainer_rsvp').delete().eq('termin_id', terminId).eq('trainer_id', ctx.trainer.id).eq('tag_datum', tagDatum);
+          delete trainerRsvpByTerminTag[key];
+          aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, null);
         } else {
-          await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: ctx.trainer.id, status, bestaetigt: status === 'abgesagt' ? false : undefined });
-          trainerRsvpByTermin[terminId] = status;
+          await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: ctx.trainer.id, tag_datum: tagDatum, status, bestaetigt: status === 'abgesagt' ? false : undefined });
+          trainerRsvpByTerminTag[key] = status;
+          aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, status);
         }
-        const eigeneRows = trainerRsvpAlleByTermin[terminId] || [];
-        const eigeneRow = eigeneRows.find((r) => r.ek_trainer && r.ek_trainer.id === ctx.trainer.id);
-        if (eigeneRow) { eigeneRow.status = trainerRsvpByTermin[terminId] || null; if (status === 'abgesagt') eigeneRow.bestaetigt = false; }
-        else if (trainerRsvpByTermin[terminId]) { eigeneRows.push({ termin_id: terminId, status: trainerRsvpByTermin[terminId], bestaetigt: false, ek_trainer: { id: ctx.trainer.id, vorname: ctx.trainer.vorname, nachname: ctx.trainer.nachname, ist_regionaltrainer: istRegio } }); trainerRsvpAlleByTermin[terminId] = eigeneRows; }
+        refreshAlles();
+      }));
+
+      container.querySelectorAll('[data-trainer-rsvp-alle]').forEach((btn) => btn.addEventListener('click', async () => {
+        const [terminId, status] = btn.dataset.trainerRsvpAlle.split(':');
+        const t = termine.find((x) => x.id === terminId);
+        if (!t) return;
+        const tage = terminTageListe(t);
+        const zeilen = tage.map((tagDatum) => ({ termin_id: terminId, trainer_id: ctx.trainer.id, tag_datum: tagDatum, status, bestaetigt: status === 'abgesagt' ? false : undefined }));
+        await client.from('ek_termin_trainer_rsvp').upsert(zeilen);
+        tage.forEach((tagDatum) => { trainerRsvpByTerminTag[terminId + ':' + tagDatum] = status; aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, status); });
         refreshAlles();
       }));
 
       container.querySelectorAll('[data-trainer-bestaetigen]').forEach((btn) => btn.addEventListener('click', async () => {
-        const [terminId, trainerId] = btn.dataset.trainerBestaetigen.split(':');
-        await client.from('ek_termin_trainer_rsvp').update({ bestaetigt: true }).eq('termin_id', terminId).eq('trainer_id', trainerId);
-        const row = (trainerRsvpAlleByTermin[terminId] || []).find((r) => r.ek_trainer && r.ek_trainer.id === trainerId);
+        const [terminId, trainerId, tagDatum] = btn.dataset.trainerBestaetigen.split(':');
+        let query = client.from('ek_termin_trainer_rsvp').update({ bestaetigt: true }).eq('termin_id', terminId).eq('trainer_id', trainerId);
+        if (tagDatum) query = query.eq('tag_datum', tagDatum);
+        await query;
+        const row = (trainerRsvpAlleByTermin[terminId] || []).find((r) => r.ek_trainer && r.ek_trainer.id === trainerId && (!tagDatum || r.tag_datum === tagDatum));
         if (row) row.bestaetigt = true;
+        refreshAlles();
+      }));
+
+      container.querySelectorAll('[data-termin-bearbeiten]').forEach((btn) => btn.addEventListener('click', () => {
+        const t = termine.find((x) => x.id === btn.dataset.terminBearbeiten);
+        if (t && terminBearbeitenOeffnen) terminBearbeitenOeffnen(t);
+      }));
+
+      container.querySelectorAll('[data-termin-absagen]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm('Diesen Termin wirklich absagen? Er bleibt sichtbar, aber als abgesagt markiert — gelöscht werden kann er erst danach.')) return;
+        const terminId = btn.dataset.terminAbsagen;
+        const { error } = await client.from('ek_termin').update({ storniert: true, storniert_am: new Date().toISOString() }).eq('id', terminId);
+        if (error) { alert('Konnte Termin nicht absagen: ' + error.message); return; }
+        const t = termine.find((x) => x.id === terminId);
+        if (t) { t.storniert = true; t.storniert_am = new Date().toISOString(); }
+        refreshAlles();
+      }));
+
+      container.querySelectorAll('[data-termin-loeschen]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm('Diesen Termin endgültig löschen? Das kann nicht rückgängig gemacht werden.')) return;
+        const terminId = btn.dataset.terminLoeschen;
+        const { error } = await client.from('ek_termin').delete().eq('id', terminId);
+        if (error) { alert('Konnte Termin nicht löschen: ' + error.message); return; }
+        termine = termine.filter((x) => x.id !== terminId);
         refreshAlles();
       }));
     }
@@ -285,9 +398,11 @@
     function terminModalInhaltRendern() {
       if (!modalAktuellerTag) return;
       const { jahr, monatIdx, tag } = modalAktuellerTag;
+      const tagDatumObj = new Date(jahr, monatIdx, tag);
       const termineAmTag = termine.filter((t) => {
-        const d = new Date(t.datum + 'T00:00:00');
-        return d.getFullYear() === jahr && d.getMonth() === monatIdx && d.getDate() === tag;
+        const start = new Date(t.datum + 'T00:00:00');
+        const end = new Date(t.enddatum + 'T00:00:00');
+        return tagDatumObj >= start && tagDatumObj <= end;
       });
       document.getElementById('terminModalTitel').textContent = tag + '. ' + new Date(jahr, monatIdx, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
       const inhalt = document.getElementById('terminModalInhalt');
@@ -309,6 +424,74 @@
     document.getElementById('terminModalSchliessen').addEventListener('click', terminModalSchliessen);
     document.getElementById('terminModal').addEventListener('click', (e) => { if (e.target.id === 'terminModal') terminModalSchliessen(); });
 
+    // --- Termin bearbeiten (nur Regio) ---
+    let terminBearbeitenOeffnen = null;
+    let bearbeitenAktuellerId = null;
+    if (istRegio) {
+      const { data: dokListeFuerBearbeiten } = await client.from('ek_dokument').select('id, titel').order('titel');
+      document.getElementById('bDokument').innerHTML = '<option value="">– kein Dokument –</option>' + (dokListeFuerBearbeiten || []).map((d) => '<option value="' + d.id + '">' + d.titel + '</option>').join('');
+      document.getElementById('bFuerWen').innerHTML = '<option value="">Gesamter Kader</option>' + kinder.map((k) => '<option value="' + k.id + '">Nur ' + k.vorname + ' ' + k.nachname + '</option>').join('');
+
+      const bTypEl = document.getElementById('bTyp');
+      const bTageFeldEl = document.getElementById('bTageFeld');
+      const bDatumLabelZusatzEl = document.getElementById('bDatumLabelZusatz');
+      const bTypAktualisieren = () => {
+        const mehrtaegig = MEHRTAEGIGE_TYPEN.includes(bTypEl.value);
+        bTageFeldEl.hidden = !mehrtaegig;
+        bDatumLabelZusatzEl.textContent = mehrtaegig ? ' (erster Tag)' : '';
+      };
+      bTypEl.addEventListener('change', bTypAktualisieren);
+
+      terminBearbeitenOeffnen = function (t) {
+        bearbeitenAktuellerId = t.id;
+        document.getElementById('bTitel').value = t.titel;
+        document.getElementById('bTyp').value = t.typ;
+        document.getElementById('bDatum').value = t.datum;
+        document.getElementById('bTage').value = String(terminTageListe(t).length);
+        document.getElementById('bUhrzeit').value = t.uhrzeit || '';
+        document.getElementById('bOrt').value = t.ort || '';
+        document.getElementById('bFuerWen').value = t.fuer_kind_id || '';
+        document.getElementById('bDokument').value = t.dokument_id || '';
+        document.getElementById('bRsvp').checked = !!t.rsvp_relevant;
+        document.getElementById('bAnmeldelink').value = t.anmeldelink || '';
+        document.getElementById('bFehler').style.display = 'none';
+        bTypAktualisieren();
+        document.getElementById('terminBearbeitenModal').hidden = false;
+      };
+
+      document.getElementById('bTerminSchliessen').addEventListener('click', () => { document.getElementById('terminBearbeitenModal').hidden = true; });
+      document.getElementById('terminBearbeitenModal').addEventListener('click', (e) => { if (e.target.id === 'terminBearbeitenModal') document.getElementById('terminBearbeitenModal').hidden = true; });
+
+      document.getElementById('bSpeichern').addEventListener('click', async () => {
+        const fehlerEl = document.getElementById('bFehler');
+        fehlerEl.style.display = 'none';
+        const titel = document.getElementById('bTitel').value.trim();
+        const datum = document.getElementById('bDatum').value;
+        if (!titel || !datum) { fehlerEl.textContent = 'Titel und Datum sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const typ = document.getElementById('bTyp').value;
+        const mehrtaegig = MEHRTAEGIGE_TYPEN.includes(typ);
+        const tage = mehrtaegig ? Math.max(1, parseInt(document.getElementById('bTage').value, 10) || 1) : 1;
+        const enddatumObj = new Date(datum + 'T00:00:00');
+        enddatumObj.setDate(enddatumObj.getDate() + (tage - 1));
+        const enddatum = enddatumObj.toISOString().slice(0, 10);
+        const zeile = {
+          titel, typ, datum, enddatum,
+          uhrzeit: document.getElementById('bUhrzeit').value.trim() || null,
+          ort: document.getElementById('bOrt').value.trim() || null,
+          fuer_kind_id: document.getElementById('bFuerWen').value || null,
+          rsvp_relevant: document.getElementById('bRsvp').checked,
+          anmeldelink: document.getElementById('bAnmeldelink').value.trim() || null,
+          dokument_id: document.getElementById('bDokument').value || null,
+        };
+        const { error } = await client.from('ek_termin').update(zeile).eq('id', bearbeitenAktuellerId);
+        if (error) { fehlerEl.textContent = 'Konnte Termin nicht speichern: ' + error.message; fehlerEl.style.display = 'block'; return; }
+        const t = termine.find((x) => x.id === bearbeitenAktuellerId);
+        if (t) Object.assign(t, zeile);
+        document.getElementById('terminBearbeitenModal').hidden = true;
+        refreshAlles();
+      });
+    }
+
     function refreshAlles() {
       renderListe();
       if (modalAktuellerTag) terminModalInhaltRendern();
@@ -325,9 +508,12 @@
       const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
       const terminProTag = {};
       termine.forEach((t) => {
-        const d = new Date(t.datum + 'T00:00:00');
-        if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
-          (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t);
+        const start = new Date(t.datum + 'T00:00:00');
+        const end = new Date(t.enddatum + 'T00:00:00');
+        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+          if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
+            (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t);
+          }
         }
       });
       let cells = '';
@@ -364,6 +550,8 @@
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#114A7A"></span> Training</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#9C6B1F"></span> Frist</span>' +
+            '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#1F6E7A"></span> Trainingslager</span>' +
+            '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#5B4B8A"></span> Trainingscamp</span>' +
           '</div>' +
         '</div>';
       document.getElementById('kalVorMonat').addEventListener('click', () => {
