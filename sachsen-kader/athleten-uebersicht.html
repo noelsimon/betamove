@@ -28,11 +28,7 @@
         <span style="font-size:15px;font-weight:600">Meine Athlet*innen</span>
         <span style="font-size:13px;color:#407397" id="athletenLabel">–</span>
       </div>
-      <nav style="display:flex;flex-direction:column;gap:4px">
-        <a href="athleten-uebersicht.html" class="navlink2 active">Athlet*innenübersicht</a>
-        <a href="trainingsplan-bearbeiten.html" class="navlink2">Trainingsplan bearbeiten</a>
-        <a href="regionaltrainer.html" class="navlink2">← Zum Dashboard</a>
-      </nav>
+      <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
     </div>
 
     <div class="rt-main">
@@ -59,6 +55,7 @@
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('athleten');
 
     let athleten;
     if (istRegio) {

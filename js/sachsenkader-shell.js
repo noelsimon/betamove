@@ -29,6 +29,38 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:' + size + 'px;height:' + size + 'px">' + inner + '</svg>';
   }
 
+  // Dieselbe farbige Seitenleiste wie bei den Eltern-Seiten (oben), aber für
+  // die Trainer*innen-Seiten (regionaltrainer/athleten-uebersicht/
+  // trainingsplan-bearbeiten/trainer-termine) — dieselbe volle Liste auf
+  // jeder dieser Seiten, damit man von überall aus überallhin kommt.
+  const TRAINER_NAV_ITEMS = [
+    { key: 'dashboard', href: 'regionaltrainer.html', label: 'Übersicht', bg: '#DEE4EC', fg: '#114A7A',
+      icon: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' },
+    { key: 'athleten', href: 'athleten-uebersicht.html', label: 'Athlet*innenübersicht', bg: '#DCEEE5', fg: '#2F6A54',
+      icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' },
+    { key: 'trainingsplan', href: 'trainingsplan-bearbeiten.html', label: 'Trainingsplan bearbeiten', bg: '#DCEEE5', fg: '#2F6A54',
+      icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
+    { key: 'dokumente', href: 'dokumente.html', label: 'Dokumente', bg: '#F3E8CF', fg: '#9C6B1F',
+      icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },
+    { key: 'termine', href: 'termine.html', label: 'Termine', bg: '#F0DDD6', fg: '#A85D49',
+      icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>' },
+    { key: 'trainer-termine', href: 'trainer-termine.html', label: 'Meine Zu-/Absagen', bg: '#F0DDD6', fg: '#A85D49',
+      icon: '<path d="M8 12l3 3 5-6"/><circle cx="12" cy="12" r="9"/>' },
+    { key: 'kommunikation', href: 'kommunikation.html', label: 'Kommunikation', bg: '#E6E1F2', fg: '#5B4B8A',
+      icon: '<path d="M4 5h16v12H9l-4 4z"/>' },
+  ];
+
+  function trainerNavHtml(activeKey) {
+    return TRAINER_NAV_ITEMS.map((item) => {
+      const active = item.key === activeKey;
+      const style = active ? 'background:' + item.bg + ';color:' + item.fg + ';font-weight:600' : 'color:#114A7A';
+      return '<a href="' + item.href + '" class="navlink2' + (active ? ' active' : '') + '" style="' + style + '">' +
+        '<span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 16) + '</span>' +
+        item.label +
+      '</a>';
+    }).join('');
+  }
+
   function initialenAus(name) {
     return (name || '').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?';
   }
@@ -316,6 +348,7 @@
     requireTrainer,
     requireElternOderTrainer,
     renderTrainerSharedShell,
+    trainerNavHtml,
     logoutUndWeiter,
     vervollstaendigeRegistrierungEltern,
   };

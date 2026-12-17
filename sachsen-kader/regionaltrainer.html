@@ -31,15 +31,7 @@
         <span style="font-size:15px;font-weight:600">DAV Landesverband Sachsen</span>
         <span style="font-size:13px;color:#407397" id="kaderCountLabel">– Athlet*innen im Kader</span>
       </div>
-      <nav style="display:flex;flex-direction:column;gap:4px">
-        <a href="regionaltrainer.html" class="navlink2 active">Übersicht</a>
-        <a href="athleten-uebersicht.html" class="navlink2">Athlet*innenübersicht</a>
-        <a href="trainingsplan-bearbeiten.html" class="navlink2">Trainingsplan bearbeiten</a>
-        <a href="dokumente.html" class="navlink2">Dokumente</a>
-        <a href="termine.html" class="navlink2">Termine</a>
-        <a href="trainer-termine.html" class="navlink2">Meine Zu-/Absagen</a>
-        <a href="kommunikation.html" class="navlink2">Kommunikation</a>
-      </nav>
+      <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
       <div class="card" id="nichtRegioHinweis" hidden style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
         Du siehst dieses Dashboard eingeschränkt auf deine eigenen Athlet*innen – Dokumente, Kader-weite Termine, Ankündigungen und Registrierungen verwaltet die Regionaltrainerin.
       </div>
@@ -195,6 +187,7 @@
     const { client, session, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('dashboard');
 
     document.getElementById('nichtRegioHinweis').hidden = istRegio;
     ['dokCard', 'terminCard', 'regCard', 'ankuendigungCard'].forEach((id) => { document.getElementById(id).hidden = !istRegio; });

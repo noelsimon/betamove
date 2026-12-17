@@ -33,11 +33,7 @@
         <span style="font-size:13px;color:#407397" id="athletenLabel">–</span>
       </div>
       <div id="athletAuswahlFeld" hidden class="field"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
-      <nav style="display:flex;flex-direction:column;gap:4px">
-        <a href="athleten-uebersicht.html" class="navlink2">Athlet*innenübersicht</a>
-        <a href="trainingsplan-bearbeiten.html" class="navlink2 active">Trainingsplan bearbeiten</a>
-        <a href="regionaltrainer.html" class="navlink2">← Zum Dashboard</a>
-      </nav>
+      <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
       <div class="card" style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
         Hinweis: Du siehst hier nur deine zugeordneten Athlet*innen. Die Regionaltrainerin sieht hier den gesamten Kader.
       </div>
@@ -183,6 +179,7 @@
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('trainingsplan');
 
     let athleten;
     if (istRegio) {

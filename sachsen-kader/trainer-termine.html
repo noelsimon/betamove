@@ -30,12 +30,7 @@
         <span style="font-size:15px;font-weight:600">Meine Zu-/Absagen</span>
         <span style="font-size:13px;color:#407397">Trainingsmaßnahmen, Trainingslager &amp; Trainingscamps</span>
       </div>
-      <nav style="display:flex;flex-direction:column;gap:4px">
-        <a href="regionaltrainer.html" class="navlink2">Übersicht</a>
-        <a href="termine.html" class="navlink2">Termine</a>
-        <a href="trainer-termine.html" class="navlink2 active">Meine Zu-/Absagen</a>
-        <a href="kommunikation.html" class="navlink2">Kommunikation</a>
-      </nav>
+      <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
     </div>
 
     <div class="rt-main">
@@ -76,6 +71,7 @@
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('trainer-termine');
 
     const heute = window.ekHeute();
     const SPALTEN = 'id, titel, typ, datum, enddatum, ort, uhrzeit, fuer_kind_id, storniert';
