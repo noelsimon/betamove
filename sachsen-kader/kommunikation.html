@@ -118,9 +118,11 @@
             '</div>'
           : '';
         return '<div class="card" data-ank="' + a.id + '" style="display:flex;flex-direction:column;gap:14px">' +
-          '<div style="display:flex;align-items:center;gap:10px">' + rtAvatar +
-            '<div><div style="font-weight:600;font-size:14px">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' <span class="pill" style="background:#E6E1F2;color:#5B4B8A;margin-left:6px">Regionaltrainerin</span></div>' +
-            '<div style="font-size:12px;color:#407397">' + relativ(a.created_at) + '</div></div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px">' +
+            '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap">' + rtAvatar +
+              '<div style="font-weight:600;font-size:14px">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' <span class="pill" style="background:#E6E1F2;color:#5B4B8A;margin-left:6px">Regionaltrainerin</span></div>' +
+            '</div>' +
+            '<span style="font-size:12px;color:#407397;flex-shrink:0">' + relativ(a.created_at) + '</span>' +
           '</div>' +
           '<div style="font-weight:600;font-size:16px">' + a.titel + '</div>' +
           '<div style="font-size:14px;line-height:1.5">' + a.text + '</div>' +

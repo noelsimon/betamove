@@ -23,24 +23,36 @@
           <p id="unterzeile" style="margin:6px 0 0;font-size:15px;color:#407397"></p>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <span class="navicon" style="background:#F0DDD6;color:#A85D49"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
-            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Nächster Termin</span>
-            <span id="statTermin" style="font-size:17px;font-weight:600;color:#A85D49">–</span>
-            <a href="termine.html" style="font-size:13px">Alle Termine →</a>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0">
+              <span class="navicon" style="background:#F0DDD6;color:#A85D49;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Nächster Termin</span>
+                <span id="statTermin" style="font-size:17px;font-weight:600;color:#A85D49">–</span>
+              </div>
+            </div>
+            <a href="termine.html" style="font-size:13px;flex-shrink:0">Alle Termine →</a>
           </div>
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <span class="navicon" style="background:#F3E8CF;color:#9C6B1F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Dokumente</span>
-            <span id="statDokumente" style="font-size:17px;font-weight:600;color:#9C6B1F">–</span>
-            <a href="dokumente.html" style="font-size:13px">Dokumente ansehen →</a>
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0">
+              <span class="navicon" style="background:#F3E8CF;color:#9C6B1F;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Dokumente</span>
+                <span id="statDokumente" style="font-size:17px;font-weight:600;color:#9C6B1F">–</span>
+              </div>
+            </div>
+            <a href="dokumente.html" style="font-size:13px;flex-shrink:0">Dokumente ansehen →</a>
           </div>
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <span class="navicon" style="background:#DCEEF0;color:#1F6E7A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg></span>
-            <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Beiträge</span>
-            <span id="statBeitraege" style="font-size:17px;font-weight:600;color:#1F6E7A">–</span>
-            <a href="austausch.html" style="font-size:13px">Austausch ansehen →</a>
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0">
+              <span class="navicon" style="background:#DCEEF0;color:#1F6E7A;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg></span>
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Beiträge</span>
+                <span id="statBeitraege" style="font-size:17px;font-weight:600;color:#1F6E7A">–</span>
+              </div>
+            </div>
+            <a href="austausch.html" style="font-size:13px;flex-shrink:0">Austausch ansehen →</a>
           </div>
         </div>
 
