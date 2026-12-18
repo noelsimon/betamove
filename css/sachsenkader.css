@@ -74,7 +74,6 @@ body.ek-body {
   .ek-topbar { padding: 14px 16px; }
   .ek-shell-body { padding: 16px 16px 108px; gap: 16px; }
   .ek-sidebar > nav { display: none !important; }
-  .ek-sidebar > .ek-family-card { display: none; }
   .ek-main { flex-basis: 100%; }
   .ek-bottom-tabs {
     display: flex;

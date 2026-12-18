@@ -128,18 +128,22 @@
           '<span style="font-size:20px;font-weight:700;color:#114A7A">BETAMOVE</span>' +
           '<span class="pill">Eltern-Portal</span>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:10px">' +
-          '<div style="width:36px;height:36px;border-radius:999px;background:#DEE4EC;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#114A7A">' + initialenAus(familie.name) + '</div>' +
-          '<div style="line-height:1.2">' +
-            '<div style="font-size:14px;font-weight:600">' + familie.name + '</div>' +
-            '<a href="#" id="ekAbmelden" style="font-size:12px">Abmelden</a>' +
+        '<div style="position:relative">' +
+          '<button id="ekProfilBtn" style="width:36px;height:36px;border-radius:999px;background:#DEE4EC;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#114A7A;font-family:inherit">' + initialenAus(familie.name) + '</button>' +
+          '<div id="ekProfilMenu" class="card" hidden style="position:absolute;top:44px;right:0;padding:14px 16px;min-width:160px;z-index:30;display:flex;flex-direction:column;gap:8px">' +
+            '<span style="font-size:14px;font-weight:600;white-space:nowrap">' + familie.name + '</span>' +
+            '<a href="#" id="ekAbmelden" style="font-size:13px">Abmelden</a>' +
           '</div>' +
         '</div>';
+      const profilBtn = document.getElementById('ekProfilBtn');
+      const profilMenu = document.getElementById('ekProfilMenu');
+      if (profilBtn && profilMenu) {
+        profilBtn.addEventListener('click', (e) => { e.stopPropagation(); profilMenu.hidden = !profilMenu.hidden; });
+        document.addEventListener('click', () => { profilMenu.hidden = true; });
+      }
       const abmeldenLink = document.getElementById('ekAbmelden');
       if (abmeldenLink) abmeldenLink.addEventListener('click', (e) => { e.preventDefault(); logoutUndWeiter(client, loginHref); });
     }
-
-    const kinderLabel = kinder.length ? kinder.map((k) => k.vorname).join(' & ') + (kinder.length === 1 ? ' im Kader' : ' im Kader') : 'Noch keine Athlet*innen erfasst';
 
     const sidebar = document.getElementById('ekSidebar');
     if (sidebar) {
@@ -152,12 +156,7 @@
         '</a>';
       }).join('');
 
-      sidebar.innerHTML =
-        '<div class="card ek-family-card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">' +
-          '<span style="font-size:15px;font-weight:600">' + familie.name + '</span>' +
-          '<span style="font-size:13px;color:#407397">' + kinderLabel + '</span>' +
-        '</div>' +
-        '<nav style="display:flex;flex-direction:column;gap:4px">' + navHtml + '</nav>';
+      sidebar.innerHTML = '<nav style="display:flex;flex-direction:column;gap:4px">' + navHtml + '</nav>';
     }
 
     const bottomTabs = document.getElementById('ekBottomTabs');

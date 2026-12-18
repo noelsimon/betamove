@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
   .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
+  .rsvp-icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
   .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
   .daycell { min-height: 92px; border-radius: 14px; background: transparent; border: none; display: flex; flex-direction: column; align-items: stretch; padding: 7px 5px; gap: 4px; }
   .daycell.hat-termine { cursor: pointer; }
@@ -108,6 +109,20 @@
   const MEHRTAEGIGE_TYPEN = ['trainingslager', 'trainingscamp'];
   const BESTAETIGUNG_RELEVANTE_TYPEN = ['training', 'trainingslager', 'trainingscamp'];
 
+  // Kompakter Icon-Button statt Text-Button für Zusage (grüner Haken) /
+  // Absage (rotes Kreuz) — aktuellerStatus ist der gespeicherte Status
+  // ('zugesagt'/'abgesagt'/undefined), wert ist, wofür DIESER Button steht.
+  function rsvpIconBtn(datenAttr, datenWert, aktuellerStatus, wert) {
+    const istZusage = wert === 'zugesagt';
+    const farbe = istZusage ? '#2F6A54' : '#A85D49';
+    const aktiv = aktuellerStatus === wert;
+    const icon = istZusage ? '<path d="M5 12.5l4.5 4.5L19 7"/>' : '<path d="M6 6l12 12M18 6L6 18"/>';
+    return '<button class="rsvp-icon-btn" ' + datenAttr + '="' + datenWert + '" title="' + (istZusage ? 'Zusage' : 'Absage') + '" style="' +
+      (aktiv ? 'background:' + farbe + ';border-color:' + farbe + ';color:#ffffff' : 'color:' + farbe) + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px">' + icon + '</svg>' +
+    '</button>';
+  }
+
   function terminTageListe(t) {
     const tage = [];
     const start = new Date(t.datum + 'T00:00:00');
@@ -201,32 +216,30 @@
       const fuerText = t.fuer_kind_id ? ' · für ' + (kindNameById[t.fuer_kind_id] || '') : (kindIds.length > 1 ? ' · für ' + kinder.map((k) => k.vorname).join(' & ') : '');
       let rsvpHtml = '';
       if (t.rsvp_relevant && !t.storniert && role === 'eltern' && kindIds.length) {
-        rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' + kindIds.map((kid) => {
+        rsvpHtml = '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">' + kindIds.map((kid) => {
           const status = rsvpByKey[t.id + ':' + kid];
-          const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-          const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
-          return '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':zugesagt" style="' + zusageStyle + '">Zusage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>' +
-            '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + kid + ':abgesagt" style="' + absageStyle + '">Absage' + (kindIds.length > 1 ? ' (' + kindNameById[kid] + ')' : '') + '</button>';
+          return (kindIds.length > 1 ? '<span style="font-size:12px;color:#407397">' + kindNameById[kid] + '</span>' : '') +
+            '<span style="display:flex;gap:6px">' +
+              rsvpIconBtn('data-rsvp', t.id + ':' + kid + ':zugesagt', status, 'zugesagt') +
+              rsvpIconBtn('data-rsvp', t.id + ':' + kid + ':abgesagt', status, 'abgesagt') +
+            '</span>';
         }).join('') + '</div>';
       } else if (t.rsvp_relevant && !t.storniert && role === 'trainer' && BESTAETIGUNG_RELEVANTE_TYPEN.includes(t.typ)) {
         const tage = terminTageListe(t);
         if (tage.length <= 1) {
           const status = trainerRsvpByTerminTag[t.id + ':' + t.datum];
-          const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-          const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
-          rsvpHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + t.datum + ':zugesagt" style="' + zusageStyle + '">Zusage (als Trainer*in)</button>' +
-            '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + t.datum + ':abgesagt" style="' + absageStyle + '">Absage (als Trainer*in)</button>' +
+          rsvpHtml = '<div style="display:flex;gap:8px;align-items:center">' +
+            '<span style="font-size:12px;color:#407397">Als Trainer*in:</span>' +
+            rsvpIconBtn('data-trainer-rsvp', t.id + ':' + t.datum + ':zugesagt', status, 'zugesagt') +
+            rsvpIconBtn('data-trainer-rsvp', t.id + ':' + t.datum + ':abgesagt', status, 'abgesagt') +
           '</div>';
         } else {
           const tageRows = tage.map((tagDatum) => {
             const status = trainerRsvpByTerminTag[t.id + ':' + tagDatum];
             const tagLabel = new Date(tagDatum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-            const zusageStyle = status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-            const absageStyle = status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
             return '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#407397;width:40px">' + tagLabel + '</span>' +
-              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':zugesagt" style="' + zusageStyle + '">Zusage</button>' +
-              '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':abgesagt" style="' + absageStyle + '">Absage</button></div>';
+              rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':zugesagt', status, 'zugesagt') +
+              rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':abgesagt', status, 'abgesagt') + '</div>';
           }).join('');
           rsvpHtml = '<div style="display:flex;flex-direction:column;gap:6px">' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -286,24 +299,25 @@
             : '<button class="btn-ghost" data-termin-loeschen="' + t.id + '" style="padding:6px 12px;font-size:12px;border-color:#A85D49;color:#A85D49">Endgültig löschen</button>') +
         '</div>';
       }
-      return '<div class="card" style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:18px' + (t.storniert ? ';opacity:0.75' : '') + '">' +
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0">' +
-          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + '">' +
-            '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
-            '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+      return '<div class="card" style="display:flex;flex-direction:column;gap:12px' + (t.storniert ? ';opacity:0.75' : '') + '">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+            '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:52px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
+              '<span style="font-size:17px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
+              '<span style="font-size:10px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+            '</div>' +
+            '<span class="pill" style="background:' + pillBg + ';color:' + farbe + ';white-space:nowrap">' + TYP_LABEL[t.typ] + '</span>' +
           '</div>' +
-          '<span class="pill" style="background:' + pillBg + ';color:' + farbe + ';white-space:nowrap">' + TYP_LABEL[t.typ] + '</span>' +
+          (role === 'eltern' ? rsvpHtml : '') +
         '</div>' +
-        '<div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:10px">' +
-          abgesagtPill +
-          rsvpHtml +
-          '<div>' +
-            '<div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
-            '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div>' +
-          '</div>' +
-          (anmeldeHtml || dokumentHtml ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + anmeldeHtml + dokumentHtml + '</div>' : '') +
-          rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
+        abgesagtPill +
+        (role !== 'eltern' ? rsvpHtml : '') +
+        '<div>' +
+          '<div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
+          '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div>' +
         '</div>' +
+        (anmeldeHtml || dokumentHtml ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + anmeldeHtml + dokumentHtml + '</div>' : '') +
+        rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
       '</div>';
     }
 
