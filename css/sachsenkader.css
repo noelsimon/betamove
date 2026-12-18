@@ -9,7 +9,7 @@
    Poppins statt eines Google-Fonts-Links, wie im Rest der Seite). */
 
 :root {
-  --ek-bg: #ffffff;
+  --ek-bg: #EEF3F2;
   --ek-text: #114A7A;
   --ek-text-soft: #407397;
   --ek-divider: rgba(17, 74, 122, 0.20);
@@ -72,10 +72,23 @@ body.ek-body {
 
 @media (max-width: 760px) {
   .ek-topbar { padding: 14px 16px; }
-  .ek-shell-body { padding: 16px 16px 90px; gap: 16px; }
+  .ek-shell-body { padding: 16px 16px 108px; gap: 16px; }
   .ek-sidebar > nav { display: none; }
   .ek-sidebar > .ek-family-card { display: none; }
   .ek-main { flex-basis: 100%; }
-  .ek-bottom-tabs { display: flex; align-items: stretch; border-top: 1px solid var(--ek-divider); background: #ffffff; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
-  .ek-bottom-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px 0; }
+  .ek-bottom-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    background: #ffffff;
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 20;
+    border-radius: 999px;
+    padding: 6px;
+    box-shadow: 0 10px 28px rgba(17,74,122,0.18), 0 2px 8px rgba(17,74,122,0.10);
+  }
+  .ek-bottom-tabs a { flex: 1; display: flex; align-items: center; justify-content: center; padding: 9px 0; border-radius: 999px; }
 }

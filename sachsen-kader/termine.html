@@ -10,16 +10,19 @@
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
   .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
-  .daynum { font-size: 13px; font-weight: 600; }
   .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
-  .daycell { min-height: 86px; border-radius: 10px; background: #ffffff; border: 1px solid rgba(17,74,122,0.12); display: flex; flex-direction: column; align-items: stretch; padding: 6px; gap: 3px; }
+  .daycell { min-height: 92px; border-radius: 14px; background: transparent; border: none; display: flex; flex-direction: column; align-items: stretch; padding: 7px 5px; gap: 4px; }
   .daycell.hat-termine { cursor: pointer; }
-  .daycell.hat-termine:hover { border-color: #114A7A; box-shadow: 0 1px 4px rgba(17,74,122,0.15); }
-  .event-chip { font-size: 10px; font-weight: 600; border-radius: 5px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .daycell.hat-termine:hover { background: rgba(17,74,122,0.06); }
+  .daycell.ek-heute { background: rgba(17,74,122,0.07); }
+  .daynum { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0; }
+  .daycell.ek-ausserhalb .daynum { color: rgba(17,74,122,0.32); font-weight: 500; }
+  .daynum.ek-heute-badge { background: #114A7A; color: #ffffff; }
+  .event-chip { font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 </style>
 </head>
 <body class="ek-body">
-<div style="width:100%;min-height:100vh;box-sizing:border-box;background:#ffffff">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:var(--ek-bg)">
   <div class="ek-topbar" id="ekTopbar"></div>
   <div class="ek-shell-body">
     <div class="ek-sidebar" id="ekSidebar"></div>
@@ -505,6 +508,7 @@
       const jahr = kalAnzeigeJahr, monatIdx = kalAnzeigeMonat;
       const ersterTag = new Date(jahr, monatIdx, 1);
       const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
+      const vormonatTage = new Date(jahr, monatIdx, 0).getDate();
       const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
       const terminProTag = {};
       termine.forEach((t) => {
@@ -516,8 +520,13 @@
           }
         }
       });
+      const gesamtZellen = Math.ceil((startOffset + anzahlTage) / 7) * 7;
+      const nachMonatTage = gesamtZellen - startOffset - anzahlTage;
       let cells = '';
-      for (let i = 0; i < startOffset; i++) cells += '<div class="daycell" style="border:none"></div>';
+      for (let i = 0; i < startOffset; i++) {
+        const tagNr = vormonatTage - startOffset + 1 + i;
+        cells += '<div class="daycell ek-ausserhalb"><span class="daynum">' + tagNr + '</span></div>';
+      }
       const MAX_SICHTBAR = 2;
       for (let tag = 1; tag <= anzahlTage; tag++) {
         const termineAmTag = (terminProTag[tag] || []).slice().sort((a, b) => (a.uhrzeit || '').localeCompare(b.uhrzeit || ''));
@@ -529,11 +538,13 @@
         const mehrHtml = termineAmTag.length > MAX_SICHTBAR
           ? '<span style="font-size:10px;font-weight:600;color:#407397">+' + (termineAmTag.length - MAX_SICHTBAR) + ' weitere</span>'
           : '';
-        cells += '<div class="daycell' + (hatTermine ? ' hat-termine' : '') + '"' + (hatTermine ? ' data-tag="' + tag + '"' : '') +
-          ' style="' + (istHeute ? 'border:2px solid #114A7A' : '') + '">' +
-          '<span class="daynum" style="' + (istHeute ? 'color:#114A7A' : '') + '">' + tag + '</span>' +
+        cells += '<div class="daycell' + (hatTermine ? ' hat-termine' : '') + (istHeute ? ' ek-heute' : '') + '"' + (hatTermine ? ' data-tag="' + tag + '"' : '') + '>' +
+          '<span class="daynum' + (istHeute ? ' ek-heute-badge' : '') + '">' + tag + '</span>' +
           chipsHtml + mehrHtml +
         '</div>';
+      }
+      for (let i = 1; i <= nachMonatTage; i++) {
+        cells += '<div class="daycell ek-ausserhalb"><span class="daynum">' + i + '</span></div>';
       }
       document.getElementById('kalenderView').innerHTML =
         '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +

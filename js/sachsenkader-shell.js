@@ -61,6 +61,16 @@
     }).join('');
   }
 
+  // Icon-only Variante von trainerNavHtml für die mobile Tab-Leiste
+  // (#ekBottomTabs) der vier Trainer-Standalone-Seiten — dieselbe Liste,
+  // dasselbe Muster wie die Eltern-Seiten weiter oben.
+  function trainerBottomTabsHtml(activeKey) {
+    return TRAINER_NAV_ITEMS.map((item) => {
+      const active = item.key === activeKey;
+      return '<a href="' + item.href + '"><span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 18) + '</span></a>';
+    }).join('');
+  }
+
   function initialenAus(name) {
     return (name || '').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?';
   }
@@ -349,6 +359,7 @@
     requireElternOderTrainer,
     renderTrainerSharedShell,
     trainerNavHtml,
+    trainerBottomTabsHtml,
     logoutUndWeiter,
     vervollstaendigeRegistrierungEltern,
   };
