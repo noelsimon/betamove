@@ -302,8 +302,18 @@
 
     function wireTerminEvents(container) {
       container.querySelectorAll('[data-oeffnen-pfad]').forEach((btn) => btn.addEventListener('click', async () => {
+        // Fenster SOFORT (noch synchron im Klick-Handler) öffnen, nicht erst
+        // nach dem await — sonst blockieren mobile Browser (v.a. Safari/
+        // WebView) das Öffnen, weil es dann nicht mehr als direkte
+        // Nutzer*innen-Aktion zählt, und der Klick scheint wirkungslos.
+        const neuesFenster = window.open('', '_blank');
         const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.oeffnenPfad, 60);
-        if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
+        if (signed && signed.signedUrl) {
+          if (neuesFenster) neuesFenster.location.href = signed.signedUrl;
+          else window.location.href = signed.signedUrl;
+        } else if (neuesFenster) {
+          neuesFenster.close();
+        }
       }));
 
       container.querySelectorAll('[data-rsvp]').forEach((btn) => btn.addEventListener('click', async () => {

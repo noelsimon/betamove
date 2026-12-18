@@ -106,8 +106,18 @@
         '</div>';
       }).join('');
       list.querySelectorAll('[data-oeffnen]').forEach((btn) => btn.addEventListener('click', async () => {
+        // Fenster SOFORT (noch synchron im Klick-Handler) öffnen, nicht erst
+        // nach dem await — sonst blockieren mobile Browser (v.a. Safari/
+        // WebView) das Öffnen, weil es dann nicht mehr als direkte
+        // Nutzer*innen-Aktion zählt, und der Klick scheint wirkungslos.
+        const neuesFenster = window.open('', '_blank');
         const { data: signed } = await client.storage.from('ek-dokumente').createSignedUrl(btn.dataset.pfad, 60);
-        if (signed && signed.signedUrl) window.open(signed.signedUrl, '_blank');
+        if (signed && signed.signedUrl) {
+          if (neuesFenster) neuesFenster.location.href = signed.signedUrl;
+          else window.location.href = signed.signedUrl;
+        } else if (neuesFenster) {
+          neuesFenster.close();
+        }
         if (role === 'eltern' && !gelesenSet.has(btn.dataset.oeffnen)) {
           await client.from('ek_dokument_gelesen').upsert({ dokument_id: btn.dataset.oeffnen, familie_id: ctx.familie.id });
           gelesenSet.add(btn.dataset.oeffnen);
