@@ -22,10 +22,7 @@
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
-          <div>
-            <h1 style="font-size:28px">Athlet*innen verwalten</h1>
-            <p style="margin:6px 0 0;font-size:15px;color:#407397" id="subtitleText">Eure Athlet*innen melden sich mit Benutzername &amp; Passwort an – ganz ohne eigene E-Mail-Adresse.</p>
-          </div>
+          <h1 style="font-size:28px">Athlet*innen verwalten</h1>
           <button class="btn" id="neuesKindBtn">+ Athlet*in hinzufügen</button>
         </div>
 
@@ -106,15 +103,7 @@
     let kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
     window.ekShell.renderElternShell({ activeKey: 'kinder-verwalten', familie, kinder, client, loginHref: 'login.html' });
 
-    function aktualisiereUeberschrift() {
-      if (kinder.length) {
-        document.getElementById('subtitleText').textContent =
-          kinder.map((k) => k.vorname).join(' und ') + ' melde' + (kinder.length === 1 ? 't' : 'n') + ' sich mit Benutzername & Passwort an – ganz ohne eigene E-Mail-Adresse.';
-      }
-    }
-
     function renderListe() {
-      aktualisiereUeberschrift();
       document.getElementById('kinderListe').innerHTML = kinder.map((k, i) => {
         const farbe = AVATAR_FARBEN[i % AVATAR_FARBEN.length];
         const hatZugang = !!k.username;
