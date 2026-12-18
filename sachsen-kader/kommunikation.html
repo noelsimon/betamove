@@ -111,18 +111,24 @@
         const kommentareHtml = kommentare.map((k) => '<div style="font-size:13px"><strong>' + (k.ek_familie ? k.ek_familie.name : 'Familie') + ':</strong> ' + k.text + '</div>').join('');
         const verknuepfteTermine = (a.ek_ankuendigung_termin || []).map((v) => v.ek_termin).filter(Boolean);
         const verknuepfteDokumente = (a.ek_ankuendigung_dokument || []).map((v) => v.ek_dokument).filter(Boolean);
+        // Jeder verknüpfte Termin/jedes Dokument als eigener kleiner Kasten,
+        // statt alle zusammen in einer gemeinsamen Box — sonst nicht mehr
+        // auseinanderzuhalten, sobald mehrere verknüpft sind.
         const verknuepftHtml = (verknuepfteTermine.length || verknuepfteDokumente.length)
-          ? '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#DEE4EC;border-radius:12px;padding:10px 14px">' +
-              verknuepfteTermine.map((t) => '<span style="font-size:13px;color:#114A7A">📅 ' + t.titel + ' am ' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + '</span>').join('') +
-              verknuepfteDokumente.map((d) => '<span style="font-size:13px;color:#114A7A">📄 ' + d.titel + '</span><button class="sendbtn" style="padding:6px 12px;font-size:13px" data-oeffnen-pfad="' + d.dateipfad + '">Öffnen</button>').join('') +
+          ? '<div style="display:flex;flex-direction:column;gap:8px">' +
+              verknuepfteTermine.map((t) => '<div style="display:flex;align-items:center;gap:8px;background:#DEE4EC;border-radius:10px;padding:10px 14px;font-size:13px;color:#114A7A">📅 ' + t.titel + ' am ' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + '</div>').join('') +
+              verknuepfteDokumente.map((d) => '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#DEE4EC;border-radius:10px;padding:10px 14px;font-size:13px;color:#114A7A"><span>📄 ' + d.titel + '</span><button class="sendbtn" style="padding:6px 12px;font-size:13px;flex-shrink:0" data-oeffnen-pfad="' + d.dateipfad + '">Öffnen</button></div>').join('') +
             '</div>'
           : '';
         return '<div class="card" data-ank="' + a.id + '" style="display:flex;flex-direction:column;gap:14px">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px">' +
-            '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap">' + rtAvatar +
-              '<div style="font-weight:600;font-size:14px">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' <span class="pill" style="background:#E6E1F2;color:#5B4B8A;margin-left:6px">Regionaltrainerin</span></div>' +
+          '<div style="display:flex;flex-direction:column;gap:2px">' +
+            '<div style="display:flex;align-items:center;gap:10px">' + rtAvatar +
+              '<span style="font-weight:600;font-size:14px">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + '</span>' +
             '</div>' +
-            '<span style="font-size:12px;color:#407397;flex-shrink:0">' + relativ(a.created_at) + '</span>' +
+            '<div style="display:flex;align-items:center;gap:8px;margin-left:48px">' +
+              '<span class="pill" style="background:#E6E1F2;color:#5B4B8A">Regionaltrainerin</span>' +
+              '<span style="font-size:12px;color:#407397">' + relativ(a.created_at) + '</span>' +
+            '</div>' +
           '</div>' +
           '<div style="font-weight:600;font-size:16px">' + a.titel + '</div>' +
           '<div style="font-size:14px;line-height:1.5">' + a.text + '</div>' +

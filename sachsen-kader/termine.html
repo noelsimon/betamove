@@ -228,7 +228,7 @@
               '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':zugesagt" style="' + zusageStyle + '">Zusage</button>' +
               '<button class="rsvpbtn" data-trainer-rsvp="' + t.id + ':' + tagDatum + ':abgesagt" style="' + absageStyle + '">Absage</button></div>';
           }).join('');
-          rsvpHtml = '<div style="display:flex;flex-direction:column;gap:6px;flex-basis:100%">' +
+          rsvpHtml = '<div style="display:flex;flex-direction:column;gap:6px">' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
               '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':zugesagt">Für alle Tage zusagen (als Trainer*in)</button>' +
               '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':abgesagt">Für alle Tage absagen (als Trainer*in)</button>' +
@@ -246,7 +246,7 @@
           else if (status === 'abgesagt') abgesagtNamen.push(name);
           else offenNamen.push(name);
         });
-        rsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
+        rsvpUebersichtHtml = '<div style="font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
           '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
           '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
           '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
@@ -269,7 +269,7 @@
             (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + ':' + (r.tag_datum || '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
             '</span>';
         }).join(' ');
-        trainerRsvpUebersichtHtml = '<div style="flex-basis:100%;font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        trainerRsvpUebersichtHtml = '<div style="font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
           '<strong style="color:#114A7A;font-size:12px">Trainer*innen:</strong>' +
           (chipsHtml || '<span>noch keine Rückmeldung</span>') +
         '</div>';
@@ -279,24 +279,31 @@
       const abgesagtPill = t.storniert ? '<span class="pill" style="background:#f0ddd6;color:#A85D49;font-weight:700">Abgesagt</span>' : '';
       let regioAktionenHtml = '';
       if (istRegio) {
-        regioAktionenHtml = '<div style="flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">' +
+        regioAktionenHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">' +
           '<button class="btn-ghost" data-termin-bearbeiten="' + t.id + '" style="padding:6px 12px;font-size:12px">Bearbeiten</button>' +
           (!t.storniert
             ? '<button class="btn-ghost" data-termin-absagen="' + t.id + '" style="padding:6px 12px;font-size:12px;border-color:#A85D49;color:#A85D49">Termin absagen</button>'
             : '<button class="btn-ghost" data-termin-loeschen="' + t.id + '" style="padding:6px 12px;font-size:12px;border-color:#A85D49;color:#A85D49">Endgültig löschen</button>') +
         '</div>';
       }
-      return '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap' + (t.storniert ? ';opacity:0.75' : '') + '">' +
-        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + ';flex-shrink:0">' +
-          '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
-          '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+      return '<div class="card" style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:18px' + (t.storniert ? ';opacity:0.75' : '') + '">' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0">' +
+          '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;background:' + (istAkzent ? pillBg : '#DEE4EC') + '">' +
+            '<span style="font-size:18px;font-weight:700;line-height:1;' + (istAkzent ? 'color:' + farbe : '') + '">' + tag + '</span>' +
+            '<span style="font-size:11px;' + (istAkzent ? 'color:' + farbe : 'color:#407397') + '">' + wochentag + '</span>' +
+          '</div>' +
+          '<span class="pill" style="background:' + pillBg + ';color:' + farbe + ';white-space:nowrap">' + TYP_LABEL[t.typ] + '</span>' +
         '</div>' +
-        '<div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
-          '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div></div>' +
-        '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
-        abgesagtPill +
-        rsvpHtml + anmeldeHtml + dokumentHtml +
-        rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
+        '<div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:10px">' +
+          abgesagtPill +
+          rsvpHtml +
+          '<div>' +
+            '<div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
+            '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div>' +
+          '</div>' +
+          (anmeldeHtml || dokumentHtml ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + anmeldeHtml + dokumentHtml + '</div>' : '') +
+          rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
+        '</div>' +
       '</div>';
     }
 
