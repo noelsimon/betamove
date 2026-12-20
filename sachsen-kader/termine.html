@@ -43,10 +43,14 @@
         <div style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;width:fit-content">
           <button class="tabbtn" id="tabListe">Liste</button>
           <button class="tabbtn" id="tabKalender">Kalender</button>
+          <button class="tabbtn" id="tabBuchen">Kurse buchen</button>
         </div>
 
         <div id="listeView" style="display:flex;flex-direction:column;gap:20px"></div>
         <div id="kalenderView" hidden></div>
+        <div id="buchenView" hidden>
+          <iframe id='6b278212f1fb9aa95bb1e1a3' width='100%' height='150' class='yolawo-widget' allow='payment' src='https://widgets.yolawo.de/w/6b278212f1fb9aa95bb1e1a3' frameborder='0' data-offset-x='50' scrolling='no'></iframe>
+        </div>
 
       </div>
     </div>
@@ -599,17 +603,21 @@
 
     const tabListe = document.getElementById('tabListe');
     const tabKalender = document.getElementById('tabKalender');
+    const tabBuchen = document.getElementById('tabBuchen');
     const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
     const inactiveStyle = 'background:transparent;color:#407397';
     function setTab(tab) {
       document.getElementById('listeView').hidden = tab !== 'liste';
       document.getElementById('kalenderView').hidden = tab !== 'kalender';
+      document.getElementById('buchenView').hidden = tab !== 'buchen';
       tabListe.style.cssText = tab === 'liste' ? activeStyle : inactiveStyle;
       tabKalender.style.cssText = tab === 'kalender' ? activeStyle : inactiveStyle;
+      tabBuchen.style.cssText = tab === 'buchen' ? activeStyle : inactiveStyle;
       if (tab === 'kalender') renderKalender();
     }
     tabListe.addEventListener('click', () => setTab('liste'));
     tabKalender.addEventListener('click', () => setTab('kalender'));
+    tabBuchen.addEventListener('click', () => setTab('buchen'));
     setTab('liste');
     renderListe();
 
@@ -637,5 +645,6 @@
   })();
 })();
 </script>
+<script type="text/javascript" src="https://widgets.yolawo.de/assets/script.js"></script>
 </body>
 </html>
