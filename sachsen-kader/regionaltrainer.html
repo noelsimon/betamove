@@ -130,7 +130,7 @@
 
       <div class="card" id="regCard" style="display:flex;flex-direction:column;gap:16px">
         <h3 style="font-size:17px">Eltern-Registrierungslink</h3>
-        <p style="margin:0;font-size:13px;color:#407397">Ein einziger Link für den gesamten Kader. Eltern wählen beim Registrieren ihre Athletin bzw. ihren Athleten aus einer Liste – passt der Name, wird der Account automatisch zugeordnet, sonst landet die Anmeldung unten zur Bestätigung.</p>
+        <p style="margin:0;font-size:13px;color:#407397">Ein einziger Link für den gesamten Kader. Eltern wählen beim Registrieren ihre Athletin bzw. ihren Athleten aus einer Liste – jede Anmeldung landet danach unten zur kurzen manuellen Bestätigung, auch bei eindeutigem Namen (so wird nie aus Versehen das falsche Kind zugeordnet).</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input class="input" id="regLink" readonly style="flex:1;min-width:240px;font-size:13px;color:#407397">
           <button class="btn-ghost" id="regKopieren" style="border-color:#8C4060;color:#8C4060">Kopieren</button>
@@ -412,13 +412,14 @@
     // --- Offene Registrierungen (nur Regio) ---
     if (istRegio) {
       async function renderOffeneRegistrierungen() {
-        const { data: offene } = await client.from('ek_offene_registrierung').select('id, eltern_name, kind_name_eingegeben, eltern_user_id').eq('status', 'offen').order('created_at');
+        const { data: offene } = await client.from('ek_offene_registrierung').select('id, eltern_name, kind_name_eingegeben, eltern_user_id, vermuteter_kind_id').eq('status', 'offen').order('created_at');
         const { data: unverknuepft } = await client.from('ek_kind').select('id, vorname, nachname').is('familie_id', null).order('vorname');
         document.getElementById('offeneRegListe').innerHTML = (offene || []).map((reg) =>
           '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">' +
-            '<span style="flex:1;min-width:200px;font-size:13px"><strong>' + reg.eltern_name + '</strong> · Athlet*in: ' + reg.kind_name_eingegeben + '</span>' +
+            '<span style="flex:1;min-width:200px;font-size:13px"><strong>' + reg.eltern_name + '</strong> · Athlet*in: ' + reg.kind_name_eingegeben +
+              (reg.vermuteter_kind_id ? ' <span style="color:#407397">(Vorschlag der Eltern – bitte vor dem Bestätigen prüfen)</span>' : '') + '</span>' +
             '<select class="input" style="max-width:240px" data-reg-auswahl="' + reg.id + '">' +
-              (unverknuepft || []).map((k) => '<option value="' + k.id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('') +
+              (unverknuepft || []).map((k) => '<option value="' + k.id + '"' + (k.id === reg.vermuteter_kind_id ? ' selected' : '') + '>' + k.vorname + ' ' + k.nachname + '</option>').join('') +
               '<option value="__neu__">+ Neu anlegen: ' + reg.kind_name_eingegeben + '</option>' +
             '</select>' +
             '<button class="btn-ghost" style="border-color:#2F6A54;color:#2F6A54" data-reg-bestaetigen="' + reg.id + '">Bestätigen</button>' +

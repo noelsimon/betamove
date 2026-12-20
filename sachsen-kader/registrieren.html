@@ -29,7 +29,7 @@
     <form id="regForm" class="card ek-authbox">
       <div style="display:flex;align-items:center;gap:12px;background:#F3DEE7;border:1px solid rgba(140,64,96,0.35);border-radius:14px;padding:14px 16px">
         <svg viewBox="0 0 24 24" fill="none" stroke="#8C4060" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
-        <span style="font-size:13px;color:#8C4060">Dieser Link gilt für den gesamten Sachsen-Kader. Wähle deine Athletin bzw. deinen Athleten aus der Liste – passt der Name, wird dein Account automatisch zugeordnet. Sonst bestätigt deine Regionaltrainerin die Zuordnung kurz manuell.</span>
+        <span style="font-size:13px;color:#8C4060">Dieser Link gilt für den gesamten Sachsen-Kader. Wähle deine Athletin bzw. deinen Athleten aus der Liste – deine Regionaltrainerin bestätigt die Zuordnung danach kurz manuell, damit niemand versehentlich ein fremdes Kind zugeordnet bekommt.</span>
       </div>
 
       <div>
@@ -100,6 +100,7 @@
     if (!client) { errEl.hidden = false; errEl.textContent = 'Registrierung ist gerade nicht erreichbar (' + cfgErr + ').'; return; }
 
     const kindChoice = kindSelect.value;
+    const kindChoiceLabel = kindSelect.options[kindSelect.selectedIndex] ? kindSelect.options[kindSelect.selectedIndex].textContent : '';
     const kindName = document.getElementById('reg-kind-name').value.trim();
     const name = document.getElementById('reg-name').value.trim();
     const email = document.getElementById('reg-em').value.trim().toLowerCase();
@@ -120,7 +121,7 @@
         data: {
           ek_name: name,
           ek_kind_id_choice: kindChoice === NICHT_GELISTET ? null : kindChoice,
-          ek_kind_name_eingegeben: kindChoice === NICHT_GELISTET ? kindName : null,
+          ek_kind_name_eingegeben: kindChoice === NICHT_GELISTET ? kindName : kindChoiceLabel,
         },
         emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'login.html'),
       },
@@ -134,7 +135,7 @@
     }
     btn.disabled = false; btn.textContent = 'Konto erstellen';
     okEl.hidden = false;
-    okEl.textContent = 'Fast geschafft: Wir haben dir eine Bestätigungs-E-Mail geschickt. Klick den Link darin an, dann kannst du dich anmelden.';
+    okEl.textContent = 'Fast geschafft: Wir haben dir eine Bestätigungs-E-Mail geschickt. Klick den Link darin an – danach bestätigt deine Regionaltrainerin noch kurz die Zuordnung zu deiner Athletin bzw. deinem Athleten.';
     document.getElementById('regForm').reset();
   });
 })();

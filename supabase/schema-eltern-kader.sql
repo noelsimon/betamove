@@ -1314,6 +1314,86 @@ create policy "ek_trainingseinheit_insert"
 
 
 -- ============================================================================
+-- 18) RLS-Sicherheitsreview: Zugangsfelder auf ek_kind vor direkten
+--     Client-Updates schützen (username/auth_user_id/zugang_erstellt_am
+--     dürfen NUR die ek-kind-account Edge Function per Service-Role setzen).
+-- ============================================================================
+-- Befund: Die bestehende Policy "ek_kind_update_eltern_claim" erlaubt Eltern
+-- das Update ihrer eigenen (oder noch unverknüpften) ek_kind-Zeile ohne
+-- Spalten-Einschränkung. Die App selbst ändert username/auth_user_id/
+-- zugang_erstellt_am zwar nur über die Edge Function — RLS allein verhindert
+-- aber nicht, dass ein direkter REST-Call (am UI vorbei) diese Felder auf
+-- der eigenen Kind-Zeile trotzdem setzt (z.B. auth_user_id auf die eigene
+-- Eltern-auth.uid(), wodurch ek_is_kind_selbst() für das eigene Kind
+-- plötzlich auch für den Eltern-Account zuträfe — u.a. nutzbar, um
+-- Trainingstagebuch-Einträge (ek_trainingseinheit, nur per
+-- ek_is_kind_selbst() anlegbar) im Namen des Kindes zu fälschen).
+-- einverstaendnis_am bleibt bewusst ausgenommen: kinder-verwalten.html
+-- setzt das Feld absichtlich direkt vom Eltern-Client aus.
+
+create or replace function public.ek_kind_schuetze_zugangsfelder()
+returns trigger
+language plpgsql
+as $$
+begin
+  if auth.role() in ('anon', 'authenticated') and (
+    new.username is distinct from old.username
+    or new.auth_user_id is distinct from old.auth_user_id
+    or new.zugang_erstellt_am is distinct from old.zugang_erstellt_am
+  ) then
+    raise exception 'username/auth_user_id/zugang_erstellt_am dürfen nur über die ek-kind-account Edge Function (Service-Role) geändert werden.';
+  end if;
+  return new;
+end;
+$$;
+
+comment on function public.ek_kind_schuetze_zugangsfelder() is 'Schützt die Zugangsfelder von ek_kind vor direkten Client-Updates (anon/authenticated); Service-Role (Edge Function) und administrative Direktzugriffe (kein JWT-Kontext) bleiben unberührt.';
+
+drop trigger if exists ek_kind_vor_update_zugangsfelder on public.ek_kind;
+create trigger ek_kind_vor_update_zugangsfelder
+  before update on public.ek_kind
+  for each row execute function public.ek_kind_schuetze_zugangsfelder();
+
+
+-- ============================================================================
+-- 19) RLS-Sicherheitsreview: Eltern können sich kein unverknüpftes Kind mehr
+--     per direktem Update selbst zuordnen — jede Registrierung läuft jetzt
+--     immer über die Bestätigung der Regionaltrainer*in (wie es bisher schon
+--     für "Kind nicht gelistet" galt), siehe sachsen-kader/registrieren.html.
+-- ============================================================================
+-- Befund: Die bisherige Policy erlaubte per "familie_id is null" jedem
+-- authentifizierten Nutzer ein UPDATE auf ein noch unverknüpftes Kind,
+-- solange familie_id danach auf die eigene Familie zeigt. Die Registrierungs-
+-- seite listet aber ALLE unverknüpften Kinder mit echtem Namen in einem
+-- Dropdown zur freien Auswahl — ohne jede serverseitige Prüfung, ob die
+-- Person tatsächlich Erziehungsberechtigte*r dieses Kindes ist. Da der
+-- Registrierungslink nicht geheim ist (gilt für den gesamten Kader), hätte
+-- sich so jede*r ein beliebiges fremdes Kind zuordnen und dessen
+-- Trainingsplan/Trainingstagebuch/Austausch mitlesen können. Fix: der
+-- Direkt-Zuordnungspfad entfällt komplett.
+
+drop policy if exists "ek_kind_update_eltern_claim" on public.ek_kind;
+create policy "ek_kind_update_eltern_claim"
+  on public.ek_kind for update
+  to authenticated
+  using (
+    public.ek_is_eltern_von(id)
+    or public.ek_is_regionaltrainer()
+  )
+  with check (
+    public.ek_is_regionaltrainer()
+    or exists (select 1 from public.ek_familie f where f.id = ek_kind.familie_id and f.eltern_user_id = auth.uid())
+  );
+-- Eltern können jetzt nur noch ein Kind bearbeiten, das ihnen bereits
+-- zugeordnet ist (z.B. eine Namenskorrektur) — die Erstzuordnung (familie_id
+-- von null auf die eigene Familie) läuft ausschliesslich noch über
+-- ek_offene_registrierung_bestaetigen() (security definer, nur Regio).
+
+alter table public.ek_offene_registrierung add column if not exists vermuteter_kind_id uuid references public.ek_kind(id) on delete set null;
+comment on column public.ek_offene_registrierung.vermuteter_kind_id is 'Optionaler Vorschlag aus der Registrierungsseite (Eltern haben ein Kind aus der Liste ausgewählt) — dient der Regionaltrainer*in nur als Vorauswahl im Bestätigungs-Dropdown, ersetzt NICHT die manuelle Prüfung/Bestätigung.';
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1325,11 +1405,11 @@ create policy "ek_trainingseinheit_insert"
 --
 -- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
 -- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
---   select table_name from information_schema.tables
---   where table_name = 'ek_trainingseinheit';
--- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 17 (Trainingstagebuch
--- mit Pflicht-Feedback, "Athlet*in führt Training durch") aktiv. Kommt
--- nichts zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt) neu
--- aus GitHub kopieren und im SQL Editor ausführen — der Editor cacht sonst
--- leicht eine ältere Version in einem offenen Tab.
+--   select column_name from information_schema.columns
+--   where table_name = 'ek_offene_registrierung' and column_name = 'vermuteter_kind_id';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 19 (RLS-Sicherheits-
+-- review: kein Direkt-Claim mehr auf ek_kind, immer Regio-Bestätigung) aktiv.
+-- Kommt nichts zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt)
+-- neu aus GitHub kopieren und im SQL Editor ausführen — der Editor cacht
+-- sonst leicht eine ältere Version in einem offenen Tab.
 -- ============================================================================

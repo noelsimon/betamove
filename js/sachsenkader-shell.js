@@ -392,17 +392,16 @@
       .select('id').single();
     if (famErr || !familie) return { familieId: null, neu: false, error: famErr };
 
-    if (meta.ek_kind_id_choice) {
-      const { data: geclaimt } = await client
-        .from('ek_kind').update({ familie_id: familie.id }).eq('id', meta.ek_kind_id_choice).is('familie_id', null)
-        .select('id').maybeSingle();
-      if (geclaimt) return { familieId: familie.id, neu: true, zugeordnet: true };
-    }
-
+    // Bewusst KEIN Direkt-Update mehr auf ek_kind (RLS-Sicherheitsreview):
+    // jede Zuordnung läuft jetzt immer über die Bestätigung der
+    // Regionaltrainer*in, auch bei vermeintlich eindeutigem Namenstreffer —
+    // sonst könnte sich jede*r mit dem (nicht geheimen) Registrierungslink
+    // ein beliebiges fremdes Kind aus der Liste selbst zuordnen.
     await client.from('ek_offene_registrierung').insert({
       eltern_user_id: session.user.id,
       eltern_name: meta.ek_name || 'Familie',
       kind_name_eingegeben: meta.ek_kind_name_eingegeben || '(kein Name angegeben)',
+      vermuteter_kind_id: meta.ek_kind_id_choice || null,
     });
     return { familieId: familie.id, neu: true, zugeordnet: false };
   }
