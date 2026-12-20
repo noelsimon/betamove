@@ -38,6 +38,11 @@
           <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
         </div>
 
+        <div id="kindAustauschToggle" hidden style="display:flex;gap:6px;background:#ffffff;padding:4px;border-radius:999px;border:1px solid rgba(17,74,122,0.15)">
+          <a href="tagebuch.html" style="flex:1;padding:8px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;text-decoration:none;background:#ffffff;color:#114A7A">Tagebuch</a>
+          <span style="flex:1;padding:8px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;background:#114A7A;color:#ffffff">Austausch</span>
+        </div>
+
         <div id="trainerKindPicker" hidden class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <label style="font-size:13px;font-weight:600" for="trainerKindSelect">Athlet*in auswählen:</label>
           <select class="input" id="trainerKindSelect" style="max-width:280px"></select>
@@ -139,6 +144,7 @@
         document.getElementById('pageShell').style.background = '#ffffff';
         document.body.style.background = '#DEE4EC';
         document.getElementById('shellBody').style.cssText = 'flex:1;overflow-y:auto;box-sizing:border-box;padding:18px 20px 98px;display:block';
+        document.getElementById('kindAustauschToggle').hidden = false;
         window.ekShell.renderKindTabBar('austausch');
       } else {
         const trainerCtx = await window.ekShell.requireTrainer('login.html');

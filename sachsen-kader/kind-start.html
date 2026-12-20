@@ -17,7 +17,7 @@
 
   <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
     <div>
-      <div style="font-size:12px;font-weight:600;color:#407397">BETAMOVE Kader</div>
+      <div style="font-size:12px;font-weight:600;color:#407397">Sachsen-Grundlagenkader</div>
       <h1 style="font-size:22px;margin-top:2px" id="hallo">Hallo!</h1>
     </div>
     <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
@@ -76,11 +76,6 @@
       </div>
       <span style="background:#a85d49;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px" id="austauschBadge" hidden></span>
     </a>
-
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <h3 style="font-size:14px;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Nächste Termine</h3>
-      <div id="termineListe" style="display:flex;flex-direction:column;gap:8px"></div>
-    </div>
 
   </div>
 
@@ -181,16 +176,6 @@
     const neuGesamt = (neueBeitraege || 0) + neueKommentare;
     document.getElementById('austauschSubtitle').textContent = neuGesamt ? neuGesamt + ' neue Antwort' + (neuGesamt === 1 ? '' : 'en') : 'Keine neuen Antworten';
     if (neuGesamt) { document.getElementById('austauschBadge').hidden = false; document.getElementById('austauschBadge').textContent = String(neuGesamt); }
-
-    const { data: termine } = await client
-      .from('ek_termin').select('id, titel, typ, datum, fuer_kind_id')
-      .or('fuer_kind_id.is.null,fuer_kind_id.eq.' + kind.id)
-      .gte('datum', heute).order('datum').limit(3);
-    document.getElementById('termineListe').innerHTML = (termine || []).map((t) =>
-      '<div class="card" style="display:flex;justify-content:space-between;font-size:13px">' +
-        '<span>' + t.titel + '</span><span style="color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + '</span>' +
-      '</div>'
-    ).join('') || '<div class="card" style="font-size:13px;color:#407397">Keine anstehenden Termine.</div>';
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;

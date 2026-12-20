@@ -12,21 +12,8 @@
   .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
   .rsvp-icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
   .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
-  .daycell { min-height: 92px; border-radius: 14px; background: transparent; border: none; display: flex; flex-direction: column; align-items: stretch; padding: 7px 5px; gap: 4px; }
-  .daycell.hat-termine { cursor: pointer; }
-  .daycell.hat-termine:hover { background: rgba(17,74,122,0.06); }
-  .daycell.ek-heute { background: rgba(17,74,122,0.07); }
-  .daynum { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0; }
-  .daycell.ek-ausserhalb .daynum { color: rgba(17,74,122,0.32); font-weight: 500; }
-  .daynum.ek-heute-badge { background: #114A7A; color: #ffffff; }
-  .event-chip { font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-  .daychips { display: flex; flex-direction: column; gap: 4px; }
-  .daydots { display: none; gap: 3px; }
-  @media (max-width: 760px) {
-    .daycell { align-items: center; justify-content: center; min-height: 46px; padding: 6px 2px; gap: 3px; }
-    .daychips { display: none; }
-    .daydots { display: flex; }
-  }
+  .k-monat-cell { aspect-ratio: 1; border-radius: 10px; cursor: default; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; font: inherit; }
+  .k-monat-cell.hat-termine { cursor: pointer; }
 </style>
 </head>
 <body class="ek-body">
@@ -63,15 +50,6 @@
     </div>
   </div>
   <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
-  <div id="terminModal" hidden style="position:fixed;inset:0;background:rgba(17,74,122,0.35);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50">
-    <div class="card" style="max-width:560px;width:100%;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <h3 id="terminModalTitel" style="font-size:17px;margin:0"></h3>
-        <button class="btn-ghost" id="terminModalSchliessen" style="padding:6px 12px;flex-shrink:0">Schließen</button>
-      </div>
-      <div id="terminModalInhalt" style="display:flex;flex-direction:column;gap:14px"></div>
-    </div>
-  </div>
   <div id="terminBearbeitenModal" hidden style="position:fixed;inset:0;background:rgba(17,74,122,0.35);display:flex;align-items:center;justify-content:center;padding:20px;z-index:51">
     <div class="card" style="max-width:520px;width:100%;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -426,37 +404,6 @@
       wireTerminEvents(view);
     }
 
-    let modalAktuellerTag = null; // { jahr, monatIdx, tag } wenn das Termin-Detail-Popup offen ist
-
-    function terminModalInhaltRendern() {
-      if (!modalAktuellerTag) return;
-      const { jahr, monatIdx, tag } = modalAktuellerTag;
-      const tagDatumObj = new Date(jahr, monatIdx, tag);
-      const termineAmTag = termine.filter((t) => {
-        const start = new Date(t.datum + 'T00:00:00');
-        const end = new Date(t.enddatum + 'T00:00:00');
-        return tagDatumObj >= start && tagDatumObj <= end;
-      });
-      document.getElementById('terminModalTitel').textContent = tag + '. ' + new Date(jahr, monatIdx, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-      const inhalt = document.getElementById('terminModalInhalt');
-      inhalt.innerHTML = termineAmTag.length ? termineAmTag.map((t) => terminKarteHtml(t)).join('') : '<p style="font-size:13px;color:#407397">Keine Termine an diesem Tag.</p>';
-      wireTerminEvents(inhalt);
-    }
-
-    function terminModalOeffnen(jahr, monatIdx, tag) {
-      modalAktuellerTag = { jahr, monatIdx, tag };
-      terminModalInhaltRendern();
-      document.getElementById('terminModal').hidden = false;
-    }
-
-    function terminModalSchliessen() {
-      modalAktuellerTag = null;
-      document.getElementById('terminModal').hidden = true;
-    }
-
-    document.getElementById('terminModalSchliessen').addEventListener('click', terminModalSchliessen);
-    document.getElementById('terminModal').addEventListener('click', (e) => { if (e.target.id === 'terminModal') terminModalSchliessen(); });
-
     // --- Termin bearbeiten (nur Regio) ---
     let terminBearbeitenOeffnen = null;
     let bearbeitenAktuellerId = null;
@@ -525,72 +472,83 @@
       });
     }
 
+    let aktuellerTab = 'liste';
     function refreshAlles() {
       renderListe();
-      if (modalAktuellerTag) terminModalInhaltRendern();
+      if (aktuellerTab === 'kalender') renderKalender();
     }
 
     const heuteDatum = new Date();
     let kalAnzeigeJahr = heuteDatum.getFullYear();
     let kalAnzeigeMonat = heuteDatum.getMonth();
+    let selectedKalDatum = window.ekHeute();
 
-    function renderKalender() {
-      const jahr = kalAnzeigeJahr, monatIdx = kalAnzeigeMonat;
-      const ersterTag = new Date(jahr, monatIdx, 1);
-      const anzahlTage = new Date(jahr, monatIdx + 1, 0).getDate();
-      const vormonatTage = new Date(jahr, monatIdx, 0).getDate();
-      const startOffset = (ersterTag.getDay() + 6) % 7; // Montag = 0
-      const terminProTag = {};
+    function alleTermineProTag() {
+      const map = {};
       termine.forEach((t) => {
         const start = new Date(t.datum + 'T00:00:00');
         const end = new Date(t.enddatum + 'T00:00:00');
         for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-          if (d.getFullYear() === jahr && d.getMonth() === monatIdx) {
-            (terminProTag[d.getDate()] = terminProTag[d.getDate()] || []).push(t);
-          }
+          const key = window.ekDatumStr(d);
+          (map[key] = map[key] || []).push(t);
         }
       });
-      const gesamtZellen = Math.ceil((startOffset + anzahlTage) / 7) * 7;
-      const nachMonatTage = gesamtZellen - startOffset - anzahlTage;
-      let cells = '';
-      for (let i = 0; i < startOffset; i++) {
-        const tagNr = vormonatTage - startOffset + 1 + i;
-        cells += '<div class="daycell ek-ausserhalb"><span class="daynum">' + tagNr + '</span></div>';
+      return map;
+    }
+
+    const KAL_WOCHENTAG_KURZ = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    function renderKalender() {
+      const jahr = kalAnzeigeJahr, monat = kalAnzeigeMonat;
+      const heute = window.ekHeute();
+      const terminProTag = alleTermineProTag();
+      const ersterDesMonats = new Date(jahr, monat, 1);
+      const montagsOffset = (ersterDesMonats.getDay() + 6) % 7;
+      const gridStart = new Date(jahr, monat, 1 - montagsOffset);
+      const letzterDesMonats = new Date(jahr, monat + 1, 0);
+      const tageGesamt = montagsOffset + letzterDesMonats.getDate();
+      const wochenAnzahl = Math.ceil(tageGesamt / 7);
+
+      const wochenHtml = [];
+      for (let w = 0; w < wochenAnzahl; w++) {
+        let zellen = '';
+        for (let d = 0; d < 7; d++) {
+          const datumObj = new Date(gridStart.getTime() + (w * 7 + d) * 86400000);
+          const datumStr = window.ekDatumStr(datumObj);
+          const ausserhalb = datumObj.getMonth() !== monat;
+          const istHeute = datumStr === heute;
+          const termineAmTag = (terminProTag[datumStr] || []).slice().sort((a, b) => (a.uhrzeit || '').localeCompare(b.uhrzeit || ''));
+          const selected = datumStr === selectedKalDatum;
+          const farben = [...new Set(termineAmTag.map((t) => TYP_FARBE[t.typ]))].slice(0, 3);
+          const hauptFarbe = farben[0] || null;
+          const border = istHeute ? '2px solid #FF6B4A' : (selected && hauptFarbe ? '2px solid ' + hauptFarbe : '1px solid rgba(17,74,122,0.15)');
+          const bg = selected && hauptFarbe ? hauptFarbe + '22' : '#ffffff';
+          zellen += '<button type="button" class="k-monat-cell' + (termineAmTag.length ? ' hat-termine' : '') + '" style="border:' + border + ';background:' + bg + ';opacity:' + (ausserhalb ? 0.4 : 1) + '" data-kdatum="' + datumStr + '">' +
+            '<span style="font-size:11.5px;font-weight:700;color:#114A7A">' + datumObj.getDate() + '</span>' +
+            (farben.length ? '<span style="display:flex;gap:2px">' + farben.map((f) => '<span style="width:5px;height:5px;border-radius:999px;background:' + f + '"></span>').join('') + '</span>' : '<span style="width:5px;height:5px"></span>') +
+          '</button>';
+        }
+        wochenHtml.push('<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px">' + zellen + '</div>');
       }
-      const MAX_SICHTBAR = 2;
-      for (let tag = 1; tag <= anzahlTage; tag++) {
-        const termineAmTag = (terminProTag[tag] || []).slice().sort((a, b) => (a.uhrzeit || '').localeCompare(b.uhrzeit || ''));
-        const istHeute = jahr === heuteDatum.getFullYear() && monatIdx === heuteDatum.getMonth() && tag === heuteDatum.getDate();
-        const hatTermine = termineAmTag.length > 0;
-        const chipsHtml = termineAmTag.slice(0, MAX_SICHTBAR).map((t) =>
-          '<span class="event-chip" style="background:' + TYP_PILL_BG[t.typ] + ';color:' + TYP_FARBE[t.typ] + '">' + t.titel + '</span>'
-        ).join('');
-        const mehrHtml = termineAmTag.length > MAX_SICHTBAR
-          ? '<span style="font-size:10px;font-weight:600;color:#407397">+' + (termineAmTag.length - MAX_SICHTBAR) + ' weitere</span>'
-          : '';
-        const dotsHtml = [...new Set(termineAmTag.map((t) => TYP_FARBE[t.typ]))].slice(0, 3).map((farbe) =>
-          '<span class="dot" style="background:' + farbe + '"></span>'
-        ).join('');
-        cells += '<div class="daycell' + (hatTermine ? ' hat-termine' : '') + (istHeute ? ' ek-heute' : '') + '"' + (hatTermine ? ' data-tag="' + tag + '"' : '') + '>' +
-          '<span class="daynum' + (istHeute ? ' ek-heute-badge' : '') + '">' + tag + '</span>' +
-          (hatTermine ? '<span class="daydots">' + dotsHtml + '</span>' : '') +
-          '<span class="daychips">' + chipsHtml + mehrHtml + '</span>' +
-        '</div>';
-      }
-      for (let i = 1; i <= nachMonatTage; i++) {
-        cells += '<div class="daycell ek-ausserhalb"><span class="daynum">' + i + '</span></div>';
-      }
+
+      const termineAmSelected = (selectedKalDatum ? terminProTag[selectedKalDatum] : null) || [];
+      const detailHtml = selectedKalDatum ? (
+        '<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(17,74,122,0.20);padding-top:14px">' +
+          '<div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + new Date(selectedKalDatum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' }) + '</div>' +
+          (termineAmSelected.length ? termineAmSelected.map((t) => terminKarteHtml(t)).join('') : '<p style="margin:0;font-size:13px;color:#407397">Keine Termine an diesem Tag.</p>') +
+        '</div>'
+      ) : '';
+
       document.getElementById('kalenderView').innerHTML =
-        '<div class="card" style="display:flex;flex-direction:column;gap:16px">' +
+        '<div class="card" style="display:flex;flex-direction:column;gap:14px">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
             '<button class="btn-ghost" id="kalVorMonat" style="padding:6px 14px">←</button>' +
-            '<h3 style="font-size:17px;margin:0">' + new Date(jahr, monatIdx, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + '</h3>' +
+            '<h3 style="font-size:17px;margin:0">' + new Date(jahr, monat, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + '</h3>' +
             '<button class="btn-ghost" id="kalNaechMonat" style="padding:6px 14px">→</button>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">' +
-            ['Mo','Di','Mi','Do','Fr','Sa','So'].map((d) => '<div style="font-size:11px;font-weight:600;color:#407397;text-align:center;padding:4px 0">' + d + '</div>').join('') +
-            cells +
+          '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:10.5px;font-weight:600;color:#407397;text-align:center">' +
+            KAL_WOCHENTAG_KURZ.map((w) => '<div>' + w + '</div>').join('') +
           '</div>' +
+          wochenHtml.join('') +
           '<div style="display:flex;gap:16px;font-size:12px;color:#407397;flex-wrap:wrap">' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#114A7A"></span> Training</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#A85D49"></span> Wettkampf/Sichtung</span>' +
@@ -598,6 +556,7 @@
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#1F6E7A"></span> Trainingslager</span>' +
             '<span style="display:flex;align-items:center;gap:5px"><span class="dot" style="background:#5B4B8A"></span> Trainingscamp</span>' +
           '</div>' +
+          detailHtml +
         '</div>';
       document.getElementById('kalVorMonat').addEventListener('click', () => {
         kalAnzeigeMonat--; if (kalAnzeigeMonat < 0) { kalAnzeigeMonat = 11; kalAnzeigeJahr--; }
@@ -607,9 +566,10 @@
         kalAnzeigeMonat++; if (kalAnzeigeMonat > 11) { kalAnzeigeMonat = 0; kalAnzeigeJahr++; }
         renderKalender();
       });
-      document.getElementById('kalenderView').querySelectorAll('[data-tag]').forEach((cell) => {
-        cell.addEventListener('click', () => terminModalOeffnen(jahr, monatIdx, Number(cell.dataset.tag)));
+      document.getElementById('kalenderView').querySelectorAll('[data-kdatum]').forEach((cell) => {
+        cell.addEventListener('click', () => { selectedKalDatum = cell.dataset.kdatum; renderKalender(); });
       });
+      wireTerminEvents(document.getElementById('kalenderView'));
     }
 
     const tabListe = document.getElementById('tabListe');
@@ -618,6 +578,7 @@
     const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
     const inactiveStyle = 'background:transparent;color:#407397';
     function setTab(tab) {
+      aktuellerTab = tab;
       document.getElementById('listeView').hidden = tab !== 'liste';
       document.getElementById('kalenderView').hidden = tab !== 'kalender';
       document.getElementById('buchenView').hidden = tab !== 'buchen';
