@@ -20,6 +20,13 @@
   .daycell.ek-ausserhalb .daynum { color: rgba(17,74,122,0.32); font-weight: 500; }
   .daynum.ek-heute-badge { background: #114A7A; color: #ffffff; }
   .event-chip { font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .daychips { display: flex; flex-direction: column; gap: 4px; }
+  .daydots { display: none; gap: 3px; }
+  @media (max-width: 760px) {
+    .daycell { align-items: center; justify-content: center; min-height: 46px; padding: 6px 2px; gap: 3px; }
+    .daychips { display: none; }
+    .daydots { display: flex; }
+  }
 </style>
 </head>
 <body class="ek-body">
@@ -43,7 +50,7 @@
         <div style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;width:fit-content">
           <button class="tabbtn" id="tabListe">Liste</button>
           <button class="tabbtn" id="tabKalender">Kalender</button>
-          <button class="tabbtn" id="tabBuchen">Kurse buchen</button>
+          <button class="tabbtn" id="tabBuchen">Buchen</button>
         </div>
 
         <div id="listeView" style="display:flex;flex-direction:column;gap:20px"></div>
@@ -561,9 +568,13 @@
         const mehrHtml = termineAmTag.length > MAX_SICHTBAR
           ? '<span style="font-size:10px;font-weight:600;color:#407397">+' + (termineAmTag.length - MAX_SICHTBAR) + ' weitere</span>'
           : '';
+        const dotsHtml = [...new Set(termineAmTag.map((t) => TYP_FARBE[t.typ]))].slice(0, 3).map((farbe) =>
+          '<span class="dot" style="background:' + farbe + '"></span>'
+        ).join('');
         cells += '<div class="daycell' + (hatTermine ? ' hat-termine' : '') + (istHeute ? ' ek-heute' : '') + '"' + (hatTermine ? ' data-tag="' + tag + '"' : '') + '>' +
           '<span class="daynum' + (istHeute ? ' ek-heute-badge' : '') + '">' + tag + '</span>' +
-          chipsHtml + mehrHtml +
+          (hatTermine ? '<span class="daydots">' + dotsHtml + '</span>' : '') +
+          '<span class="daychips">' + chipsHtml + mehrHtml + '</span>' +
         '</div>';
       }
       for (let i = 1; i <= nachMonatTage; i++) {
