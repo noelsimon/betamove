@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statistik — Sachsen-Kader Athlet*innen-Zugang</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body.ek-body { background: #DEE4EC; }
+  .abzeichen-reihe { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; margin: 0 -18px; padding: 0 18px 2px; }
+  .abzeichen-chip { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 62px; flex-shrink: 0; scroll-snap-align: start; }
+</style>
+</head>
+<body class="ek-body">
+<div class="ek-kind-app">
+  <div style="padding:20px 20px 0;display:flex;align-items:center;gap:12px;flex-shrink:0">
+    <a href="tagebuch.html" aria-label="Zurück" style="width:34px;height:34px;border-radius:999px;background:#ffffff;border:1px solid rgba(17,74,122,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#114A7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div>
+      <h1 style="margin:0;font-size:19px;color:#114A7A">Statistik</h1>
+    </div>
+  </div>
+  <div id="loading" style="padding:14px 20px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="ek-kind-content" id="content" hidden style="padding:14px 20px 98px;display:flex;flex-direction:column;gap:14px">
+
+    <div style="background:#ffffff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:17px">🔥</span>
+        <span style="font-size:13.5px;font-weight:700">Trainings-Streak</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="font-size:34px;font-weight:700;color:#8456CE;line-height:1" id="streakAktuell">0</div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:600">Tage in Folge</div>
+          <div style="font-size:11.5px;color:#407397" id="streakBest">Bester Streak: 0 Tage</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(132,86,206,0.12);padding:6px 12px;border-radius:999px;flex-shrink:0">
+          <span style="font-size:16px">⭐</span>
+          <span style="font-size:12px;font-weight:700;color:#8456CE" id="levelLabel">Level 1</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="height:10px;border-radius:999px;background:rgba(17,74,122,0.1);overflow:hidden">
+          <div style="height:100%;border-radius:999px;background:#8456CE" id="levelBar"></div>
+        </div>
+        <div style="font-size:11.5px;color:#407397" id="levelFortschritt"></div>
+      </div>
+    </div>
+
+    <div style="background:#ffffff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:13.5px;font-weight:700">Abzeichen (Beispiel)</div>
+      <div class="abzeichen-reihe" id="abzeichenReihe"></div>
+      <p style="margin:0;font-size:11px;color:#407397">Nur ein Beispiel, wie Abzeichen aussehen könnten – farbige = schon geschafft, graue mit Schloss = noch offen. Nach rechts wischen für mehr.</p>
+    </div>
+
+    <div style="background:#ffffff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:17px">✅</span>
+        <span style="font-size:13.5px;font-weight:700">Einheiten diese Woche</span>
+      </div>
+      <div style="display:flex;gap:8px" id="einheitenBalken"></div>
+      <div style="font-size:12.5px;color:#407397" id="einheitenText"></div>
+    </div>
+
+    <div style="background:#ffffff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:13.5px;font-weight:700">Zufriedenheit – letzte 5 Trainings</div>
+      <div style="display:flex;justify-content:space-between;gap:8px" id="zufriedenheitReihe"></div>
+    </div>
+
+    <div style="background:#ffffff;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:13.5px;font-weight:700">Trainingsarten diese Trainingswoche</div>
+      <div id="trainingsartenInhalt"></div>
+    </div>
+
+  </div>
+  <div id="ekKindTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  // "Abzeichen" ist im Mockup selbst ausdrücklich als Beispiel/Platzhalter
+  // markiert ("Abzeichen (Beispiel)", Caption "Nur ein Beispiel, wie
+  // Abzeichen aussehen könnten") — hier deshalb bewusst als statischer
+  // Deko-Inhalt übernommen statt mit einer eigenen Logik/Tabelle nachgebaut.
+  const ABZEICHEN_ERREICHT = [
+    { emoji: '💪', bg: '#2F6A54', label: 'Klimmzug-Profi' },
+    { emoji: '🧗', bg: '#2EC4B6', label: '5x Training/Woche' },
+    { emoji: '🌅', bg: '#FF6B4A', label: 'Frühaufsteher' },
+    { emoji: '🧘', bg: '#8456CE', label: 'Mobility-Meister' },
+  ];
+  const ABZEICHEN_GESPERRT = ['10 Tage Streak', 'Level 5 erreicht', '30 Tage dabei', 'Erster Wettkampf', 'Bester Monat', 'Team-Spirit'];
+
+  function renderAbzeichen() {
+    const erreicht = ABZEICHEN_ERREICHT.map((a) =>
+      '<div class="abzeichen-chip">' +
+        '<div style="width:50px;height:50px;border-radius:999px;background:' + a.bg + ';display:flex;align-items:center;justify-content:center;font-size:22px">' + a.emoji + '</div>' +
+        '<span style="font-size:9.5px;text-align:center;color:#114A7A;font-weight:600;line-height:1.2">' + a.label + '</span>' +
+      '</div>'
+    ).join('');
+    const gesperrt = ABZEICHEN_GESPERRT.map((label) =>
+      '<div class="abzeichen-chip" style="opacity:0.4">' +
+        '<div style="width:50px;height:50px;border-radius:999px;background:rgba(17,74,122,0.15);display:flex;align-items:center;justify-content:center;font-size:20px">🔒</div>' +
+        '<span style="font-size:9.5px;text-align:center;color:#407397;line-height:1.2">' + label + '</span>' +
+      '</div>'
+    ).join('');
+    document.getElementById('abzeichenReihe').innerHTML = erreicht + gesperrt;
+  }
+
+  const DONUT_PALETTE = ['#2EC4B6', '#8456CE', '#FF6B4A', '#114A7A', '#6FCF97', '#AAB4BE'];
+
+  (async function () {
+    const ctx = await window.ekShell.requireKind('athlet-login.html');
+    if (!ctx) return;
+    const { client, kind } = ctx;
+    window.ekShell.renderKindTabBar('statistik');
+    renderAbzeichen();
+
+    const heute = window.ekHeute();
+    const d = new Date(heute + 'T00:00:00');
+    const offset = (d.getDay() + 6) % 7;
+    const montag = window.ekDatumStr(new Date(d.getTime() - offset * 86400000));
+    const sonntag = window.ekDatumStr(new Date(new Date(montag + 'T00:00:00').getTime() + 6 * 86400000));
+
+    const [streak, { data: plan }, { data: letzte5 }, { data: einheitenWoche }] = await Promise.all([
+      window.ekShell.ladeStreakUndLevel(client, kind.id),
+      client.from('ek_trainingsplan').select('id').eq('kind_id', kind.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      client.from('ek_trainingseinheit').select('datum, zufriedenheit_emoji').eq('kind_id', kind.id).order('datum', { ascending: false }).limit(5),
+      client.from('ek_trainingseinheit').select('datum, trainingstag_id').eq('kind_id', kind.id).gte('datum', montag).lte('datum', sonntag),
+    ]);
+
+    document.getElementById('streakAktuell').textContent = String(streak.streakAktuell);
+    document.getElementById('streakBest').textContent = 'Bester Streak: ' + streak.streakBest + ' Tag' + (streak.streakBest === 1 ? '' : 'e');
+    document.getElementById('levelLabel').textContent = 'Level ' + streak.level;
+    document.getElementById('levelBar').style.width = streak.fortschrittProzent + '%';
+    document.getElementById('levelFortschritt').textContent = streak.amMaxLevel
+      ? 'Höchstes Level erreicht · von ' + streak.maxLevel + ' Leveln insgesamt'
+      : 'Noch ' + streak.restEinheiten + ' Einheit' + (streak.restEinheiten === 1 ? '' : 'en') + ' bis Level ' + (streak.level + 1) + ' ⭐ · von ' + streak.maxLevel + ' Leveln insgesamt';
+
+    let geplanteTage = [];
+    if (plan) {
+      const { data } = await client.from('ek_trainingstag').select('id, fokus').eq('trainingsplan_id', plan.id).eq('ist_ruhetag', false).gte('datum', montag).lte('datum', sonntag);
+      geplanteTage = data || [];
+    }
+    const geplant = geplanteTage.length;
+    const absolviert = Math.min(geplant, (einheitenWoche || []).length);
+    document.getElementById('einheitenBalken').innerHTML = (geplant ? Array.from({ length: geplant }) : Array.from({ length: 5 })).map((_, i) =>
+      '<div style="flex:1;height:14px;border-radius:999px;background:' + (i < absolviert ? '#2EC4B6' : 'rgba(17,74,122,0.12)') + '"></div>'
+    ).join('');
+    document.getElementById('einheitenText').textContent = geplant
+      ? absolviert + ' von ' + geplant + ' geplanten Einheiten absolviert'
+      : 'Für diese Woche sind noch keine Trainingstage im Plan hinterlegt.';
+
+    const EMOJI_LABEL = { '😞': 'Unzufrieden', '😕': 'Eher unzufrieden', '🙂': 'Geht so', '😄': 'Zufrieden', '🤩': 'Sehr zufrieden' };
+    document.getElementById('zufriedenheitReihe').innerHTML = (letzte5 || []).slice().reverse().map((e, i, arr) => {
+      const istLetztes = i === arr.length - 1;
+      const datumText = new Date(e.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+      return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px' + (istLetztes ? ';background:rgba(47,106,84,0.1);border-radius:12px;padding:4px 8px' : '') + '" aria-label="' + (EMOJI_LABEL[e.zufriedenheit_emoji] || '') + '">' +
+        '<span style="font-size:24px">' + e.zufriedenheit_emoji + '</span>' +
+        '<span style="font-size:10px;color:' + (istLetztes ? '#2F6A54;font-weight:700' : '#407397') + '">' + datumText + '</span>' +
+      '</div>';
+    }).join('') || '<p style="margin:0;font-size:13px;color:#407397">Noch keine Einträge.</p>';
+
+    if (!einheitenWoche || !einheitenWoche.length) {
+      document.getElementById('trainingsartenInhalt').innerHTML = '<p style="margin:0;font-size:13px;color:#407397">Diese Woche noch keine abgeschlossenen Trainings.</p>';
+    } else {
+      const tagIds = einheitenWoche.map((e) => e.trainingstag_id).filter(Boolean);
+      let fokusByTag = {};
+      if (tagIds.length) {
+        const { data } = await client.from('ek_trainingstag').select('id, fokus').in('id', tagIds);
+        (data || []).forEach((t) => { fokusByTag[t.id] = t.fokus; });
+      }
+      const zaehler = {};
+      einheitenWoche.forEach((e) => {
+        const label = (e.trainingstag_id && fokusByTag[e.trainingstag_id]) || 'Sonstiges';
+        zaehler[label] = (zaehler[label] || 0) + 1;
+      });
+      const eintraege = Object.keys(zaehler).map((label, i) => ({ label, anzahl: zaehler[label], farbe: DONUT_PALETTE[i % DONUT_PALETTE.length] }));
+      const gesamt = einheitenWoche.length;
+      let cursor = 0;
+      const stops = eintraege.map((e) => {
+        const von = cursor;
+        cursor += (e.anzahl / gesamt) * 100;
+        return e.farbe + ' ' + von.toFixed(1) + '% ' + cursor.toFixed(1) + '%';
+      }).join(', ');
+
+      document.getElementById('trainingsartenInhalt').innerHTML =
+        '<div style="display:flex;align-items:center;gap:18px">' +
+          '<div style="position:relative;width:110px;height:110px;flex-shrink:0">' +
+            '<div style="width:100%;height:100%;border-radius:999px;background:conic-gradient(' + stops + ')"></div>' +
+            '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:999px;background:#ffffff"></div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:7px;flex:1">' +
+            eintraege.map((e) =>
+              '<div style="display:flex;align-items:center;gap:8px">' +
+                '<span style="width:9px;height:9px;border-radius:999px;background:' + e.farbe + ';flex-shrink:0"></span>' +
+                '<span style="font-size:12px;flex:1">' + e.label + '</span>' +
+                '<span style="font-size:12px;font-weight:700">' + Math.round((e.anzahl / gesamt) * 100) + '%</span>' +
+              '</div>'
+            ).join('') +
+          '</div>' +
+        '</div>';
+    }
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

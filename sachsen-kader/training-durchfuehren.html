@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training — Sachsen-Kader Athlet*innen-Zugang</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body { margin: 0; background: #DEE4EC; }
+  .td-app { max-width: 440px; margin: 0 auto; height: 100vh; box-sizing: border-box; overflow: hidden; position: relative; font-family: "Poppins", system-ui, sans-serif; }
+  .td-app, .td-app * { box-sizing: border-box; }
+  .td-app button, .td-app a { font-family: inherit; }
+  .set-check { transition: background 0.15s ease, border-color 0.15s ease; }
+</style>
+</head>
+<body>
+<div class="td-app" id="app"></div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const STIMMUNGEN = [
+    { emoji: '😞', label: 'Unzufrieden' },
+    { emoji: '😕', label: 'Eher unzufrieden' },
+    { emoji: '🙂', label: 'Geht so' },
+    { emoji: '😄', label: 'Zufrieden' },
+    { emoji: '🤩', label: 'Sehr zufrieden' },
+  ];
+
+  // Reale Übungen (ek_uebung) haben kein eigenes Kategorie-Feld — anders als
+  // im Mockup, das pro Übung eine feste Kategorie+Farbe zeigte. Hier deshalb
+  // EINE Akzentfarbe für die ganze Einheit aus dem Fokus-Freitext des
+  // Trainingstags abgeleitet (grobe Stichwortsuche, rein kosmetisch).
+  function akzentFuerFokus(fokus) {
+    const f = (fokus || '').toLowerCase();
+    if (f.indexOf('mobil') !== -1) return { bg: '#FF6B4A', label: 'Mobility' };
+    if (f.indexOf('kraft') !== -1 || f.indexOf('klimmz') !== -1) return { bg: '#114A7A', label: 'Kraft' };
+    if (f.indexOf('ausdauer') !== -1 || f.indexOf('lauf') !== -1) return { bg: '#2F6A54', label: 'Ausdauer' };
+    return { bg: '#2EC4B6', label: fokus || 'Training' };
+  }
+
+  function fmtZeit(sekunden) {
+    const m = Math.floor(sekunden / 60);
+    const s = sekunden % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  (async function () {
+    const ctx = await window.ekShell.requireKind('athlet-login.html');
+    if (!ctx) return;
+    const { client, kind } = ctx;
+    const app = document.getElementById('app');
+
+    const tagId = new URLSearchParams(location.search).get('tag');
+    if (!tagId) { app.innerHTML = fehlerView('Kein Trainingstag angegeben.'); return; }
+
+    const { data: tag } = await client.from('ek_trainingstag').select('id, titel, dauer_text, ist_kadertraining, ist_ruhetag, fokus').eq('id', tagId).maybeSingle();
+    if (!tag || tag.ist_ruhetag) { app.innerHTML = fehlerView('Dieser Trainingstag wurde nicht gefunden.'); return; }
+
+    const { data: uebungenData } = await client.from('ek_uebung').select('id, name, anzahl_text, spezifikation').eq('trainingstag_id', tag.id).order('reihenfolge');
+    const uebungen = uebungenData || [];
+    const akzent = akzentFuerFokus(tag.fokus);
+
+    function fehlerView(text) {
+      return '<div style="padding:28px 24px;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;height:100%;text-align:center;color:#114A7A">' +
+        '<p style="font-size:14px;color:#407397">' + text + '</p>' +
+        '<a href="kind-start.html" class="btn">Zur Übersicht</a>' +
+      '</div>';
+    }
+
+    const state = {
+      step: 'intro',
+      uebungIndex: 0,
+      erledigt: uebungen.map(() => false),
+      zeigtAbbrechenModal: false,
+      startZeit: null,
+      intensitaet: 0,
+      zufriedenheit: null,
+      notiz: '',
+      saved: false,
+      elapsedAnzeige: '00:00',
+    };
+    let timerHandle = null;
+
+    function startTimer() {
+      state.startZeit = Date.now();
+      timerHandle = setInterval(() => {
+        state.elapsedAnzeige = fmtZeit(Math.floor((Date.now() - state.startZeit) / 1000));
+        const badge = document.getElementById('tdTimerBadge');
+        if (badge) badge.textContent = state.elapsedAnzeige;
+      }, 1000);
+    }
+    function stopTimer() { if (timerHandle) { clearInterval(timerHandle); timerHandle = null; } }
+
+    function render() {
+      if (state.step === 'intro') app.innerHTML = renderIntro();
+      else if (state.step === 'uebung') app.innerHTML = renderUebung();
+      else app.innerHTML = renderFertig();
+      bindEvents();
+    }
+
+    function renderIntro() {
+      const anzahlText = uebungen.length ? (uebungen.length + ' Übung' + (uebungen.length === 1 ? '' : 'en')) : '';
+      return '<div style="height:100%;box-sizing:border-box;background:#FFF4EE;padding:28px 24px 32px;display:flex;flex-direction:column">' +
+        '<a href="kind-start.html" style="font-size:13px;font-weight:600;color:#A85D49;text-decoration:none">← Abbrechen</a>' +
+        '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center">' +
+          '<div style="width:140px;height:140px;border-radius:999px;background:#FF6B4A;display:flex;align-items:center;justify-content:center;position:relative">' +
+            '<div style="position:absolute;inset:-14px;border-radius:999px;border:2px dashed rgba(255,107,74,0.35)"></div>' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:60px;height:60px" aria-hidden="true"><path d="M3 19l6-10 4 6 2-3 6 7H3z"/></svg>' +
+          '</div>' +
+          '<div>' +
+            '<h1 style="margin:0;font-size:22px;color:#114A7A">Bereit für dein Training?</h1>' +
+            '<p style="margin:10px 0 0;font-size:14px;color:#407397">' + tag.titel + (anzahlText ? ' · ' + anzahlText : '') + (tag.dauer_text ? ' · ca. ' + tag.dauer_text : '') + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" id="tdStart" style="height:58px;border-radius:999px;border:none;background:#FF6B4A;color:#ffffff;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">' +
+          'Training starten' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
+        '</button>' +
+      '</div>';
+    }
+
+    function renderUebung() {
+      if (!uebungen.length) {
+        // Kein ek_uebung für diesen Tag hinterlegt -> direkt zum Feedback.
+        state.step = 'fertig';
+        return renderFertig();
+      }
+      const i = state.uebungIndex;
+      const u = uebungen[i];
+      const erledigt = state.erledigt[i];
+      const segmente = uebungen.map((_, idx) =>
+        '<div style="flex:1;height:5px;border-radius:999px;background:#ffffff;opacity:' + (idx <= i ? 1 : 0.3) + '"></div>'
+      ).join('');
+
+      return '<div style="height:100%;box-sizing:border-box;background:' + akzent.bg + ';display:flex;flex-direction:column;position:relative">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0">' +
+          '<button type="button" id="tdAbbrechenOeffnen" aria-label="Training beenden" style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,0.25);border:none;display:flex;align-items:center;justify-content:center;color:#ffffff;cursor:pointer;padding:0">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+          '</button>' +
+          '<div id="tdTimerBadge" style="font-size:13px;font-weight:600;color:#ffffff;background:rgba(255,255,255,0.25);padding:6px 12px;border-radius:999px">' + state.elapsedAnzeige + '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;padding:16px 20px 0">' + segmente + '</div>' +
+        '<div style="padding:24px 32px 0;display:flex;flex-direction:column;align-items:center;gap:14px">' +
+          '<div style="width:76px;height:76px;border-radius:999px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;color:#ffffff">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:36px;height:36px" aria-hidden="true"><path d="M12 2C9 6 6 9 6 13a6 6 0 0 0 12 0c0-1.5-.5-3-1.5-4.5.3 2-1 3.5-2.5 3.5S11 10.5 11 9c0-2 .5-4 1-7z"/></svg>' +
+          '</div>' +
+          '<div style="text-align:center;color:#ffffff">' +
+            '<div style="font-size:13px;font-weight:700;background:rgba(255,255,255,0.22);display:inline-block;padding:6px 14px;border-radius:999px;margin-bottom:12px">' + akzent.label + '</div>' +
+            '<div style="font-size:21px;font-weight:700">' + u.name + '</div>' +
+            (u.anzahl_text ? '<div style="font-size:14px;margin-top:8px;opacity:0.9">' + u.anzahl_text + '</div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:22px 24px;box-sizing:border-box">' +
+          (u.spezifikation ? '<p style="margin:0 0 4px;font-size:12.5px;color:rgba(255,255,255,0.85);text-align:center">' + u.spezifikation + '</p>' : '') +
+          '<button type="button" id="tdErledigtToggle" style="display:flex;align-items:center;justify-content:space-between;gap:14px;background:' + (erledigt ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)') + ';border:none;border-radius:16px;padding:14px 16px;cursor:pointer;width:100%;box-sizing:border-box">' +
+            '<div style="font-size:14.5px;font-weight:700;color:#ffffff">Übung erledigt</div>' +
+            '<div class="set-check" style="width:30px;height:30px;border-radius:999px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:' + (erledigt ? '#ffffff' : 'transparent') + ';border:2px solid ' + (erledigt ? '#ffffff' : 'rgba(255,255,255,0.5)') + '">' +
+              (erledigt ? '<svg viewBox="0 0 24 24" fill="none" stroke="' + akzent.bg + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' : '') +
+            '</div>' +
+          '</button>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 20px 36px">' +
+          '<div style="font-size:12px;color:rgba(255,255,255,0.75)">Übung ' + (i + 1) + ' von ' + uebungen.length + '</div>' +
+          (erledigt
+            ? '<button type="button" id="tdWeiter" aria-label="Weiter" style="width:72px;height:72px;border-radius:999px;background:#ffffff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,0.18)"><svg viewBox="0 0 24 24" fill="none" stroke="' + akzent.bg + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:30px;height:30px" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></button>'
+            : '<div aria-label="Erst als erledigt markieren" style="width:72px;height:72px;border-radius:999px;background:rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:30px;height:30px" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></div>') +
+        '</div>' +
+        (state.zeigtAbbrechenModal ? abbrechenModalHtml() : '') +
+      '</div>';
+    }
+
+    function abbrechenModalHtml() {
+      return '<div style="position:absolute;inset:0;background:rgba(17,20,30,0.55);display:flex;align-items:center;justify-content:center;padding:28px;box-sizing:border-box">' +
+        '<div style="background:#ffffff;border-radius:18px;padding:24px 20px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;max-width:300px;box-sizing:border-box">' +
+          '<div style="width:52px;height:52px;border-radius:999px;background:#FDE6DF;display:flex;align-items:center;justify-content:center">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="#FF6B4A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px" aria-hidden="true"><path d="M12 9v4M12 16.5h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>' +
+          '</div>' +
+          '<div style="font-size:16px;font-weight:700;color:#114A7A">Training wirklich abbrechen?</div>' +
+          '<p style="margin:0;font-size:13px;color:#407397">Dein Fortschritt bei dieser Einheit geht verloren.</p>' +
+          '<div style="display:flex;flex-direction:column;gap:9px;width:100%">' +
+            '<button type="button" id="tdAbbrechenSchliessen" style="padding:13px;border-radius:999px;border:none;background:#FF6B4A;color:#ffffff;font-weight:600;font-size:14px;cursor:pointer">Weiter trainieren</button>' +
+            '<a href="kind-start.html" style="display:block;text-align:center;padding:13px;border-radius:999px;border:2px solid rgba(17,74,122,0.2);color:#114A7A;font-weight:600;font-size:14px;text-decoration:none">Ja, abbrechen</a>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderFertig() {
+      if (state.saved) {
+        return '<div style="height:100%;box-sizing:border-box;background:#EAF7F0;padding:32px 24px;display:flex;flex-direction:column;gap:18px">' +
+          '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">' +
+            '<div style="width:92px;height:92px;border-radius:999px;background:#2F6A54;display:flex;align-items:center;justify-content:center">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:40px;height:40px" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' +
+            '</div>' +
+            '<h1 style="margin:0;font-size:22px;color:#114A7A">Training geschafft!</h1>' +
+            '<p style="margin:0;font-size:15px;font-weight:600;color:#2F6A54">Starke Leistung – weiter so! 💪</p>' +
+            '<div style="font-size:32px;font-weight:700;color:#2F6A54">' + state.elapsedAnzeige + '</div>' +
+            '<p style="margin:0;font-size:13px;color:#407397">Gesamtzeit</p>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:12px">' +
+            '<div style="text-align:center;padding:16px;background:#ffffff;border-radius:16px;font-size:14px;color:#2F6A54;font-weight:600">Eintrag gespeichert</div>' +
+            '<a href="kind-start.html" style="display:block;text-align:center;padding:13px;border-radius:999px;background:#2F6A54;color:#ffffff;font-weight:600;font-size:14px;text-decoration:none">Zur Übersicht</a>' +
+            '<a href="tagebuch.html" style="display:block;text-align:center;padding:13px;border-radius:999px;border:2px solid rgba(17,74,122,0.2);color:#114A7A;font-weight:600;font-size:14px;text-decoration:none">Trainingstagebuch ansehen</a>' +
+          '</div>' +
+        '</div>';
+      }
+
+      const kannFertig = state.intensitaet > 0 && state.zufriedenheit !== null;
+      const sterneHtml = [0, 1, 2, 3, 4].map((i) =>
+        '<button type="button" data-stern="' + (i + 1) + '" aria-label="' + (i + 1) + ' von 5" style="background:none;border:none;padding:4px;cursor:pointer">' +
+          '<svg viewBox="0 0 24 24" fill="' + (i < state.intensitaet ? '#F2B134' : 'rgba(17,74,122,0.18)') + '" stroke="' + (i < state.intensitaet ? '#F2B134' : 'rgba(17,74,122,0.18)') + '" stroke-width="1.4" stroke-linejoin="round" style="width:28px;height:28px" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>' +
+        '</button>'
+      ).join('');
+      const stimmungenHtml = STIMMUNGEN.map((s, i) => {
+        const an = state.zufriedenheit === i;
+        return '<button type="button" data-stimmung="' + i + '" aria-label="' + s.label + '" style="font-size:24px;line-height:1;background:' + (an ? 'rgba(47,106,84,0.14)' : 'transparent') + ';border:2px solid ' + (an ? '#2F6A54' : 'rgba(17,74,122,0.18)') + ';border-radius:999px;width:46px;height:46px;display:flex;align-items:center;justify-content:center;cursor:pointer">' + s.emoji + '</button>';
+      }).join('');
+
+      return '<div style="height:100%;box-sizing:border-box;background:#EAF7F0;padding:32px 24px;display:flex;flex-direction:column;gap:18px;overflow-y:auto">' +
+        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center">' +
+          '<div style="width:72px;height:72px;border-radius:999px;background:#2F6A54;display:flex;align-items:center;justify-content:center">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:32px;height:32px" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' +
+          '</div>' +
+          '<h1 style="margin:0;font-size:20px;color:#114A7A">Training geschafft!</h1>' +
+          '<div style="font-size:28px;font-weight:700;color:#2F6A54">' + state.elapsedAnzeige + '</div>' +
+          '<p style="margin:0;font-size:12.5px;color:#407397">Gesamtzeit</p>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px;align-items:center">' +
+          '<label style="font-size:13px;font-weight:600;color:#114A7A">Wie intensiv war das Training?</label>' +
+          '<div style="display:flex;gap:4px">' + sterneHtml + '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px;align-items:center">' +
+          '<label style="font-size:13px;font-weight:600;color:#114A7A">Wie zufrieden bist du mit dir?</label>' +
+          '<div style="display:flex;gap:6px">' + stimmungenHtml + '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:9px">' +
+          '<label style="font-size:13px;font-weight:600;color:#114A7A">Eintrag ins Trainingstagebuch (optional)</label>' +
+          '<p style="margin:0;font-size:12px;color:#407397">Trainer*in und Eltern sehen diesen Eintrag.</p>' +
+          '<textarea id="tdNotiz" placeholder="Wie lief es? Was war schwer, was easy?" style="min-height:70px;border-radius:14px;border:1px solid rgba(17,74,122,0.2);padding:12px 14px;font:inherit;font-size:14px;resize:none;box-sizing:border-box">' + state.notiz + '</textarea>' +
+          (!kannFertig ? '<p style="margin:0;font-size:11.5px;color:#A85D49;text-align:center">Bitte Intensität und Stimmung oben auswählen, um fortzufahren.</p>' : '') +
+          '<div style="display:flex;gap:10px">' +
+            '<button type="button" id="tdOhneEintrag" style="flex:1;padding:13px;border-radius:999px;border:2px solid rgba(17,74,122,0.2);background:#ffffff;color:#114A7A;font-weight:600;font-size:13px;opacity:' + (kannFertig ? 1 : 0.45) + ';cursor:' + (kannFertig ? 'pointer' : 'not-allowed') + ';pointer-events:' + (kannFertig ? 'auto' : 'none') + '">Ohne Eintrag fertig</button>' +
+            '<button type="button" id="tdSpeichern" style="flex:1;padding:13px;border-radius:999px;border:none;background:#2F6A54;color:#ffffff;font-weight:600;font-size:13px;opacity:' + (kannFertig ? 1 : 0.45) + ';cursor:' + (kannFertig ? 'pointer' : 'not-allowed') + ';pointer-events:' + (kannFertig ? 'auto' : 'none') + '">Speichern</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    async function speichern(mitNotiz) {
+      stopTimer();
+      const dauerSekunden = state.startZeit ? Math.round((Date.now() - state.startZeit) / 1000) : null;
+      const { error } = await client.from('ek_trainingseinheit').insert({
+        kind_id: kind.id,
+        trainingstag_id: tag.id,
+        titel: tag.titel,
+        dauer_sekunden: dauerSekunden,
+        intensitaet: state.intensitaet,
+        zufriedenheit_emoji: STIMMUNGEN[state.zufriedenheit].emoji,
+        notiz: mitNotiz ? (state.notiz.trim() || null) : null,
+      });
+      if (error) { alert('Konnte Training nicht speichern: ' + error.message); return; }
+      state.saved = true;
+      render();
+    }
+
+    function bindEvents() {
+      const start = document.getElementById('tdStart');
+      if (start) start.addEventListener('click', () => { startTimer(); state.step = 'uebung'; render(); });
+
+      const abbrechenOeffnen = document.getElementById('tdAbbrechenOeffnen');
+      if (abbrechenOeffnen) abbrechenOeffnen.addEventListener('click', () => { state.zeigtAbbrechenModal = true; render(); });
+      const abbrechenSchliessen = document.getElementById('tdAbbrechenSchliessen');
+      if (abbrechenSchliessen) abbrechenSchliessen.addEventListener('click', () => { state.zeigtAbbrechenModal = false; render(); });
+
+      const erledigtToggle = document.getElementById('tdErledigtToggle');
+      if (erledigtToggle) erledigtToggle.addEventListener('click', () => { state.erledigt[state.uebungIndex] = !state.erledigt[state.uebungIndex]; render(); });
+
+      const weiter = document.getElementById('tdWeiter');
+      if (weiter) weiter.addEventListener('click', () => {
+        if (state.uebungIndex < uebungen.length - 1) { state.uebungIndex++; render(); }
+        else { stopTimer(); state.elapsedAnzeige = fmtZeit(Math.round((Date.now() - state.startZeit) / 1000)); state.step = 'fertig'; render(); }
+      });
+
+      document.querySelectorAll('[data-stern]').forEach((btn) => btn.addEventListener('click', () => { state.intensitaet = Number(btn.dataset.stern); render(); }));
+      document.querySelectorAll('[data-stimmung]').forEach((btn) => btn.addEventListener('click', () => { state.zufriedenheit = Number(btn.dataset.stimmung); render(); }));
+      const notiz = document.getElementById('tdNotiz');
+      if (notiz) notiz.addEventListener('input', (e) => { state.notiz = e.target.value; });
+
+      const ohneEintrag = document.getElementById('tdOhneEintrag');
+      if (ohneEintrag) ohneEintrag.addEventListener('click', () => { if (state.intensitaet > 0 && state.zufriedenheit !== null) speichern(false); });
+      const speichernBtn = document.getElementById('tdSpeichern');
+      if (speichernBtn) speichernBtn.addEventListener('click', () => { if (state.intensitaet > 0 && state.zufriedenheit !== null) speichern(true); });
+    }
+
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

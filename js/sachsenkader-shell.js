@@ -19,6 +19,8 @@
       icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>' },
     { key: 'trainingsplan', href: 'trainingsplan.html', label: 'Trainingsplan', bg: '#DCEEE5', fg: '#2F6A54',
       icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
+    { key: 'tagebuch', href: 'tagebuch.html', label: 'Trainingstagebuch', bg: '#DCEEF0', fg: '#1F6E7A',
+      icon: '<path d="M12 7c-2-1.3-4.5-1.7-7-1.3v12.6c2.5-.4 5 0 7 1.3 2-1.3 4.5-1.7 7-1.3V5.7c-2.5-.4-5 0-7 1.3z"/><path d="M12 7v12.6"/>' },
     { key: 'austausch', href: 'austausch.html', label: 'Austausch mit Trainer*in', bg: '#DCEEF0', fg: '#1F6E7A',
       icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/>' },
     { key: 'kinder-verwalten', href: 'kinder-verwalten.html', label: 'Athlet*innen verwalten', bg: '#F3DEE7', fg: '#8C4060',
@@ -168,13 +170,20 @@
     }
   }
 
+  // Vier feste Reiter für die Athlet*innen-Seiten (kind-start/trainingsplan/
+  // tagebuch/statistik) — exakt dieselben Farben wie im genehmigten Mockup
+  // "Athlet*in führt Training durch" (Main.dc.html Menüleiste). Austausch hat
+  // bewusst keinen eigenen Reiter (genau wie im Mockup), bleibt aber über die
+  // Karte auf kind-start.html erreichbar.
   const KIND_NAV_ITEMS = [
-    { key: 'start', href: 'kind-start.html', label: 'Start', fg: '#114A7A',
+    { key: 'start', href: 'kind-start.html', label: 'Start', bg: '#DEE4EC', fg: '#114A7A',
       icon: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' },
-    { key: 'trainingsplan', href: 'trainingsplan.html', label: 'Training', fg: '#2F6A54',
+    { key: 'trainingsplan', href: 'trainingsplan.html', label: 'Trainingsplan', bg: '#DCEEE5', fg: '#2F6A54',
       icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
-    { key: 'austausch', href: 'austausch.html', label: 'Austausch', fg: '#1F6E7A',
-      icon: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/>' },
+    { key: 'tagebuch', href: 'tagebuch.html', label: 'Tagebuch', bg: '#DCEEF0', fg: '#1F6E7A',
+      icon: '<path d="M12 7c-2-1.3-4.5-1.7-7-1.3v12.6c2.5-.4 5 0 7 1.3 2-1.3 4.5-1.7 7-1.3V5.7c-2.5-.4-5 0-7 1.3z"/><path d="M12 7v12.6"/>' },
+    { key: 'statistik', href: 'statistik.html', label: 'Statistik', bg: '#E6E1F2', fg: '#8456CE',
+      icon: '<path d="M4 20V10M12 20V4M20 20v-7"/>' },
   ];
 
   async function requireKind(loginHref) {
@@ -190,13 +199,68 @@
     return { client, session, kind };
   }
 
+  // Schwimmende Pille wie die echte .ek-bottom-tabs-Leiste der Eltern-/
+  // Trainer*innen-Seiten, aber bewusst eine eigene Klasse (.ek-kind-tabs,
+  // siehe css/sachsenkader.css) statt .ek-bottom-tabs: die Kind-Seiten sind
+  // IMMER im schmalen Phone-Layout (.ek-kind-app), unabhängig von der echten
+  // Fensterbreite, während .ek-bottom-tabs nur unterhalb von 760px einblendet
+  // (dort wechselt die breite Eltern-Sidebar auf Tabs).
   function renderKindTabBar(activeKey) {
     const el = document.getElementById('ekKindTabs');
     if (!el) return;
+    el.className = 'ek-kind-tabs';
     el.innerHTML = KIND_NAV_ITEMS.map((item) => {
       const active = item.key === activeKey;
-      return '<a href="' + item.href + '" class="tab" style="color:' + (active ? item.fg : '#407397') + '">' + svgIcon(item.icon, 22) + item.label + '</a>';
+      return '<a href="' + item.href + '"><span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 18) + '</span></a>';
     }).join('');
+  }
+
+  // Streak (Tage in Folge mit mind. einer abgeschlossenen Einheit), bester
+  // Streak je, Gesamtzahl + daraus abgeleitetes Level (alle 5 Einheiten ein
+  // Level, gedeckelt bei 20 — "von 20 Leveln insgesamt" aus dem Mockup) für
+  // kind-start.html + statistik.html. Läuft rein über ek_trainingseinheit.datum,
+  // bewusst ohne eigene Streak/Level-Spalten (würde sonst aus dem Ruder laufen
+  // sobald jemand im Nachhinein eine Einheit anlegt).
+  async function ladeStreakUndLevel(client, kindId) {
+    const { data } = await client.from('ek_trainingseinheit').select('datum').eq('kind_id', kindId).order('datum', { ascending: false });
+    const tage = [...new Set((data || []).map((e) => e.datum))].sort().reverse();
+    const tageSet = new Set(tage);
+    const heute = window.ekHeute();
+    const gestern = window.ekDatumStr(new Date(Date.now() - 86400000));
+
+    function tagDavor(d) { return window.ekDatumStr(new Date(new Date(d + 'T00:00:00').getTime() - 86400000)); }
+
+    let streakAktuell = 0;
+    let cursor = tageSet.has(heute) ? heute : (tageSet.has(gestern) ? gestern : null);
+    while (cursor && tageSet.has(cursor)) { streakAktuell++; cursor = tagDavor(cursor); }
+
+    let streakBest = 0;
+    let lauf = 0;
+    let vorher = null;
+    tage.slice().sort().forEach((d) => {
+      lauf = (vorher && tagDavor(d) === vorher) ? lauf + 1 : 1;
+      streakBest = Math.max(streakBest, lauf);
+      vorher = d;
+    });
+    streakBest = Math.max(streakBest, streakAktuell);
+
+    const gesamt = (data || []).length;
+    const EINHEITEN_PRO_LEVEL = 5;
+    const MAX_LEVEL = 20;
+    const level = Math.min(MAX_LEVEL, Math.floor(gesamt / EINHEITEN_PRO_LEVEL) + 1);
+    const imLevel = gesamt % EINHEITEN_PRO_LEVEL;
+    const amMaxLevel = level >= MAX_LEVEL;
+
+    return {
+      streakAktuell,
+      streakBest,
+      gesamt,
+      level,
+      maxLevel: MAX_LEVEL,
+      amMaxLevel,
+      fortschrittProzent: amMaxLevel ? 100 : Math.round((imLevel / EINHEITEN_PRO_LEVEL) * 100),
+      restEinheiten: amMaxLevel ? 0 : (EINHEITEN_PRO_LEVEL - imLevel),
+    };
   }
 
   // Trainer*innen-Liste eines einzelnen Kindes (für Autor-Zuordnung im
@@ -352,6 +416,7 @@
     renderElternShell,
     requireKind,
     renderKindTabBar,
+    ladeStreakUndLevel,
     ladeTrainerFuerKind,
     renderTrainerTopbar,
     requireTrainer,

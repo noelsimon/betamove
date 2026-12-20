@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingstagebuch — Sachsen-Kader Eltern-Portal</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .daycard { border: 1px solid var(--ek-divider); border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; cursor: pointer; background: #ffffff; width: 100%; box-sizing: border-box; }
+  .daycard-chevron { transition: transform 0.15s ease; flex-shrink: 0; }
+  .daycard.ek-expanded .daycard-chevron { transform: rotate(90deg); }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:var(--ek-bg)" id="elternShell">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div class="ek-shell-body">
+    <div class="ek-sidebar" id="ekSidebar"></div>
+    <div class="ek-main">
+      <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div>
+            <h1 style="font-size:28px">Trainingstagebuch</h1>
+            <p style="margin:4px 0 0;font-size:13px;color:#407397">Einträge, die die/der Athlet*in nach jedem Training selbst festhält.</p>
+          </div>
+          <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
+        </div>
+
+        <div id="wochenListe" style="display:flex;flex-direction:column;gap:10px"></div>
+
+      </div>
+    </div>
+  </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
+</div>
+
+<div class="ek-kind-app" id="kindShell" hidden>
+  <div style="padding:20px 20px 0;display:flex;align-items:center;gap:12px;flex-shrink:0">
+    <a href="kind-start.html" aria-label="Zurück" style="width:34px;height:34px;border-radius:999px;background:#ffffff;border:1px solid rgba(17,74,122,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#114A7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div style="flex:1">
+      <h1 style="margin:0;font-size:19px;color:#114A7A">Trainingstagebuch</h1>
+    </div>
+    <a href="statistik.html" aria-label="Statistik ansehen" style="width:34px;height:34px;border-radius:999px;background:#ffffff;border:1px solid rgba(17,74,122,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#114A7A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+    </a>
+  </div>
+  <div id="kLoading" style="padding:14px 20px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="ek-kind-content" id="kContent" hidden style="padding:14px 20px 98px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Trainingstagebuch</div>
+      <div style="font-size:10.5px;color:#407397;background:#ffffff;border:1px solid rgba(17,74,122,0.2);padding:3px 9px;border-radius:999px">Sichtbar für Trainer &amp; Eltern</div>
+    </div>
+    <div id="kWochenListe" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+  <div id="ekKindTabs"></div>
+</div>
+
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  const STERN_VOLL = '#F2B134';
+  const STERN_LEER = 'rgba(17,74,122,0.18)';
+
+  function sterneHtml(intensitaet) {
+    let html = '';
+    for (let i = 0; i < 5; i++) {
+      const fill = i < intensitaet ? STERN_VOLL : STERN_LEER;
+      html += '<svg viewBox="0 0 24 24" fill="' + fill + '" stroke="' + fill + '" stroke-width="1.4" style="width:14px;height:14px" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+    }
+    return html;
+  }
+
+  function dauerText(sekunden) {
+    if (!sekunden) return null;
+    const m = Math.floor(sekunden / 60);
+    const s = sekunden % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  // Gruppiert ek_trainingseinheit-Zeilen in Montag-Sonntag-Wochen (neueste
+  // zuerst), analog zur Wochenansicht im Mockup "Trainingstagebuch.dc.html".
+  function gruppiereNachWoche(einheiten) {
+    const heute = window.ekHeute();
+    const wochen = {};
+    einheiten.forEach((e) => {
+      const d = new Date(e.datum + 'T00:00:00');
+      const offset = (d.getDay() + 6) % 7;
+      const montag = window.ekDatumStr(new Date(d.getTime() - offset * 86400000));
+      if (!wochen[montag]) wochen[montag] = [];
+      wochen[montag].push(e);
+    });
+    const montage = Object.keys(wochen).sort().reverse();
+    return montage.map((montag) => {
+      const sonntag = window.ekDatumStr(new Date(new Date(montag + 'T00:00:00').getTime() + 6 * 86400000));
+      const aktuell = heute >= montag && heute <= sonntag;
+      const fmt = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+      return {
+        id: montag,
+        label: 'Woche ' + fmt(montag) + '–' + fmt(sonntag),
+        aktuell,
+        einheiten: wochen[montag].slice().sort((a, b) => a.datum < b.datum ? 1 : -1),
+      };
+    });
+  }
+
+  function einheitCardHtml(e) {
+    const dauer = dauerText(e.dauer_sekunden);
+    return '<div style="border-radius:16px;padding:14px 16px;background:#ffffff;display:flex;flex-direction:column;gap:8px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between">' +
+        '<div style="font-size:13.5px;font-weight:700;color:#2F6A54">' + new Date(e.datum + 'T00:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · ' + e.titel + '</div>' +
+        (dauer ? '<div style="font-size:12px;color:#407397">' + dauer + '</div>' : '') +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+        '<div style="display:flex;gap:2px">' + sterneHtml(e.intensitaet) + '</div>' +
+        '<span style="font-size:18px">' + e.zufriedenheit_emoji + '</span>' +
+      '</div>' +
+      (e.notiz ? '<p style="margin:0;font-size:12.5px;color:#407397">' + e.notiz + '</p>' : '') +
+    '</div>';
+  }
+
+  (async function () {
+    const { client: elternClient } = window.ekGetClient('eltern');
+    const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+
+    if (elternSession) {
+      await ladeEltern(elternClient, elternSession);
+    } else {
+      const kindCtx = await window.ekShell.requireKind('athlet-login.html');
+      if (!kindCtx) return;
+      document.getElementById('elternShell').hidden = true;
+      document.getElementById('kindShell').hidden = false;
+      document.body.style.background = '#DEE4EC';
+      window.ekShell.renderKindTabBar('tagebuch');
+      await ladeKind(kindCtx.client, kindCtx.kind);
+    }
+  })();
+
+  async function ladeEinheiten(client, kindId) {
+    const { data } = await client.from('ek_trainingseinheit').select('id, datum, titel, dauer_sekunden, intensitaet, zufriedenheit_emoji, notiz').eq('kind_id', kindId).order('datum', { ascending: false });
+    return data || [];
+  }
+
+  async function ladeEltern(client, elternSession) {
+    const { data: familie } = await client.from('ek_familie').select('id, name').eq('eltern_user_id', elternSession.user.id).maybeSingle();
+    if (!familie) { location.href = 'login.html'; return; }
+    const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
+    window.ekShell.renderElternShell({ activeKey: 'trainingsplan', familie, kinder, client, loginHref: 'login.html' });
+    if (!kinder.length) {
+      document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
+      return;
+    }
+    const vonUrl = new URLSearchParams(location.search).get('kind');
+    let aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
+    let expandedWeekId = null;
+
+    function renderTabs() {
+      const activeStyle = 'background:#ffffff;color:#114A7A;box-shadow:0 1px 3px rgba(17,74,122,0.10)';
+      const inactiveStyle = 'background:transparent;color:#407397';
+      document.getElementById('kindTabs').innerHTML = kinder.map((k) =>
+        '<button class="tabbtn" data-kind="' + k.id + '" style="' + (k.id === aktivesKind.id ? activeStyle : inactiveStyle) + '">' + k.vorname + '</button>'
+      ).join('');
+      document.querySelectorAll('[data-kind]').forEach((btn) => btn.addEventListener('click', () => {
+        aktivesKind = kinder.find((k) => k.id === btn.dataset.kind);
+        expandedWeekId = null;
+        renderTabs();
+        ladeUndRender();
+      }));
+    }
+
+    async function ladeUndRender() {
+      const einheiten = await ladeEinheiten(client, aktivesKind.id);
+      const wochen = gruppiereNachWoche(einheiten);
+      if (!wochen.length) {
+        document.getElementById('wochenListe').innerHTML = '<p style="font-size:13px;color:#407397">' + aktivesKind.vorname + ' hat noch keine Trainingseinheit im Tagebuch festgehalten.</p>';
+        return;
+      }
+      if (expandedWeekId === null) expandedWeekId = wochen[0].id;
+      document.getElementById('wochenListe').innerHTML = wochen.map((w) => {
+        const expanded = w.id === expandedWeekId;
+        return '<div class="daycard' + (expanded ? ' ek-expanded' : '') + '" data-week="' + w.id + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+              '<span style="font-size:14px;font-weight:600">' + w.label + '</span>' +
+              (w.aktuell ? '<span class="pill" style="background:#FDE6DF;color:#FF6B4A">Aktuell</span>' : '') +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<span style="font-size:12px;color:#407397">' + w.einheiten.length + ' Training' + (w.einheiten.length === 1 ? '' : 's') + '</span>' +
+              '<svg class="daycard-chevron" viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M9 18l6-6-6-6"/></svg>' +
+            '</div>' +
+          '</div>' +
+          (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
+            w.einheiten.map(einheitCardHtml).join('') +
+          '</div>' : '') +
+        '</div>';
+      }).join('');
+      document.querySelectorAll('[data-week]').forEach((card) => card.addEventListener('click', () => {
+        expandedWeekId = card.dataset.week === expandedWeekId ? null : card.dataset.week;
+        ladeUndRender();
+      }));
+    }
+
+    renderTabs();
+    await ladeUndRender();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  }
+
+  async function ladeKind(client, kind) {
+    const einheiten = await ladeEinheiten(client, kind.id);
+    const wochen = gruppiereNachWoche(einheiten);
+    let expandedWeekId = wochen.length ? wochen[0].id : null;
+
+    function render() {
+      if (!wochen.length) {
+        document.getElementById('kWochenListe').innerHTML = '<p style="font-size:13px;color:#407397">Noch keine Trainingseinheit im Tagebuch. Schließe dein erstes Training ab, um hier einen Eintrag zu sehen.</p>';
+        return;
+      }
+      document.getElementById('kWochenListe').innerHTML = wochen.map((w) => {
+        const expanded = w.id === expandedWeekId;
+        return '<div style="display:flex;flex-direction:column;gap:8px">' +
+          '<button type="button" data-kweek="' + w.id + '" style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#ffffff;border:1px solid rgba(17,74,122,0.2);border-radius:14px;padding:12px 16px;cursor:pointer;width:100%;box-sizing:border-box;font:inherit">' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<span style="font-size:13.5px;font-weight:700;color:#114A7A">' + w.label + '</span>' +
+              (w.aktuell ? '<span style="font-size:9.5px;font-weight:700;color:#FF6B4A;background:#FDE6DF;padding:2px 7px;border-radius:999px">AKTUELL</span>' : '') +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<span style="font-size:12px;color:#407397">' + w.einheiten.length + ' Training' + (w.einheiten.length === 1 ? '' : 's') + '</span>' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;transform:' + (expanded ? 'rotate(90deg)' : 'rotate(0deg)') + '" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>' +
+            '</div>' +
+          '</button>' +
+          (expanded ? '<div style="display:flex;flex-direction:column;gap:8px;padding-left:4px">' + w.einheiten.map(einheitCardHtml).join('') + '</div>' : '') +
+        '</div>';
+      }).join('');
+      document.querySelectorAll('[data-kweek]').forEach((btn) => btn.addEventListener('click', () => {
+        expandedWeekId = btn.dataset.kweek === expandedWeekId ? null : btn.dataset.kweek;
+        render();
+      }));
+    }
+
+    render();
+    document.getElementById('kLoading').hidden = true;
+    document.getElementById('kContent').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

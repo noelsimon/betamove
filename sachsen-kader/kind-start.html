@@ -10,15 +10,12 @@
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
   body.ek-body { background: #DEE4EC; }
-  .kind-phone { max-width: 440px; margin: 0 auto; min-height: 100vh; box-sizing: border-box; background: #ffffff; display: flex; flex-direction: column; }
-  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 8px 0; font-size: 11px; font-weight: 600; }
-  .tab svg { width: 22px; height: 22px; }
 </style>
 </head>
 <body class="ek-body">
-<div class="kind-phone">
+<div class="ek-kind-app">
 
-  <div style="padding:20px 20px 12px;display:flex;align-items:center;justify-content:space-between">
+  <div style="padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
     <div>
       <div style="font-size:12px;font-weight:600;color:#407397">BETAMOVE Kader</div>
       <h1 style="font-size:22px;margin-top:2px" id="hallo">Hallo!</h1>
@@ -29,19 +26,47 @@
     </div>
   </div>
 
-  <div id="loading" style="padding:0 20px;font-size:14px;color:#407397">Lädt …</div>
-  <div style="flex:1;overflow:hidden;padding:4px 20px 20px;display:flex;flex-direction:column;gap:14px" id="content" hidden>
+  <div id="loading" style="padding:14px 20px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="ek-kind-content" id="content" hidden style="padding:14px 20px 98px;display:flex;flex-direction:column;gap:14px">
 
-    <div class="card" style="background:#114A7A;color:#ffffff;box-shadow:none;border:none;display:flex;flex-direction:column;gap:4px" id="heuteCard"></div>
+    <div id="trainingCardWrap"></div>
 
-    <a href="trainingsplan.html" class="card" style="display:flex;align-items:center;gap:12px;color:#114A7A">
-      <span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#DCEEE5;color:#2F6A54;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:21px;height:21px"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/></svg></span>
-      <div style="flex:1">
-        <div style="font-weight:600;font-size:15px">Mein Trainingsplan</div>
-        <div style="font-size:12px;color:#407397" id="planSubtitle">–</div>
+    <a href="statistik.html" style="text-decoration:none;display:block;background:#ffffff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;color:inherit">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:16px">🔥</span>
+        <span style="font-size:13px;font-weight:700;color:#114A7A">Trainings-Streak</span>
       </div>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex-shrink:0;color:#407397"><path d="M9 5l7 7-7 7"/></svg>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="font-size:30px;font-weight:700;color:#8456CE;line-height:1" id="streakAktuell">0</div>
+        <div style="flex:1">
+          <div style="font-size:12.5px;font-weight:600;color:#114A7A">Tage in Folge</div>
+          <div style="font-size:11px;color:#407397" id="streakBest">Bester Streak: 0 Tage</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(132,86,206,0.12);padding:5px 11px;border-radius:999px;flex-shrink:0">
+          <span style="font-size:14px">⭐</span>
+          <span style="font-size:11.5px;font-weight:700;color:#8456CE" id="levelLabel">Level 1</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="height:9px;border-radius:999px;background:rgba(17,74,122,0.1);overflow:hidden">
+          <div style="height:100%;border-radius:999px;background:#8456CE" id="levelBar"></div>
+        </div>
+        <div style="font-size:11px;color:#407397" id="levelFortschritt"></div>
+      </div>
     </a>
+
+    <div style="display:flex;flex-direction:column;gap:10px" id="dreiTageListe"></div>
+
+    <div style="display:flex;gap:8px">
+      <a href="trainingsplan.html" style="flex:1;text-decoration:none;display:flex;align-items:center;gap:8px;background:#ffffff;border-radius:12px;padding:9px 12px;color:#114A7A">
+        <span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#DCEEE5;color:#2F6A54;flex-shrink:0;font-size:13px">📅</span>
+        <span style="font-size:13px;font-weight:600;white-space:nowrap">Trainingsplan</span>
+      </a>
+      <a href="tagebuch.html" style="flex:1;text-decoration:none;display:flex;align-items:center;gap:8px;background:#ffffff;border-radius:12px;padding:9px 12px;color:#114A7A">
+        <span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#DCEEF0;color:#1F6E7A;flex-shrink:0;font-size:13px">📓</span>
+        <span style="font-size:13px;font-weight:600;white-space:nowrap">Tagebuch</span>
+      </a>
+    </div>
 
     <a href="austausch.html" class="card" style="display:flex;align-items:center;gap:12px;color:#114A7A">
       <span style="display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:#DCEEF0;color:#1F6E7A;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:21px;height:21px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg></span>
@@ -59,7 +84,7 @@
 
   </div>
 
-  <div id="ekKindTabs" style="display:flex;align-items:stretch;border-top:1px solid rgba(17,74,122,0.20);background:#ffffff;flex-shrink:0"></div>
+  <div id="ekKindTabs"></div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -78,25 +103,67 @@
     window.ekShell.renderKindTabBar('start');
 
     const heute = window.ekHeute();
+    const gestern = window.ekDatumStr(new Date(Date.now() - 86400000));
+    const morgen = window.ekDatumStr(new Date(Date.now() + 86400000));
 
-    const [{ data: plan }, trainerListe] = await Promise.all([
+    const [{ data: plan }, streak] = await Promise.all([
       client.from('ek_trainingsplan').select('id, phase_text').eq('kind_id', kind.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      window.ekShell.ladeTrainerFuerKind(client, kind.id),
+      window.ekShell.ladeStreakUndLevel(client, kind.id),
     ]);
 
-    let heuteTag = null;
+    let tage = [];
     if (plan) {
-      const { data: tag } = await client.from('ek_trainingstag').select('titel, dauer_text, ist_ruhetag').eq('trainingsplan_id', plan.id).eq('datum', heute).maybeSingle();
-      heuteTag = tag || null;
+      const { data } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, ist_ruhetag, ist_kadertraining')
+        .eq('trainingsplan_id', plan.id).in('datum', [gestern, heute, morgen]);
+      tage = data || [];
     }
-    document.getElementById('heuteCard').innerHTML =
-      '<span style="font-size:12px;font-weight:600;opacity:0.85">Heute</span>' +
-      (heuteTag && !heuteTag.ist_ruhetag
-        ? '<span style="font-size:16px;font-weight:600">' + heuteTag.titel + (heuteTag.dauer_text ? ' · ' + heuteTag.dauer_text : '') + '</span>'
-        : '<span style="font-size:16px;font-weight:600">Kein Training geplant</span>');
+    const { data: einheitenImFenster } = await client.from('ek_trainingseinheit').select('datum').eq('kind_id', kind.id).in('datum', [gestern, heute, morgen]);
+    const erledigteDaten = new Set((einheitenImFenster || []).map((e) => e.datum));
 
-    document.getElementById('planSubtitle').textContent = plan && plan.phase_text ? 'Aktuelle Phase: ' + plan.phase_text : 'Noch kein Trainingsplan hinterlegt';
+    const heuteTag = tage.find((t) => t.datum === heute) || null;
+    const heuteErledigt = erledigteDaten.has(heute);
 
+    document.getElementById('trainingCardWrap').innerHTML = renderTrainingCard(heuteTag, heuteErledigt);
+
+    document.getElementById('streakAktuell').textContent = String(streak.streakAktuell);
+    document.getElementById('streakBest').textContent = 'Bester Streak: ' + streak.streakBest + ' Tag' + (streak.streakBest === 1 ? '' : 'e');
+    document.getElementById('levelLabel').textContent = 'Level ' + streak.level;
+    document.getElementById('levelBar').style.width = streak.fortschrittProzent + '%';
+    document.getElementById('levelFortschritt').textContent = streak.amMaxLevel
+      ? 'Höchstes Level erreicht · von ' + streak.maxLevel + ' Leveln insgesamt'
+      : 'Noch ' + streak.restEinheiten + ' Einheit' + (streak.restEinheiten === 1 ? '' : 'en') + ' bis Level ' + (streak.level + 1) + ' ⭐ · von ' + streak.maxLevel + ' Leveln insgesamt';
+
+    const WOCHENTAG_KURZ = { Montag: 'Mo', Dienstag: 'Di', Mittwoch: 'Mi', Donnerstag: 'Do', Freitag: 'Fr', Samstag: 'Sa', Sonntag: 'So' };
+    function tagZeile(datum, istHeute) {
+      const t = tage.find((x) => x.datum === datum);
+      const d = new Date(datum + 'T00:00:00');
+      const kurz = WOCHENTAG_KURZ[d.toLocaleDateString('de-DE', { weekday: 'long' })] || '';
+      const datumText = d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+      const erledigt = erledigteDaten.has(datum);
+      const keinEintrag = !t;
+      const ruhetag = !!t && t.ist_ruhetag;
+      const gedimmt = ruhetag || keinEintrag;
+      const boxStyle = istHeute ? 'border:2px solid #FF6B4A' : (gedimmt ? 'border:1px solid transparent;background:#DEE4EC' : 'border:1px solid rgba(17,74,122,0.2)');
+      const titelFarbe = gedimmt ? '#407397' : '#2F6A54';
+      const titelText = keinEintrag ? 'Kein Eintrag' : (ruhetag ? 'Ruhetag' : t.titel);
+      return '<div style="' + boxStyle + ';border-radius:16px;padding:14px 18px;background:' + (istHeute || !gedimmt ? '#ffffff' : '#DEE4EC') + ';display:flex;align-items:center;gap:16px">' +
+        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;flex-shrink:0">' +
+          '<span style="font-weight:600;font-size:13px;color:' + (istHeute ? '#114A7A' : '#407397') + '">' + kurz + '</span>' +
+          '<span style="font-size:11px;color:#407397">' + datumText + '</span>' +
+        '</div>' +
+        '<div style="flex:1">' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<div style="font-size:14px;font-weight:600;color:' + titelFarbe + '">' + titelText + '</div>' +
+            (istHeute ? '<span style="font-size:10px;font-weight:700;color:#FF6B4A;background:#FDE6DF;padding:2px 8px;border-radius:999px">HEUTE</span>' : '') +
+          '</div>' +
+          '<div style="font-size:12px;color:#407397">' + (gedimmt ? '–' : ((t.dauer_text || '–') + ' · ' + (t.ist_kadertraining ? 'Kadertraining' : 'Eigenständiges Training'))) + '</div>' +
+        '</div>' +
+        (erledigt ? '<span style="width:24px;height:24px;border-radius:999px;background:#2F6A54;color:#ffffff;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><path d="M5 13l4 4L19 7"/></svg></span>' : '') +
+      '</div>';
+    }
+    document.getElementById('dreiTageListe').innerHTML = tagZeile(gestern, false) + tagZeile(heute, true) + tagZeile(morgen, false);
+
+    const trainerListe = await window.ekShell.ladeTrainerFuerKind(client, kind.id);
     const trainerName = trainerListe.length ? trainerListe[0].vorname : null;
     document.getElementById('austauschTitel').textContent = 'Austausch' + (trainerName ? ' mit ' + trainerName : ' mit Trainer*in');
 
@@ -128,6 +195,34 @@
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
   })();
+
+  function renderTrainingCard(heuteTag, heuteErledigt) {
+    if (!heuteTag || heuteTag.ist_ruhetag) {
+      return '<div style="border-radius:22px;background:#DEE4EC;color:#407397;padding:22px">' +
+        '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em">Heute</div>' +
+        '<div style="font-size:17px;font-weight:700;margin-top:6px;color:#114A7A">Kein Training geplant</div>' +
+      '</div>';
+    }
+    if (heuteErledigt) {
+      return '<div style="border-radius:22px;background:#DCEEE5;color:#2F6A54;padding:22px">' +
+        '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;opacity:0.85">Heutiges Training</div>' +
+        '<div style="font-size:19px;font-weight:700;margin-top:6px">' + heuteTag.titel + '</div>' +
+        '<div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M5 13l4 4L19 7"/></svg>' +
+          'Heute schon erledigt' +
+        '</div>' +
+      '</div>';
+    }
+    return '<a href="training-durchfuehren.html?tag=' + heuteTag.id + '" style="text-decoration:none;display:block;border-radius:22px;background:#FF6B4A;color:#ffffff;padding:22px;box-shadow:0 10px 24px rgba(255,107,74,0.28)">' +
+      '<div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;opacity:0.85">Heutiges Training</div>' +
+      '<div style="font-size:19px;font-weight:700;margin-top:6px">' + heuteTag.titel + '</div>' +
+      '<div style="font-size:13px;margin-top:2px;opacity:0.9">' + (heuteTag.dauer_text ? heuteTag.dauer_text + ' · ' : '') + (heuteTag.ist_kadertraining ? 'Kadertraining' : 'Eigenständiges Training') + '</div>' +
+      '<div style="margin-top:16px;display:inline-flex;align-items:center;gap:8px;background:#ffffff;color:#FF6B4A;font-weight:700;font-size:14px;padding:11px 18px;border-radius:999px">' +
+        'Training starten' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
+      '</div>' +
+    '</a>';
+  }
 })();
 </script>
 </body>

@@ -1255,6 +1255,65 @@ create policy "ek_ankuendigung_reaktion_delete"
 
 
 -- ============================================================================
+-- 17) Trainingseinheiten — vom Kind selbst abgeschlossene Trainings mit
+--     Pflicht-Feedback (Trainingstagebuch.dc.html / Statistik.dc.html /
+--     TrainingFertig.dc.html aus dem Mockup "Athlet*in führt Training durch").
+--     Bewusst ohne update/delete-Policy: einmal gespeichert, unveränderlich
+--     (kein Bearbeiten-UI im Mockup vorgesehen).
+-- ============================================================================
+
+create table if not exists public.ek_trainingseinheit (
+  id                  uuid primary key default gen_random_uuid(),
+  kind_id             uuid not null references public.ek_kind(id) on delete cascade,
+  trainingstag_id     uuid references public.ek_trainingstag(id) on delete set null,
+  datum               date not null default current_date,
+  titel               text not null,
+  dauer_sekunden      integer,
+  intensitaet         smallint not null,
+  zufriedenheit_emoji text not null,
+  notiz               text,
+  created_at          timestamptz not null default now(),
+
+  constraint ek_trainingseinheit_titel_len check (char_length(trim(titel)) between 1 and 200),
+  constraint ek_trainingseinheit_intensitaet_range check (intensitaet between 1 and 5),
+  constraint ek_trainingseinheit_emoji_erlaubt check (zufriedenheit_emoji in ('😞', '😕', '🙂', '😄', '🤩')),
+  constraint ek_trainingseinheit_dauer_positiv check (dauer_sekunden is null or dauer_sekunden >= 0)
+);
+
+comment on table public.ek_trainingseinheit is 'Trainingstagebuch: ein vom Kind selbst als abgeschlossen markiertes Training. intensitaet = 1-5 Sterne ("wie intensiv"), zufriedenheit_emoji = eines von 5 festen Emojis ("wie zufrieden"), beide Pflicht; notiz optional. Für Eltern & Trainer*in sichtbar (Statistik/Trainingstagebuch), nur vom Kind selbst anlegbar, danach unveränderlich.';
+
+create index if not exists ek_trainingseinheit_kind_idx on public.ek_trainingseinheit (kind_id, datum desc);
+
+alter table public.ek_trainingseinheit enable row level security;
+
+drop policy if exists "ek_trainingseinheit_select" on public.ek_trainingseinheit;
+create policy "ek_trainingseinheit_select"
+  on public.ek_trainingseinheit for select
+  to authenticated
+  using (
+    public.ek_is_eltern_von(kind_id)
+    or public.ek_is_kind_selbst(kind_id)
+    or public.ek_is_trainer_von(kind_id)
+  );
+
+drop policy if exists "ek_trainingseinheit_insert" on public.ek_trainingseinheit;
+create policy "ek_trainingseinheit_insert"
+  on public.ek_trainingseinheit for insert
+  to authenticated
+  with check (
+    public.ek_is_kind_selbst(kind_id)
+    and (
+      trainingstag_id is null
+      or exists (
+        select 1 from public.ek_trainingstag t
+        join public.ek_trainingsplan p on p.id = t.trainingsplan_id
+        where t.id = ek_trainingseinheit.trainingstag_id and p.kind_id = ek_trainingseinheit.kind_id
+      )
+    )
+  );
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1266,11 +1325,11 @@ create policy "ek_ankuendigung_reaktion_delete"
 --
 -- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
 -- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
---   select column_name from information_schema.columns
---   where table_name = 'ek_termin' and column_name = 'enddatum';
--- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 15 (mehrtägige
--- Trainingslager/-camps, Termin absagen/löschen) aktiv. Kommt nichts
--- zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt) neu aus
--- GitHub kopieren und im SQL Editor ausführen — der Editor cacht sonst
+--   select table_name from information_schema.tables
+--   where table_name = 'ek_trainingseinheit';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 17 (Trainingstagebuch
+-- mit Pflicht-Feedback, "Athlet*in führt Training durch") aktiv. Kommt
+-- nichts zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt) neu
+-- aus GitHub kopieren und im SQL Editor ausführen — der Editor cacht sonst
 -- leicht eine ältere Version in einem offenen Tab.
 -- ============================================================================
