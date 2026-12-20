@@ -232,6 +232,18 @@
     let expandedTagId = tage.find((t) => t.datum === heute) ? tage.find((t) => t.datum === heute).id : null;
     let selectedMonatDatum = heute;
     let monatBezugsdatum = new Date();
+    const heuteJahrMonat = heute.slice(0, 7);
+    if (tage.length && !tage.some((t) => t.datum.slice(0, 7) === heuteJahrMonat)) {
+      // Kein Trainingstag im aktuellen Monat: Kalender direkt auf den
+      // zeitlich nächstgelegenen Trainingstag springen, statt leer zu
+      // starten (der Plan kann z.B. erst in einem Folgemonat beginnen).
+      const naechster = tage.slice().sort((a, b) =>
+        Math.abs(new Date(a.datum + 'T00:00:00') - new Date(heute + 'T00:00:00')) -
+        Math.abs(new Date(b.datum + 'T00:00:00') - new Date(heute + 'T00:00:00'))
+      )[0];
+      monatBezugsdatum = new Date(naechster.datum + 'T00:00:00');
+      selectedMonatDatum = naechster.datum;
+    }
 
     function setAnsicht(a) {
       ansicht = a;
@@ -343,7 +355,11 @@
 
       document.getElementById('kMonatView').innerHTML =
         '<div style="display:flex;flex-direction:column;gap:10px">' +
-          '<div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monatLabel + '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+            '<button type="button" class="btn-ghost" id="kMonatVor" style="padding:6px 14px">←</button>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monatLabel + '</div>' +
+            '<button type="button" class="btn-ghost" id="kMonatNaech" style="padding:6px 14px">→</button>' +
+          '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:10.5px;font-weight:600;color:#407397;text-align:center">' +
             WOCHENTAG_KURZ.map((w) => '<div>' + w + '</div>').join('') +
           '</div>' +
@@ -354,6 +370,14 @@
           '</div>' +
           detailHtml +
         '</div>';
+      document.getElementById('kMonatVor').addEventListener('click', () => {
+        monatBezugsdatum = new Date(jahr, monat - 1, 1);
+        renderMonat();
+      });
+      document.getElementById('kMonatNaech').addEventListener('click', () => {
+        monatBezugsdatum = new Date(jahr, monat + 1, 1);
+        renderMonat();
+      });
       document.querySelectorAll('[data-mdatum]').forEach((btn) => btn.addEventListener('click', () => {
         selectedMonatDatum = btn.dataset.mdatum;
         renderMonat();
