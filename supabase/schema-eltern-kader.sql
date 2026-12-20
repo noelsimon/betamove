@@ -1216,6 +1216,45 @@ comment on column public.ek_termin_trainer_rsvp.tag_datum is 'Der konkrete Tag, 
 
 
 -- ============================================================================
+-- 16) Reaktionen (Daumen/Herz/Frage) auf Ankündigungen — Eltern & Trainer*innen
+-- ============================================================================
+
+create table if not exists public.ek_ankuendigung_reaktion (
+  id              uuid primary key default gen_random_uuid(),
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  user_id         uuid not null references auth.users(id) on delete cascade,
+  reaktion        text not null check (reaktion in ('daumen', 'herz', 'frage')),
+  created_at      timestamptz not null default now(),
+
+  constraint ek_ankuendigung_reaktion_unique unique (ankuendigung_id, user_id, reaktion)
+);
+
+comment on table public.ek_ankuendigung_reaktion is 'Reaktionen (Daumen hoch/Herz/Fragezeichen) von Eltern und Trainer*innen auf eine Ankündigung — je Nutzer*in pro Reaktionsart an/aus.';
+
+create index if not exists ek_ankuendigung_reaktion_ank_idx on public.ek_ankuendigung_reaktion (ankuendigung_id);
+
+alter table public.ek_ankuendigung_reaktion enable row level security;
+
+drop policy if exists "ek_ankuendigung_reaktion_select" on public.ek_ankuendigung_reaktion;
+create policy "ek_ankuendigung_reaktion_select"
+  on public.ek_ankuendigung_reaktion for select
+  to authenticated
+  using (true);
+
+drop policy if exists "ek_ankuendigung_reaktion_insert" on public.ek_ankuendigung_reaktion;
+create policy "ek_ankuendigung_reaktion_insert"
+  on public.ek_ankuendigung_reaktion for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "ek_ankuendigung_reaktion_delete" on public.ek_ankuendigung_reaktion;
+create policy "ek_ankuendigung_reaktion_delete"
+  on public.ek_ankuendigung_reaktion for delete
+  to authenticated
+  using (user_id = auth.uid());
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).

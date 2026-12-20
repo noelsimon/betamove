@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
   .sendbtn { border: none; background: #114A7A; color: #fff; font-weight: 600; font-size: 14px; padding: 10px 18px; border-radius: 12px; cursor: pointer; flex-shrink: 0; font: inherit; }
+  .reaktion-btn { display: inline-flex; align-items: center; gap: 6px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 15px; }
 </style>
 </head>
 <body class="ek-body">
@@ -85,6 +86,20 @@
       return data || [];
     }
 
+    const REAKTIONEN = [
+      { typ: 'daumen', emoji: '👍', titel: 'Daumen hoch' },
+      { typ: 'herz', emoji: '❤️', titel: 'Herz' },
+      { typ: 'frage', emoji: '❓', titel: 'Frage' },
+    ];
+    const meineId = ctx.session.user.id;
+
+    function reaktionBtnHtml(ankId, typ, emoji, titel, aktiv, anzahl) {
+      return '<button class="reaktion-btn" data-reaktion-btn data-ank-id="' + ankId + '" data-reaktion-typ="' + typ + '" title="' + titel + '" style="' +
+        (aktiv ? 'background:#DEE4EC;border-color:#114A7A' : '') + '">' +
+        '<span>' + emoji + '</span>' + (anzahl ? '<span style="font-size:12px;font-weight:600;color:#407397">' + anzahl + '</span>' : '') +
+      '</button>';
+    }
+
     async function renderAnk() {
       const { data: ankuendigungen, error: ankFehler } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
       const view = document.getElementById('ankView');
@@ -97,8 +112,22 @@
         view.innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Ankündigungen.</p>';
         return;
       }
+      const ankIds = ankuendigungen.map((a) => a.id);
+      const { data: reaktionen } = await client.from('ek_ankuendigung_reaktion').select('ankuendigung_id, user_id, reaktion').in('ankuendigung_id', ankIds);
+      const reaktionenByAnk = {};
+      (reaktionen || []).forEach((r) => {
+        const proAnk = reaktionenByAnk[r.ankuendigung_id] = reaktionenByAnk[r.ankuendigung_id] || {};
+        (proAnk[r.reaktion] = proAnk[r.reaktion] || []).push(r.user_id);
+      });
       const cardsHtml = await Promise.all(ankuendigungen.map(async (a) => {
         const kommentare = await ladeKommentare(a.id);
+        const reaktionenDesPosts = reaktionenByAnk[a.id] || {};
+        const reaktionenHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          REAKTIONEN.map((r) => {
+            const nutzerIds = reaktionenDesPosts[r.typ] || [];
+            return reaktionBtnHtml(a.id, r.typ, r.emoji, r.titel, nutzerIds.includes(meineId), nutzerIds.length);
+          }).join('') +
+        '</div>';
         const kommentareHtml = kommentare.map((k) => '<div style="font-size:13px"><strong>' + (k.ek_familie ? k.ek_familie.name : 'Familie') + ':</strong> ' + k.text + '</div>').join('');
         const verknuepfteTermine = (a.ek_ankuendigung_termin || []).map((v) => v.ek_termin).filter(Boolean);
         const verknuepfteDokumente = (a.ek_ankuendigung_dokument || []).map((v) => v.ek_dokument).filter(Boolean);
@@ -124,6 +153,7 @@
           '<div style="font-weight:600;font-size:16px">' + a.titel + '</div>' +
           '<div style="font-size:14px;line-height:1.5">' + a.text + '</div>' +
           verknuepftHtml +
+          reaktionenHtml +
           '<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(17,74,122,0.20);padding-top:12px">' +
             kommentareHtml +
             (role === 'eltern'
@@ -149,6 +179,17 @@
         } else if (neuesFenster) {
           neuesFenster.close();
         }
+      }));
+      view.querySelectorAll('[data-reaktion-btn]').forEach((btn) => btn.addEventListener('click', async () => {
+        const ankId = btn.dataset.ankId;
+        const typ = btn.dataset.reaktionTyp;
+        const nutzerIds = ((reaktionenByAnk[ankId] || {})[typ]) || [];
+        if (nutzerIds.includes(meineId)) {
+          await client.from('ek_ankuendigung_reaktion').delete().eq('ankuendigung_id', ankId).eq('user_id', meineId).eq('reaktion', typ);
+        } else {
+          await client.from('ek_ankuendigung_reaktion').insert({ ankuendigung_id: ankId, user_id: meineId, reaktion: typ });
+        }
+        renderAnk();
       }));
       if (role === 'eltern') {
         view.querySelectorAll('[data-ank]').forEach((card) => {
