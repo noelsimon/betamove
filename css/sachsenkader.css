@@ -98,9 +98,11 @@ body.ek-body {
    als .ek-bottom-tabs oben, das nur unterhalb von 760px einblendet, weil es
    dort die breite Eltern-Sidebar ersetzt. Eigene Scroll-Zone (.ek-kind-content)
    statt Seiten-Scroll für einen feststehenden Header. Hintergrund grau wie im
-   Mockup (nicht weiß) — die einzelnen Karten setzen ihr eigenes weißes
-   background selbst, damit sie sich davon abheben. */
-.ek-kind-app { max-width: 440px; margin: 0 auto; height: 100vh; box-sizing: border-box; background: #DEE4EC; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+   Mockup (#EEF3F2, nicht weiß) — bewusst NICHT dasselbe Grau wie die
+   "gedimmten" Karten (#DEE4EC, z.B. "Kein Training"/"Kein Eintrag"), sonst
+   verschwinden diese Karten optisch im Hintergrund. Im Mockup selbst werden
+   deshalb zwei unterschiedliche Grautöne verwendet. */
+.ek-kind-app { max-width: 440px; margin: 0 auto; height: 100vh; box-sizing: border-box; background: #EEF3F2; display: flex; flex-direction: column; position: relative; overflow: hidden; }
 .ek-kind-content { flex: 1; overflow-y: auto; box-sizing: border-box; }
 /* position:fixed (nicht absolute) + eigene Zentrierung statt Abhängigkeit von
    .ek-kind-app: bleibt dadurch auch bei mobilen Adressleisten-Ein-/Ausblenden
