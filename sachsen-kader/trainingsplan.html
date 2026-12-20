@@ -9,7 +9,9 @@
 <link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
-  .daycard { border: 1px solid var(--ek-divider); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: pointer; background: #ffffff; }
+  .daycard { border: 1px solid var(--ek-divider); border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; cursor: pointer; background: #ffffff; width: 100%; box-sizing: border-box; }
+  .daycard-chevron { transition: transform 0.15s ease; flex-shrink: 0; }
+  .daycard.ek-expanded .daycard-chevron { transform: rotate(90deg); }
   .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; padding: 8px 0; font-size: 11px; font-weight: 600; }
   .tab svg { width: 22px; height: 22px; }
 </style>
@@ -39,7 +41,7 @@
         </div>
 
         <p style="margin:0;font-size:13px;color:#407397">Auf einen Tag klicken, um Fokus und Trainerhinweise zu sehen.</p>
-        <div id="dayGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:start"></div>
+        <div id="dayGrid" style="display:flex;flex-direction:column;gap:10px"></div>
 
         <div class="card" style="background:#DCEEF0;color:#1F6E7A;border:none;box-shadow:none;display:flex;align-items:center;gap:12px">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex-shrink:0"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg>
@@ -141,14 +143,21 @@
         const titelColor = t.ist_ruhetag ? '#407397' : '#2F6A54';
         const tagtypLabel = t.ist_ruhetag ? '' : (t.ist_kadertraining ? 'Kadertraining' : 'Eigenständiges Training');
         const uebungenDesTags = uebungenMap[t.id] || [];
-        return '<div class="daycard" style="' + boxStyle + '" data-tag="' + t.id + '">' +
-          '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-            '<span style="font-weight:600;font-size:13px">' + t.wochentag + '</span>' +
-            '<span style="font-size:11px;color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</span>' +
+        return '<div class="daycard' + (expanded ? ' ek-expanded' : '') + '" style="' + boxStyle + '" data-tag="' + t.id + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px">' +
+            '<div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1">' +
+              '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:56px;flex-shrink:0">' +
+                '<span style="font-weight:600;font-size:13px">' + t.wochentag.slice(0, 2) + '</span>' +
+                '<span style="font-size:11px;color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</span>' +
+              '</div>' +
+              '<div style="min-width:0">' +
+                '<div style="font-size:14px;font-weight:600;color:' + titelColor + '">' + t.titel + '</div>' +
+                '<div style="font-size:12px;color:#407397">' + (t.dauer_text || '–') + (tagtypLabel ? ' · ' + tagtypLabel : '') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<svg class="daycard-chevron" viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M9 18l6-6-6-6"/></svg>' +
           '</div>' +
-          '<div style="font-size:14px;font-weight:600;color:' + titelColor + '">' + t.titel + '</div>' +
-          '<div style="font-size:12px;color:#407397">' + (t.dauer_text || '–') + (tagtypLabel ? ' · ' + tagtypLabel : '') + '</div>' +
-          (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);margin-top:4px;padding-top:8px;display:flex;flex-direction:column;gap:8px">' +
+          (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
             '<div style="font-size:12px"><strong>Fokus:</strong> ' + (t.fokus || '–') + '</div>' +
             '<div style="font-size:12px;color:#407397">' + (t.hinweis || '') + '</div>' +
             (uebungenDesTags.length ? '<div style="display:flex;flex-direction:column;gap:6px">' + uebungenDesTags.map((u) =>
