@@ -178,6 +178,50 @@ create trigger trg_notify_teilnahme_bestaetigt
   execute function public.trg_fn_notify_teilnahme_bestaetigt();
 
 -- ============================================================================
+-- 4) Trigger für ek_psg_meldung -> notify-psg-meldung
+-- ============================================================================
+-- Meldung von Kindern an die PSG-Beauftragte (Sachsen-Grundlagenkader,
+-- schema-eltern-kader.sql Abschnitt 20). Wie bei den anderen Triggern: ein
+-- Fehler beim Mailversand darf die Meldung selbst niemals blockieren.
+
+create or replace function public.trg_fn_notify_psg_meldung()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_secret text;
+begin
+  select decrypted_secret into v_secret
+    from vault.decrypted_secrets where name = 'webhook_secret' limit 1;
+  begin
+    perform net.http_post(
+      url := 'https://nzmszupobienfwjaqcmw.supabase.co/functions/v1/notify-psg-meldung',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer sb_publishable_X6iX2mVHFCD6wczKEAPnpA_gaWXFZuA',
+        'X-Webhook-Secret', coalesce(v_secret, '')
+      ),
+      body := jsonb_build_object(
+        'type', 'INSERT',
+        'table', 'ek_psg_meldung',
+        'record', to_jsonb(NEW)
+      )
+    );
+  exception when others then
+    raise warning 'trg_fn_notify_psg_meldung: net.http_post fehlgeschlagen: %', sqlerrm;
+  end;
+  return NEW;
+end;
+$$;
+
+drop trigger if exists trg_notify_psg_meldung on public.ek_psg_meldung;
+create trigger trg_notify_psg_meldung
+  after insert on public.ek_psg_meldung
+  for each row execute function public.trg_fn_notify_psg_meldung();
+
+-- ============================================================================
 -- Hinweis zum Bearer-Token oben: das ist der öffentliche "publishable"/anon
 -- Key (kein Geheimnis, siehe supabase/schema.sql) — er wird hier nur benutzt,
 -- damit Supabase den Aufruf überhaupt als authentifizierte Anfrage annimmt

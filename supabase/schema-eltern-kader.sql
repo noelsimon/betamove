@@ -1394,6 +1394,51 @@ comment on column public.ek_offene_registrierung.vermuteter_kind_id is 'Optional
 
 
 -- ============================================================================
+-- 20) Meldung an die PSG-Beauftragte (Prävention sexualisierte Gewalt)
+-- ============================================================================
+-- Kinder können über einen eigenen Menüpunkt eine Meldung abgeben (z.B. bei
+-- einem Übergriff/einer Grenzüberschreitung), wahlweise mit Namen oder
+-- komplett anonym. Bewusst als eigener, von allem anderen isolierter
+-- Meldeweg gebaut, NICHT wie der sonstige Austausch zwischen Kind/Eltern/
+-- Trainer*in:
+--   - Keine select/update/delete-Policy für irgendeine Rolle (auch nicht
+--     Regionaltrainer*in!) — damit kann niemand in der App Meldungen lesen,
+--     auch nicht, wenn die gemeldete Person zufällig selbst Trainer*in oder
+--     Regionaltrainer*in ist. Lesbar sind Zeilen nur direkt im Supabase-
+--     Dashboard (umgeht RLS) und per E-Mail an die PSG-Beauftragte (siehe
+--     Edge Function notify-psg-meldung + Trigger in manual-triggers.sql).
+--   - Bei anonym = true wird kind_id NICHT gesetzt (Check-Constraint
+--     erzwingt das) — die Meldung ist dann auch technisch nicht auf ein
+--     bestimmtes Kind zurückführbar, nicht nur "in der UI versteckt".
+create table if not exists public.ek_psg_meldung (
+  id              uuid primary key default gen_random_uuid(),
+  anonym          boolean not null,
+  kind_id         uuid references public.ek_kind(id) on delete set null,
+  text            text not null,
+  vorfall_datum   date,
+  created_at      timestamptz not null default now(),
+
+  constraint ek_psg_meldung_text_len check (char_length(trim(text)) between 1 and 5000),
+  constraint ek_psg_meldung_anonym_konsistenz check (
+    (anonym = true and kind_id is null) or (anonym = false and kind_id is not null)
+  )
+);
+
+comment on table public.ek_psg_meldung is 'Meldungen von Kindern an die PSG-Beauftragte bei Grenzüberschreitungen/Übergriffen. Absichtlich für NIEMANDEN in der App einsehbar (keine select-Policy) — nur per E-Mail an die PSG-Beauftragte und für den Betreiber direkt im Supabase-Dashboard. Bei anonymer Meldung bleibt kind_id leer.';
+
+alter table public.ek_psg_meldung enable row level security;
+
+drop policy if exists "ek_psg_meldung_insert" on public.ek_psg_meldung;
+create policy "ek_psg_meldung_insert"
+  on public.ek_psg_meldung for insert
+  to authenticated
+  with check (
+    (anonym = true and kind_id is null)
+    or (anonym = false and kind_id is not null and public.ek_is_kind_selbst(kind_id))
+  );
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1405,11 +1450,21 @@ comment on column public.ek_offene_registrierung.vermuteter_kind_id is 'Optional
 --
 -- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
 -- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
---   select column_name from information_schema.columns
---   where table_name = 'ek_offene_registrierung' and column_name = 'vermuteter_kind_id';
--- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 19 (RLS-Sicherheits-
--- review: kein Direkt-Claim mehr auf ek_kind, immer Regio-Bestätigung) aktiv.
--- Kommt nichts zurück, bitte die GESAMTE Datei (nicht nur einen Ausschnitt)
--- neu aus GitHub kopieren und im SQL Editor ausführen — der Editor cacht
--- sonst leicht eine ältere Version in einem offenen Tab.
+--   select table_name from information_schema.tables where table_name = 'ek_psg_meldung';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 20 (Meldung an die
+-- PSG-Beauftragte) aktiv. Kommt nichts zurück, bitte die GESAMTE Datei
+-- (nicht nur einen Ausschnitt) neu aus GitHub kopieren und im SQL Editor
+-- ausführen — der Editor cacht sonst leicht eine ältere Version in einem
+-- offenen Tab.
+--
+-- Für Abschnitt 20 zusätzlich nötig (einmalig, nicht Teil dieser SQL-Datei):
+--   1. Edge Function supabase/functions/notify-psg-meldung deployen
+--      (supabase functions deploy notify-psg-meldung).
+--   2. Secret setzen, sobald die echte Adresse feststeht:
+--      supabase secrets set PSG_BEAUFTRAGTE_EMAIL=<echte-adresse>
+--      (Bis dahin werden Meldungen weiterhin gespeichert, nur der
+--      E-Mail-Versand bleibt aus — siehe Logs der Function.)
+--   3. Trigger aus supabase/manual-triggers.sql (Abschnitt "ek_psg_meldung
+--      -> notify-psg-meldung") einmalig im SQL Editor ausführen, damit ein
+--      INSERT die Function tatsächlich aufruft.
 -- ============================================================================

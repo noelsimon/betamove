@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Melden — Sachsen-Kader Athlet*innen-Zugang</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  body.ek-body { background: #EEF3F2; }
+  textarea.input { resize: vertical; min-height: 110px; font-family: "Poppins", system-ui, sans-serif; }
+  .meldenWahl { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 14px 10px; border-radius: 14px; border: 2px solid rgba(17,74,122,0.15); background: #ffffff; cursor: pointer; }
+  .meldenWahl.active { border-color: #A85D49; background: #FDEEEA; }
+  .meldenWahl input { position: absolute; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body class="ek-body">
+<div class="ek-kind-app">
+
+  <div style="padding:20px 20px 0;display:flex;align-items:center;gap:12px;flex-shrink:0">
+    <a href="kind-start.html" aria-label="Zurück" style="width:34px;height:34px;border-radius:999px;background:#ffffff;border:1px solid rgba(17,74,122,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#114A7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div style="flex:1">
+      <h1 style="margin:0;font-size:19px;color:#114A7A">Melden</h1>
+    </div>
+  </div>
+
+  <div id="loading" style="padding:14px 20px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="ek-kind-content" id="content" hidden style="padding:14px 20px 98px;display:flex;flex-direction:column;gap:14px">
+
+    <div style="background:#ffffff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:14px;font-weight:700;color:#114A7A">Hat dir jemand zu nahe getreten oder dich verletzt?</div>
+      <div style="font-size:13px;color:#407397;line-height:1.5">
+        Hier kannst du das der PSG-Beauftragten melden — das ist eine Person, die sich speziell um sowas kümmert.
+        Deine Meldung sehen weder dein Trainer*in noch deine Eltern noch sonst jemand aus dem Kader. Nur die
+        PSG-Beauftragte bekommt eine E-Mail dazu.
+      </div>
+    </div>
+
+    <div style="background:#FDEEEA;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:12.5px;font-weight:700;color:#A85D49">Brauchst du sofort Hilfe?</div>
+      <div style="font-size:12.5px;color:#A85D49;line-height:1.5">
+        Bei akuter Gefahr wähle <strong>110</strong> (Polizei-Notruf).<br>
+        Du kannst auch kostenlos und anonym beim <strong>Hilfetelefon Sexueller Missbrauch</strong> anrufen: <strong>0800 22 55 530</strong>.
+      </div>
+    </div>
+
+    <form id="meldenForm" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field">
+        <label>Wie möchtest du melden?</label>
+        <div style="display:flex;gap:8px">
+          <label class="meldenWahl" id="wahlAnonymLabel">
+            <input type="radio" name="wahl" value="anonym" id="wahlAnonym">
+            <span style="font-size:20px">🙈</span>
+            <span style="font-size:13px;font-weight:700;color:#114A7A">Anonym</span>
+            <span style="font-size:11px;color:#407397">Ohne deinen Namen</span>
+          </label>
+          <label class="meldenWahl" id="wahlNamenLabel">
+            <input type="radio" name="wahl" value="namen" id="wahlNamen">
+            <span style="font-size:20px">🙂</span>
+            <span style="font-size:13px;font-weight:700;color:#114A7A">Mit Namen</span>
+            <span style="font-size:11px;color:#407397">Du bist erkennbar</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="mDatum">Wann ist das passiert? (optional)</label>
+        <input class="input" type="date" id="mDatum">
+      </div>
+
+      <div class="field">
+        <label for="mText">Was ist passiert?</label>
+        <textarea class="input" id="mText" placeholder="Beschreibe hier, was passiert ist …" required></textarea>
+      </div>
+
+      <p class="ek-error" id="mError" hidden></p>
+      <button class="btn" type="submit" id="mSubmit" style="background:#A85D49" disabled>Melden</button>
+    </form>
+
+    <div id="mErfolg" hidden style="background:#DCEEF0;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;text-align:center">
+      <span style="font-size:28px">✓</span>
+      <div style="font-size:15px;font-weight:700;color:#1F6E7A">Deine Meldung ist angekommen</div>
+      <div style="font-size:13px;color:#1F6E7A">Die PSG-Beauftragte wurde informiert. Danke, dass du das gemeldet hast.</div>
+      <a href="kind-start.html" class="btn-ghost" style="margin-top:6px">Zurück zum Start</a>
+    </div>
+
+  </div>
+  <div id="ekKindTabs"></div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  (async function () {
+    const ctx = await window.ekShell.requireKind('athlet-login.html');
+    if (!ctx) return;
+    const { client, kind } = ctx;
+    window.ekShell.renderKindTabBar('');
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+
+    const wahlAnonym = document.getElementById('wahlAnonym');
+    const wahlNamen = document.getElementById('wahlNamen');
+    const wahlAnonymLabel = document.getElementById('wahlAnonymLabel');
+    const wahlNamenLabel = document.getElementById('wahlNamenLabel');
+    const submitBtn = document.getElementById('mSubmit');
+
+    function wahlAktualisieren() {
+      wahlAnonymLabel.classList.toggle('active', wahlAnonym.checked);
+      wahlNamenLabel.classList.toggle('active', wahlNamen.checked);
+      submitBtn.disabled = !(wahlAnonym.checked || wahlNamen.checked);
+    }
+    wahlAnonym.addEventListener('change', wahlAktualisieren);
+    wahlNamen.addEventListener('change', wahlAktualisieren);
+
+    document.getElementById('meldenForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('mError');
+      errorEl.hidden = true;
+
+      const anonym = wahlAnonym.checked;
+      const text = document.getElementById('mText').value.trim();
+      const datum = document.getElementById('mDatum').value || null;
+
+      if (!anonym && !wahlNamen.checked) { errorEl.textContent = 'Bitte wähle, ob du anonym oder mit Namen melden möchtest.'; errorEl.hidden = false; return; }
+      if (!text) { errorEl.textContent = 'Bitte beschreibe kurz, was passiert ist.'; errorEl.hidden = false; return; }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Wird gesendet …';
+
+      const zeile = {
+        anonym,
+        kind_id: anonym ? null : kind.id,
+        text,
+        vorfall_datum: datum,
+      };
+      const { error } = await client.from('ek_psg_meldung').insert(zeile);
+
+      if (error) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Melden';
+        errorEl.textContent = 'Das hat leider nicht geklappt. Bitte versuch es nochmal.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      document.getElementById('meldenForm').hidden = true;
+      document.getElementById('mErfolg').hidden = false;
+    });
+  })();
+})();
+</script>
+</body>
+</html>
