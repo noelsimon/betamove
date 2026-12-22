@@ -18,8 +18,8 @@
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
   .chip-x { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; font-weight: 700; }
   body.ek-body { overflow-x: hidden; }
-  .events-scroll { display: flex; gap: 12px; overflow-x: auto; max-width: 100%; min-width: 0; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
-  .event-card { flex: 0 0 230px; scroll-snap-align: start; border: 1px solid rgba(17,74,122,0.14); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #ffffff; }
+  .events-scroll { display: flex; flex-direction: column; gap: 10px; }
+  .event-card { border: 1px solid rgba(17,74,122,0.14); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #ffffff; }
   .event-daybadge { width: 40px; height: 40px; border-radius: 10px; background: #E6E1F2; color: #5B4B8A; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; line-height: 1.1; flex-shrink: 0; }
   .event-daybadge span { font-size: 10px; font-weight: 600; text-transform: uppercase; }
   .rsvp-icon-btn { width: 32px; height: 32px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
@@ -252,7 +252,7 @@
       document.getElementById('statRsvp').textContent = zugesagt + ' Zusagen · ' + abgesagt + ' Absagen · ' + offen + ' offen';
     })();
 
-    // --- Nächste Termine (swipeable, mit direkter Zu-/Absage) ---
+    // --- Nächste Termine (untereinander, mit direkter Zu-/Absage) ---
     (async () => {
       const BESTAETIGUNG_RELEVANTE_TYPEN = ['training', 'trainingslager', 'trainingscamp'];
       function rsvpIconBtn(terminId, status, wert) {
@@ -298,7 +298,7 @@
             '<div style="display:flex;align-items:center;gap:10px">' +
               '<div class="event-daybadge">' + d.getDate() + '<span>' + d.toLocaleDateString('de-DE', { month: 'short' }) + '</span></div>' +
               '<div style="flex:1;min-width:0">' +
-                '<div style="font-weight:700;font-size:14px;color:#114A7A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + t.titel + '</div>' +
+                '<div style="font-weight:700;font-size:14px;color:#114A7A">' + t.titel + '</div>' +
                 '<div style="font-size:12px;color:#407397">' + dateText + '</div>' +
               '</div>' +
             '</div>' +

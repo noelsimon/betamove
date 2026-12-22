@@ -62,18 +62,11 @@
       window.ekShell.renderTrainerSharedShell({ activeKey: 'dokumente', trainer: ctx.trainer, client, loginHref: 'login.html', titel: 'Dokumente' });
     }
 
-    const { count: familienAnzahl } = await client.from('ek_familie').select('id', { count: 'exact', head: true });
     const { data: alleDocs } = await client.from('ek_dokument').select('id, titel, kategorie, dateipfad, dateityp, dateigroesse_kb, created_at, ek_trainer(vorname, nachname)').order('created_at', { ascending: false });
     const { data: gelesenRows } = role === 'eltern'
       ? await client.from('ek_dokument_gelesen').select('dokument_id').eq('familie_id', ctx.familie.id)
       : { data: [] };
     const gelesenSet = new Set((gelesenRows || []).map((r) => r.dokument_id));
-
-    const docGelesenCounts = {};
-    for (const d of (alleDocs || [])) {
-      const { count } = await client.from('ek_dokument_gelesen').select('familie_id', { count: 'exact', head: true }).eq('dokument_id', d.id);
-      docGelesenCounts[d.id] = count || 0;
-    }
 
     let filter = 'alle';
 
@@ -91,12 +84,10 @@
       const neuSchwelle = Date.now() - 7 * 86400000;
       list.innerHTML = docs.map((d) => {
         const isNeu = new Date(d.created_at).getTime() > neuSchwelle;
-        const gelesenAnzahl = docGelesenCounts[d.id] || 0;
         // Übersichtlich: nur Titel + Uploaddatum, keine Datei-Metadaten mehr
         // in der Zeile — die ganze Zeile ist antippbar und öffnet das Dokument,
         // statt eines separaten "Öffnen"-Buttons.
-        const subInfo = 'Hochgeladen am ' + new Date(d.created_at).toLocaleDateString('de-DE') +
-          (role === 'trainer' ? ' · Gelesen von ' + gelesenAnzahl + '/' + (familienAnzahl || 0) + ' Eltern' : '');
+        const subInfo = 'Hochgeladen am ' + new Date(d.created_at).toLocaleDateString('de-DE');
         return '<div class="doc-row" data-oeffnen="' + d.id + '" data-pfad="' + d.dateipfad + '">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="#9C6B1F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:28px;height:28px;flex-shrink:0"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>' +
           '<div style="flex:1;min-width:0">' +
@@ -122,8 +113,6 @@
         if (role === 'eltern' && !gelesenSet.has(btn.dataset.oeffnen)) {
           await client.from('ek_dokument_gelesen').upsert({ dokument_id: btn.dataset.oeffnen, familie_id: ctx.familie.id });
           gelesenSet.add(btn.dataset.oeffnen);
-          docGelesenCounts[btn.dataset.oeffnen] = (docGelesenCounts[btn.dataset.oeffnen] || 0) + 1;
-          renderDocs();
         }
       }));
     }
