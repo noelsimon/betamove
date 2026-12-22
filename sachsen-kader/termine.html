@@ -213,15 +213,20 @@
           const tageRows = tage.map((tagDatum) => {
             const status = trainerRsvpByTerminTag[t.id + ':' + tagDatum];
             const tagLabel = new Date(tagDatum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-            return '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#407397;width:40px">' + tagLabel + '</span>' +
-              rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':zugesagt', status, 'zugesagt') +
-              rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':abgesagt', status, 'abgesagt') + '</div>';
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12.5px;color:#407397">' + tagLabel + '</span>' +
+              '<span style="display:flex;gap:6px">' +
+                rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':zugesagt', status, 'zugesagt') +
+                rsvpIconBtn('data-trainer-rsvp', t.id + ':' + tagDatum + ':abgesagt', status, 'abgesagt') +
+              '</span></div>';
           }).join('');
-          rsvpHtml = '<div style="display:flex;flex-direction:column;gap:6px">' +
+          rsvpHtml = '<div style="display:flex;flex-direction:column;gap:8px;background:var(--ek-bg);border-radius:12px;padding:10px 12px">' +
+            '<span style="font-size:11px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Als Trainer*in</span>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':zugesagt">Für alle Tage zusagen (als Trainer*in)</button>' +
-              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':abgesagt">Für alle Tage absagen (als Trainer*in)</button>' +
-            '</div>' + tageRows + '</div>';
+              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':zugesagt">Alle Tage zusagen</button>' +
+              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':abgesagt">Alle Tage absagen</button>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:4px">' + tageRows + '</div>' +
+          '</div>';
         }
       }
       let rsvpUebersichtHtml = '';
@@ -235,10 +240,13 @@
           else if (status === 'abgesagt') abgesagtNamen.push(name);
           else offenNamen.push(name);
         });
-        rsvpUebersichtHtml = '<div style="font-size:13px;color:#407397;display:flex;gap:14px;flex-wrap:wrap">' +
-          '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
-          '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
-          '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
+        rsvpUebersichtHtml = '<div style="display:flex;flex-direction:column;gap:6px">' +
+          '<span style="font-size:11px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Rückmeldungen</span>' +
+          '<div style="font-size:13px;color:#407397;display:flex;flex-direction:column;gap:3px">' +
+            '<span>✅ Zusagen (' + zugesagtNamen.length + ')' + (zugesagtNamen.length ? ': ' + zugesagtNamen.join(', ') : '') + '</span>' +
+            '<span>❌ Absagen (' + abgesagtNamen.length + ')' + (abgesagtNamen.length ? ': ' + abgesagtNamen.join(', ') : '') + '</span>' +
+            '<span>⏳ Offen (' + offenNamen.length + ')' + (offenNamen.length ? ': ' + offenNamen.join(', ') : '') + '</span>' +
+          '</div>' +
         '</div>';
       }
       let trainerRsvpUebersichtHtml = '';
@@ -258,9 +266,11 @@
             (istRegio ? ' <button data-trainer-bestaetigen="' + t.id + ':' + (r.ek_trainer ? r.ek_trainer.id : '') + ':' + (r.tag_datum || '') + '" style="margin-left:6px;border:none;background:#2F6A54;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer">Bestätigen</button>' : '') +
             '</span>';
         }).join(' ');
-        trainerRsvpUebersichtHtml = '<div style="font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-          '<strong style="color:#114A7A;font-size:12px">Trainer*innen:</strong>' +
-          (chipsHtml || '<span>noch keine Rückmeldung</span>') +
+        trainerRsvpUebersichtHtml = '<div style="display:flex;flex-direction:column;gap:6px">' +
+          '<span style="font-size:11px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Trainer*innen</span>' +
+          '<div style="font-size:13px;color:#407397;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            (chipsHtml || '<span>noch keine Rückmeldung</span>') +
+          '</div>' +
         '</div>';
       }
       const anmeldeHtml = (!t.storniert && t.anmeldelink) ? '<a href="' + t.anmeldelink + '" target="_blank" class="btn-ghost" style="border-color:' + farbe + ';color:' + farbe + '">Zur Anmeldung ↗</a>' : '';
@@ -287,12 +297,12 @@
           (role === 'eltern' ? rsvpHtml : '') +
         '</div>' +
         abgesagtPill +
-        (role !== 'eltern' ? rsvpHtml : '') +
         '<div>' +
           '<div style="font-weight:600;font-size:15px' + (t.storniert ? ';text-decoration:line-through;color:#8a97a3' : '') + '">' + t.titel + '</div>' +
           '<div style="font-size:13px;color:#407397">' + zeitraumPrefix + (t.uhrzeit || 'Ganztägig') + ' Uhr · ' + (t.ort || 'online') + fuerText + '</div>' +
         '</div>' +
         (anmeldeHtml || dokumentHtml ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + anmeldeHtml + dokumentHtml + '</div>' : '') +
+        (role !== 'eltern' ? rsvpHtml : '') +
         rsvpUebersichtHtml + trainerRsvpUebersichtHtml + regioAktionenHtml +
       '</div>';
     }
@@ -588,7 +598,12 @@
     }
     tabListe.addEventListener('click', () => setTab('liste'));
     tabKalender.addEventListener('click', () => setTab('kalender'));
-    tabBuchen.addEventListener('click', () => setTab('buchen'));
+    if (role === 'trainer') {
+      tabBuchen.textContent = 'Zu-/Absagen';
+      tabBuchen.addEventListener('click', () => { location.href = 'trainer-termine.html'; });
+    } else {
+      tabBuchen.addEventListener('click', () => setTab('buchen'));
+    }
     setTab('liste');
     renderListe();
 

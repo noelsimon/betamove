@@ -47,8 +47,6 @@
       icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },
     { key: 'termine', href: 'termine.html', label: 'Termine', bg: '#F0DDD6', fg: '#A85D49',
       icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>' },
-    { key: 'trainer-termine', href: 'trainer-termine.html', label: 'Meine Zu-/Absagen', bg: '#F0DDD6', fg: '#A85D49',
-      icon: '<path d="M8 12l3 3 5-6"/><circle cx="12" cy="12" r="9"/>' },
     { key: 'kommunikation', href: 'kommunikation.html', label: 'Kommunikation', bg: '#E6E1F2', fg: '#5B4B8A',
       icon: '<path d="M4 5h16v12H9l-4 4z"/>' },
   ];
@@ -390,12 +388,7 @@
     }
 
     const bottomTabs = document.getElementById('ekBottomTabs');
-    if (bottomTabs) {
-      bottomTabs.innerHTML = navItems.map((item) => {
-        const active = item.key === activeKey;
-        return '<a href="' + item.href + '"><span class="navicon" style="background:' + (active ? item.fg : item.bg) + ';color:' + (active ? '#ffffff' : item.fg) + '">' + svgIcon(item.icon, 18) + '</span></a>';
-      }).join('');
-    }
+    if (bottomTabs) bottomTabs.innerHTML = trainerBottomTabsHtml(activeKey);
   }
 
   // Schliesst eine Eltern-Registrierung ab: legt die ek_familie-Zeile an

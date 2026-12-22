@@ -14,7 +14,7 @@
   .rt-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
   .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-  @media (max-width: 760px) { .rt-body { flex-direction: column; padding: 16px 16px 108px; } .rt-sidebar { min-width: 0 !important; } .rt-sidebar > nav { display: none !important; } }
+  @media (max-width: 760px) { .rt-body { flex-direction: column; padding: 16px 16px 108px; gap: 16px; } .rt-sidebar { min-width: 0 !important; flex: 0 0 auto !important; } .rt-sidebar > nav { display: none !important; } }
   .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
 </style>
 </head>
@@ -26,10 +26,6 @@
   <div class="rt-body" id="content" hidden>
 
     <div class="rt-sidebar">
-      <div class="card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">
-        <span style="font-size:15px;font-weight:600">Meine Zu-/Absagen</span>
-        <span style="font-size:13px;color:#407397">Trainingsmaßnahmen, Trainingslager &amp; Trainingscamps</span>
-      </div>
       <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
     </div>
 
@@ -67,8 +63,8 @@
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html', 'Meine Zu-/Absagen');
-    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('trainer-termine');
-    document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('trainer-termine');
+    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('termine');
+    document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('termine');
 
     const heute = window.ekHeute();
     const SPALTEN = 'id, titel, typ, datum, enddatum, ort, uhrzeit, fuer_kind_id, storniert';
