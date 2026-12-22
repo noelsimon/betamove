@@ -23,14 +23,10 @@
   <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
   <div class="at-body" id="content" hidden>
 
-      <div>
-        <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
-          <span id="zurueckText">Zurück</span>
-        </a>
-        <h1 style="font-size:26px" id="pageTitle">Trainingsplan bearbeiten</h1>
-        <p style="margin:6px 0 0;font-size:15px;color:#407397">Änderungen erscheinen sofort bei der Athletin/dem Athleten und den Eltern unter „Trainingsplan".</p>
-      </div>
+      <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+        <span id="zurueckText">Zurück</span>
+      </a>
 
       <div id="athletAuswahlFeld" hidden class="field" style="max-width:320px"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
 
@@ -241,7 +237,7 @@
     }
 
     async function ladeAthlet() {
-      document.getElementById('pageTitle').textContent = 'Trainingsplan von ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname + ' bearbeiten';
+      document.getElementById('ekTopbarTitel').textContent = 'Trainingsplan von ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname + ' bearbeiten';
       document.getElementById('zurueckText').textContent = 'Zurück zu ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname;
       document.getElementById('zurueckLink').href = 'athlet-trainingsplan-uebersicht.html?kind=' + aktiverAthlet.id;
       geloeschteUebungIds = [];

@@ -28,10 +28,7 @@
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
-        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
-          <div>
-            <h1 style="font-size:28px">Trainingsplan</h1>
-          </div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:flex-end">
           <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
         </div>
 
@@ -118,7 +115,7 @@
     const { data: familie } = await client.from('ek_familie').select('id, name').eq('eltern_user_id', elternSession.user.id).maybeSingle();
     if (!familie) { location.href = 'login.html'; return; }
     const kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
-    window.ekShell.renderElternShell({ activeKey: 'trainingsplan', familie, kinder, client, loginHref: 'login.html' });
+    window.ekShell.renderElternShell({ activeKey: 'trainingsplan', familie, kinder, client, loginHref: 'login.html', titel: 'Trainingsplan' });
     if (!kinder.length) {
       document.getElementById('content').innerHTML = '<p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
       document.getElementById('loading').hidden = true;

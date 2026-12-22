@@ -35,11 +35,6 @@
 
     <div class="rt-main">
 
-      <div>
-        <h1 style="font-size:26px">Meine Zu-/Absagen</h1>
-        <p style="margin:6px 0 0;font-size:15px;color:#407397">Dein Überblick über Trainingsmaßnahmen, Trainingslager und Trainingscamps – was du bereits zugesagt hast und was noch offen ist. Bei Wettkämpfen und Fristen ist keine Bestätigung nötig.</p>
-      </div>
-
       <div id="inhalt" style="display:flex;flex-direction:column;gap:24px"></div>
 
     </div>
@@ -71,7 +66,7 @@
     if (!ctx) return;
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
-    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html', 'Meine Zu-/Absagen');
     document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('trainer-termine');
     document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('trainer-termine');
 

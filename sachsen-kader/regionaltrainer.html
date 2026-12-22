@@ -39,11 +39,6 @@
 
     <div class="rt-main">
 
-      <div>
-        <h1 style="font-size:28px">Trainer-Dashboard</h1>
-        <p style="margin:6px 0 0;font-size:15px;color:#407397">Dokumente, Termine und Ankündigungen für den Kader verwalten.</p>
-      </div>
-
       <div class="statgrid">
         <div class="card" style="display:flex;flex-direction:column;gap:6px">
           <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#F3E8CF;color:#9C6B1F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
@@ -187,7 +182,7 @@
     if (!ctx) return;
     const { client, session, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
-    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html', 'Trainer-Dashboard');
     document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('dashboard');
     document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('dashboard');
 

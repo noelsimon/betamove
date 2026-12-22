@@ -21,8 +21,7 @@
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
-        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
-          <h1 style="font-size:28px">Athlet*innen verwalten</h1>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:flex-end">
           <button class="btn" id="neuesKindBtn">+ Athlet*in hinzufügen</button>
         </div>
 
@@ -101,7 +100,7 @@
     const { client, session, familie } = ctx;
 
     let kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
-    window.ekShell.renderElternShell({ activeKey: 'kinder-verwalten', familie, kinder, client, loginHref: 'login.html' });
+    window.ekShell.renderElternShell({ activeKey: 'kinder-verwalten', familie, kinder, client, loginHref: 'login.html', titel: 'Athlet*innen verwalten' });
 
     function renderListe() {
       document.getElementById('kinderListe').innerHTML = kinder.map((k, i) => {

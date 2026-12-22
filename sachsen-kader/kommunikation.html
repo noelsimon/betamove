@@ -72,9 +72,9 @@
     let kinder = [];
     if (role === 'eltern') {
       kinder = await window.ekShell.ladeKinderMitTrainern(client, ctx.familie.id);
-      window.ekShell.renderElternShell({ activeKey: 'kommunikation', familie: ctx.familie, kinder, client, loginHref: 'login.html' });
+      window.ekShell.renderElternShell({ activeKey: 'kommunikation', familie: ctx.familie, kinder, client, loginHref: 'login.html', titel: 'Kommunikation' });
     } else {
-      window.ekShell.renderTrainerSharedShell({ activeKey: 'kommunikation', trainer: ctx.trainer, client, loginHref: 'login.html' });
+      window.ekShell.renderTrainerSharedShell({ activeKey: 'kommunikation', trainer: ctx.trainer, client, loginHref: 'login.html', titel: 'Kommunikation' });
     }
 
     const { data: rt } = await client.from('ek_trainer').select('id, vorname, nachname').eq('ist_regionaltrainer', true).limit(1).maybeSingle();

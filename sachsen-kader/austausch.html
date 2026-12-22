@@ -33,7 +33,6 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
               <span id="zurueckText">Zurück zur Übersichtsseite</span>
             </a>
-            <h1 id="pageTitle" style="font-size:26px">Austausch mit Trainer*in</h1>
           </div>
           <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
         </div>
@@ -114,7 +113,7 @@
       client = elternClient;
       rolle = 'eltern';
       kinder = await window.ekShell.ladeKinderMitTrainern(client, familie.id);
-      window.ekShell.renderElternShell({ activeKey: 'austausch', familie, kinder, client, loginHref: 'login.html' });
+      window.ekShell.renderElternShell({ activeKey: 'austausch', familie, kinder, client, loginHref: 'login.html', titel: 'Austausch mit Trainer*in' });
       if (!kinder.length) {
         document.getElementById('content').innerHTML = '<a href="uebersicht.html" style="font-size:13px;font-weight:600">← Zurück zur Übersichtsseite</a><p style="font-size:14px;color:#407397">Noch keine Athlet*innen zugeordnet.</p>';
         document.getElementById('loading').hidden = true;
@@ -155,7 +154,7 @@
         rolle = 'trainer';
         trainerSelbst = trainerCtx.trainer;
         trainerSelbstUserId = trainerCtx.session.user.id;
-        window.ekShell.renderTrainerTopbar(trainerSelbst, client, 'login.html');
+        window.ekShell.renderTrainerTopbar(trainerSelbst, client, 'login.html', 'Austausch mit Trainer*in');
         document.getElementById('ekSidebar').style.display = 'none';
 
         if (trainerSelbst.ist_regionaltrainer) {
@@ -372,7 +371,8 @@
     }
 
     async function ladeAlles() {
-      document.getElementById('pageTitle').textContent = 'Austausch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+      const topbarTitelEl = document.getElementById('ekTopbarTitel');
+      if (topbarTitelEl) topbarTitelEl.textContent = 'Austausch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
       aktualisiereZurueckLink();
       trainerListe = await window.ekShell.ladeTrainerFuerKind(client, aktivesKind.id);
       if (rolle === 'eltern') {

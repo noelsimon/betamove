@@ -123,14 +123,11 @@
   }
 
   function renderElternShell(opts) {
-    const { activeKey, familie, kinder, client, loginHref } = opts;
+    const { activeKey, familie, kinder, client, loginHref, titel } = opts;
     const topbar = document.getElementById('ekTopbar');
     if (topbar) {
       topbar.innerHTML =
-        '<div style="display:flex;align-items:center;gap:12px">' +
-          '<span style="font-size:20px;font-weight:700;color:#114A7A">BETAMOVE</span>' +
-          '<span class="pill">Eltern-Portal</span>' +
-        '</div>' +
+        '<span id="ekTopbarTitel" style="font-size:20px;font-weight:700;color:#114A7A">' + (titel || '') + '</span>' +
         '<div style="position:relative">' +
           '<button id="ekProfilBtn" style="width:36px;height:36px;border-radius:999px;background:#DEE4EC;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#114A7A;font-family:inherit">' + initialenAus(familie.name) + '</button>' +
           '<div id="ekProfilMenu" class="card" hidden style="position:absolute;top:44px;right:0;padding:14px 16px;min-width:160px;z-index:30;display:flex;flex-direction:column;gap:8px">' +
@@ -305,15 +302,12 @@
   // wie bei den Eltern-Seiten, da regionaltrainer.html/
   // trainingsplan-bearbeiten.html erst noch gebaut werden — hier schon mal
   // zentral, damit beide Seiten dieselbe Topbar bekommen).
-  function renderTrainerTopbar(trainer, client, loginHref) {
+  function renderTrainerTopbar(trainer, client, loginHref, titel) {
     const topbar = document.getElementById('ekTopbar');
     if (!topbar) return;
     const name = trainer.vorname + ' ' + trainer.nachname;
     topbar.innerHTML =
-      '<div style="display:flex;align-items:center;gap:12px">' +
-        '<span style="font-size:20px;font-weight:700;color:#114A7A">BETAMOVE</span>' +
-        '<span class="pill">' + (trainer.ist_regionaltrainer ? 'Regionaltrainer*in' : 'Trainer*innen-Portal') + '</span>' +
-      '</div>' +
+      '<span id="ekTopbarTitel" style="font-size:20px;font-weight:700;color:#114A7A">' + (titel || '') + '</span>' +
       '<div style="display:flex;align-items:center;gap:10px">' +
         '<div style="width:36px;height:36px;border-radius:999px;background:#1F6E7A;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">' + initialenAus(name) + '</div>' +
         '<div style="line-height:1.2">' +
@@ -372,8 +366,8 @@
   // Trainer-Topbar wie auf regionaltrainer.html, aber mit einer schlanken
   // Sidebar statt der Eltern-Kinderübersicht.
   function renderTrainerSharedShell(opts) {
-    const { activeKey, trainer, client, loginHref } = opts;
-    renderTrainerTopbar(trainer, client, loginHref);
+    const { activeKey, trainer, client, loginHref, titel } = opts;
+    renderTrainerTopbar(trainer, client, loginHref, titel);
 
     const navItems = NAV_ITEMS.filter((item) => TRAINER_SHARED_KEYS.includes(item.key));
 

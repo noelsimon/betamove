@@ -33,11 +33,6 @@
 
     <div class="rt-main">
 
-      <div>
-        <h1 style="font-size:26px">Kader-Athletinnen</h1>
-        <p style="margin:6px 0 0;font-size:15px;color:#407397">Athletin antippen für Statistik, Trainingsplan und Austausch.</p>
-      </div>
-
       <div id="kartenListe" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px"></div>
 
     </div>
@@ -55,7 +50,7 @@
     if (!ctx) return;
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
-    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html', 'Kader-Athletinnen');
     document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('athleten');
     document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('athleten');
 

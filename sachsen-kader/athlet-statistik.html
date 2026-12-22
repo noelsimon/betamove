@@ -25,7 +25,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
         <span id="zurueckText">Zurück</span>
       </a>
-      <h1 style="font-size:24px" id="pageTitle">Statistik</h1>
     </div>
 
     <div class="card" style="display:flex;flex-direction:column;gap:12px">
@@ -116,7 +115,7 @@
     }
 
     document.title = 'Statistik von ' + athlet.vorname + ' — Sachsen-Kader';
-    document.getElementById('pageTitle').textContent = 'Statistik von ' + athlet.vorname;
+    document.getElementById('ekTopbarTitel').textContent = 'Statistik von ' + athlet.vorname;
     document.getElementById('zurueckText').textContent = 'Zurück zu ' + athlet.vorname + ' ' + athlet.nachname;
     document.getElementById('zurueckLink').href = 'athlet-unterseite.html?kind=' + athlet.id;
 
