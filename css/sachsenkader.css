@@ -8,6 +8,8 @@
    wie im Mockup. css/fonts.css wird zusätzlich eingebunden (selbst gehostetes
    Poppins statt eines Google-Fonts-Links, wie im Rest der Seite). */
 
+*, *::before, *::after { box-sizing: border-box; }
+
 :root {
   --ek-bg: #EEF3F2;
   --ek-text: #114A7A;
