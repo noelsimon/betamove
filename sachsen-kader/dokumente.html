@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
-  .doc-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--ek-divider); }
+  .doc-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--ek-divider); cursor: pointer; }
   .doc-row:last-child { border-bottom: none; }
+  .doc-row:hover { background: #F7F9FA; }
 </style>
 </head>
 <body class="ek-body">
@@ -91,19 +92,18 @@
       list.innerHTML = docs.map((d) => {
         const isNeu = new Date(d.created_at).getTime() > neuSchwelle;
         const gelesenAnzahl = docGelesenCounts[d.id] || 0;
-        // Eltern wollen hier nur den Namen und den Öffnen-Button sehen, nicht
-        // das volle Hochgeladen-von/Datum/Dateityp/Größe/Gelesen-von — das
-        // bleibt nur für Trainer*innen sichtbar, die Lesebestätigungen
-        // nachverfolgen.
-        const infoText = role === 'trainer'
-          ? 'Hochgeladen von ' + (d.ek_trainer ? d.ek_trainer.vorname + ' ' + d.ek_trainer.nachname : '') + ' · ' + new Date(d.created_at).toLocaleDateString('de-DE') + (d.dateityp ? ' · ' + d.dateityp : '') + (d.dateigroesse_kb ? ', ' + d.dateigroesse_kb + ' KB' : '')
-          : '';
-        return '<div class="doc-row">' +
+        // Übersichtlich: nur Titel + Uploaddatum, keine Datei-Metadaten mehr
+        // in der Zeile — die ganze Zeile ist antippbar und öffnet das Dokument,
+        // statt eines separaten "Öffnen"-Buttons.
+        const subInfo = 'Hochgeladen am ' + new Date(d.created_at).toLocaleDateString('de-DE') +
+          (role === 'trainer' ? ' · Gelesen von ' + gelesenAnzahl + '/' + (familienAnzahl || 0) + ' Eltern' : '');
+        return '<div class="doc-row" data-oeffnen="' + d.id + '" data-pfad="' + d.dateipfad + '">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="#9C6B1F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:28px;height:28px;flex-shrink:0"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>' +
-          '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">' + d.titel + '</div>' + (infoText ? '<div style="font-size:12px;color:#407397">' + infoText + '</div>' : '') + '</div>' +
-          (isNeu ? '<span class="pill" style="background:#f0ddd6;color:#a85d49">Neu</span>' : '') +
-          (role === 'trainer' ? '<span style="font-size:12px;color:#407397">Gelesen von ' + gelesenAnzahl + '/' + (familienAnzahl || 0) + ' Eltern</span>' : '') +
-          '<button class="btn" style="padding:8px 14px" data-oeffnen="' + d.id + '" data-pfad="' + d.dateipfad + '">Öffnen</button>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:600;font-size:15px">' + d.titel + '</span>' + (isNeu ? '<span class="pill" style="background:#f0ddd6;color:#a85d49">Neu</span>' : '') + '</div>' +
+            '<div style="font-size:12px;color:#407397;margin-top:2px">' + subInfo + '</div>' +
+          '</div>' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="#9AA7B2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>' +
         '</div>';
       }).join('');
       list.querySelectorAll('[data-oeffnen]').forEach((btn) => btn.addEventListener('click', async () => {

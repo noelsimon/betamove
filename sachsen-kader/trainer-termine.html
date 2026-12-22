@@ -15,7 +15,7 @@
   .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
   @media (max-width: 760px) { .rt-body { flex-direction: column; align-items: stretch; padding: 16px 16px 108px; gap: 16px; } .rt-sidebar { min-width: 0 !important; flex: 0 0 auto !important; } .rt-sidebar > nav { display: none !important; } }
-  .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
+  .rsvp-icon-btn { width: 32px; height: 32px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 </style>
 </head>
 <body class="ek-body">
@@ -113,6 +113,18 @@
         ? new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE') + ' – ' + new Date(t.enddatum + 'T00:00:00').toLocaleDateString('de-DE')
         : new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE');
 
+      function rsvpIconBtn(tag, wert) {
+        const info = rsvpByKey[t.id + ':' + tag];
+        const istZusage = wert === 'zugesagt';
+        const farbe = istZusage ? '#2F6A54' : '#A85D49';
+        const aktiv = info && info.status === wert;
+        const icon = istZusage ? '<path d="M5 12.5l4.5 4.5L19 7"/>' : '<path d="M6 6l12 12M18 6L6 18"/>';
+        return '<button class="rsvp-icon-btn" data-rsvp="' + t.id + ':' + tag + ':' + wert + '" title="' + (istZusage ? 'Zusage' : 'Absage') + '" style="' +
+          (aktiv ? 'background:' + farbe + ';border-color:' + farbe + ';color:#ffffff' : 'color:' + farbe) + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">' + icon + '</svg>' +
+        '</button>';
+      }
+
       const tageHtml = tage.map((tag) => {
         const info = rsvpByKey[t.id + ':' + tag];
         const tagLabel = new Date(tag + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
@@ -121,22 +133,12 @@
         else if (info.status === 'abgesagt') statusHtml = '<span style="color:#A85D49">❌ Absage</span>';
         else if (info.bestaetigt) statusHtml = '<span style="color:#2F6A54">✅ Bestätigt</span>';
         else statusHtml = '<span style="color:#9C6B1F">📨 Zusage – wartet auf Bestätigung</span>';
-        const zusageStyle = info && info.status === 'zugesagt' ? 'background:#114A7A;border-color:#114A7A;color:#ffffff' : '';
-        const absageStyle = info && info.status === 'abgesagt' ? 'background:#a85d49;border-color:#a85d49;color:#ffffff' : '';
         return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
           (mehrtaegig ? '<span style="font-size:12px;color:#407397;width:40px">' + tagLabel + '</span>' : '') +
           '<span style="font-size:13px;flex:1;min-width:160px">' + statusHtml + '</span>' +
-          '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + tag + ':zugesagt" style="' + zusageStyle + '">Zusage</button>' +
-          '<button class="rsvpbtn" data-rsvp="' + t.id + ':' + tag + ':abgesagt" style="' + absageStyle + '">Absage</button>' +
+          '<div style="display:flex;gap:8px">' + rsvpIconBtn(tag, 'zugesagt') + rsvpIconBtn(tag, 'abgesagt') + '</div>' +
         '</div>';
       }).join('');
-
-      const alleTageHtml = mehrtaegig
-        ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button class="rsvpbtn" data-rsvp-alle="' + t.id + ':zugesagt">Für alle Tage zusagen</button>' +
-            '<button class="rsvpbtn" data-rsvp-alle="' + t.id + ':abgesagt">Für alle Tage absagen</button>' +
-          '</div>'
-        : '';
 
       return '<div class="card" style="display:flex;flex-direction:column;gap:10px">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
@@ -144,7 +146,7 @@
             '<div style="font-size:13px;color:#407397">' + zeitraum + (t.uhrzeit ? ' · ' + t.uhrzeit + ' Uhr' : '') + ' · ' + (t.ort || 'online') + '</div></div>' +
           '<span class="pill" style="background:' + pillBg + ';color:' + farbe + '">' + TYP_LABEL[t.typ] + '</span>' +
         '</div>' +
-        alleTageHtml + tageHtml +
+        tageHtml +
       '</div>';
     }
 
@@ -160,16 +162,6 @@
           await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: trainer.id, tag_datum: tagDatum, status, bestaetigt: status === 'abgesagt' ? false : undefined });
           rsvpByKey[key] = { status, bestaetigt: false };
         }
-        render();
-      }));
-      container.querySelectorAll('[data-rsvp-alle]').forEach((btn) => btn.addEventListener('click', async () => {
-        const [terminId, status] = btn.dataset.rsvpAlle.split(':');
-        const t = termine.find((x) => x.id === terminId);
-        if (!t) return;
-        const tage = terminTageListe(t);
-        const zeilen = tage.map((tag) => ({ termin_id: terminId, trainer_id: trainer.id, tag_datum: tag, status, bestaetigt: status === 'abgesagt' ? false : undefined }));
-        await client.from('ek_termin_trainer_rsvp').upsert(zeilen);
-        tage.forEach((tag) => { rsvpByKey[terminId + ':' + tag] = { status, bestaetigt: false }; });
         render();
       }));
     }
