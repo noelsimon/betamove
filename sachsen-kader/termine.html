@@ -25,17 +25,15 @@
       <div id="fehler" hidden style="font-size:14px;color:#A85D49">Die Seite konnte nicht geladen werden.</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
-        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:flex-end">
-          <button class="btn-ghost" id="icsBtn" style="border-color:#A85D49;color:#A85D49">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/><path d="M9 14l2 2 4-4"/></svg>
-            Kalender exportieren (ICS)
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+          <div style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;width:fit-content">
+            <button class="tabbtn" id="tabListe">Liste</button>
+            <button class="tabbtn" id="tabKalender">Kalender</button>
+            <button class="tabbtn" id="tabBuchen">Buchen</button>
+          </div>
+          <button class="btn-ghost" id="icsBtn" title="Kalender exportieren (ICS)" aria-label="Kalender exportieren (ICS)" style="border-color:#A85D49;color:#A85D49;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:999px;flex-shrink:0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/><path d="M9 14l2 2 4-4"/></svg>
           </button>
-        </div>
-
-        <div style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;width:fit-content">
-          <button class="tabbtn" id="tabListe">Liste</button>
-          <button class="tabbtn" id="tabKalender">Kalender</button>
-          <button class="tabbtn" id="tabBuchen">Buchen</button>
         </div>
 
         <div id="listeView" style="display:flex;flex-direction:column;gap:20px"></div>
@@ -588,7 +586,8 @@
     } else {
       tabBuchen.addEventListener('click', () => setTab('buchen'));
     }
-    setTab('liste');
+    const initialTab = new URLSearchParams(location.search).get('tab');
+    setTab(initialTab === 'kalender' ? 'kalender' : 'liste');
     renderListe();
 
     document.getElementById('icsBtn').addEventListener('click', () => {

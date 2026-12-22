@@ -17,7 +17,8 @@
   .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
   .chip-x { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; font-weight: 700; }
-  .events-scroll { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
+  body.ek-body { overflow-x: hidden; }
+  .events-scroll { display: flex; gap: 12px; overflow-x: auto; max-width: 100%; min-width: 0; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
   .event-card { flex: 0 0 230px; scroll-snap-align: start; border: 1px solid rgba(17,74,122,0.14); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #ffffff; }
   .event-daybadge { width: 40px; height: 40px; border-radius: 10px; background: #E6E1F2; color: #5B4B8A; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; line-height: 1.1; flex-shrink: 0; }
   .event-daybadge span { font-size: 10px; font-weight: 600; text-transform: uppercase; }
@@ -136,11 +137,6 @@
           <h4 style="font-size:14px;margin:0">Offene Registrierungen zur Bestätigung</h4>
           <div id="offeneRegListe" style="display:flex;flex-direction:column;gap:10px"></div>
         </div>
-      </div>
-
-      <div class="card" style="display:flex;flex-direction:column;gap:14px;background:#DCEEF0;border:none;box-shadow:none">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#1F6E7A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-        <p style="margin:0;font-size:14px;color:#1F6E7A">Statistik, Trainingsplan und Austausch einer Athletin erreichst du über ihre Kachel unter <a href="athleten-uebersicht.html" style="font-weight:600;color:#1F6E7A">„Kader-Athletinnen" →</a>.</p>
       </div>
 
       <div class="card" id="ankuendigungCard" style="display:flex;flex-direction:column;gap:14px">

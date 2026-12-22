@@ -133,25 +133,34 @@
     });
   }
 
+  const TAGTYP_FARBE = { ruhetag: '#AAB4BE', kadertraining: '#114A7A', eigenstaendig: '#2F6A54' };
+
   function tagCardHtml(tag, uebungenMap) {
     const tagtyp = tag.ist_ruhetag ? 'ruhetag' : (tag.ist_kadertraining ? 'kadertraining' : 'eigenstaendig');
     const uebungen = uebungenMap[tag.id] || [];
     return '<div class="daycard" data-tag-id="' + tag.id + '">' +
-      '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-        '<span style="font-weight:600;font-size:14px">' + tag.wochentag.slice(0, 2) + ', ' + formatiereDatum(tag.datum) + '</span>' +
-      '</div>' +
-      '<div class="field"><label>Tagtyp</label><select class="input" data-tagtyp>' +
-        '<option value="ruhetag"' + (tagtyp === 'ruhetag' ? ' selected' : '') + '>Ruhetag</option>' +
-        '<option value="kadertraining"' + (tagtyp === 'kadertraining' ? ' selected' : '') + '>Kadertraining</option>' +
-        '<option value="eigenstaendig"' + (tagtyp === 'eigenstaendig' ? ' selected' : '') + '>Eigenständiges Training</option>' +
-      '</select></div>' +
-      '<div class="field"><label>Titel</label>' + comboFieldHtml('titel', TITEL_OPTIONEN, tag.titel) + '</div>' +
-      '<div class="field"><label>Dauer</label>' + comboFieldHtml('dauer_text', DAUER_OPTIONEN, tag.dauer_text) + '</div>' +
-      '<div class="field"><label>Fokus</label>' + comboFieldHtml('fokus', FOKUS_OPTIONEN, tag.fokus) + '</div>' +
-      '<div class="field"><label>Hinweis für Athlet*in &amp; Eltern</label><textarea class="input" rows="2" style="resize:vertical;font-family:inherit" data-feld="hinweis">' + (tag.hinweis || '') + '</textarea></div>' +
-      '<div class="field"><label>Übungen</label>' +
-        '<div data-uebungen-liste style="display:flex;flex-direction:column;gap:8px">' + uebungen.map((u) => uebungRowHtml(u)).join('') + '</div>' +
-        '<button type="button" class="btn-ghost" data-uebung-hinzufuegen style="margin-top:8px">+ Übung hinzufügen</button>' +
+      '<button type="button" data-tag-toggle style="display:flex;align-items:center;gap:10px;background:none;border:none;padding:0;cursor:pointer;font:inherit;text-align:left;width:100%;color:inherit">' +
+        '<span style="width:8px;height:8px;border-radius:999px;background:' + TAGTYP_FARBE[tagtyp] + ';flex-shrink:0"></span>' +
+        '<span style="flex:1;min-width:0">' +
+          '<span style="display:block;font-weight:600;font-size:14px">' + tag.wochentag.slice(0, 2) + ', ' + formatiereDatum(tag.datum) + '</span>' +
+          '<span style="display:block;font-size:12.5px;color:#407397;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (tag.titel || '–') + (tag.dauer_text ? ' · ' + tag.dauer_text : '') + '</span>' +
+        '</span>' +
+        '<svg data-tag-chevron viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0;transition:transform 0.15s"><path d="M9 18l6-6-6-6"/></svg>' +
+      '</button>' +
+      '<div data-tag-body style="display:none;flex-direction:column;gap:10px">' +
+        '<div class="field"><label>Tagtyp</label><select class="input" data-tagtyp>' +
+          '<option value="ruhetag"' + (tagtyp === 'ruhetag' ? ' selected' : '') + '>Ruhetag</option>' +
+          '<option value="kadertraining"' + (tagtyp === 'kadertraining' ? ' selected' : '') + '>Kadertraining</option>' +
+          '<option value="eigenstaendig"' + (tagtyp === 'eigenstaendig' ? ' selected' : '') + '>Eigenständiges Training</option>' +
+        '</select></div>' +
+        '<div class="field"><label>Titel</label>' + comboFieldHtml('titel', TITEL_OPTIONEN, tag.titel) + '</div>' +
+        '<div class="field"><label>Dauer</label>' + comboFieldHtml('dauer_text', DAUER_OPTIONEN, tag.dauer_text) + '</div>' +
+        '<div class="field"><label>Fokus</label>' + comboFieldHtml('fokus', FOKUS_OPTIONEN, tag.fokus) + '</div>' +
+        '<div class="field"><label>Hinweis für Athlet*in &amp; Eltern</label><textarea class="input" rows="2" style="resize:vertical;font-family:inherit" data-feld="hinweis">' + (tag.hinweis || '') + '</textarea></div>' +
+        '<div class="field"><label>Übungen</label>' +
+          '<div data-uebungen-liste style="display:flex;flex-direction:column;gap:8px">' + uebungen.map((u) => uebungRowHtml(u)).join('') + '</div>' +
+          '<button type="button" class="btn-ghost" data-uebung-hinzufuegen style="margin-top:8px">+ Übung hinzufügen</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
   }
@@ -225,6 +234,13 @@
       const grid = document.getElementById('dayGrid');
       grid.innerHTML = woche.map((tag) => tagCardHtml(tag, uebungenMap)).join('');
       wireCombos(grid);
+      grid.querySelectorAll('[data-tag-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+        const body = btn.nextElementSibling;
+        const chevron = btn.querySelector('[data-tag-chevron]');
+        const aufgeklappt = body.style.display !== 'none';
+        body.style.display = aufgeklappt ? 'none' : 'flex';
+        if (chevron) chevron.style.transform = aufgeklappt ? '' : 'rotate(90deg)';
+      }));
       grid.querySelectorAll('[data-uebung-id]').forEach((row) => wireUebungRow(row));
       grid.querySelectorAll('[data-uebung-hinzufuegen]').forEach((btn) => btn.addEventListener('click', () => {
         const liste = btn.previousElementSibling;
