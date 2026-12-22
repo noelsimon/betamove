@@ -23,8 +23,22 @@
       <div id="loading" style="font-size:14px;color:#407397">Lädt …</div>
       <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
 
-        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:flex-end">
-          <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <a href="#" id="zurueckLink" hidden style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+            <span id="zurueckText">Zurück</span>
+          </a>
+          <div id="kindTabs" style="display:flex;gap:6px;background:#DEE4EC;border-radius:14px;padding:4px;margin-left:auto"></div>
+        </div>
+
+        <div id="tagebuchAustauschToggle" hidden style="display:flex;gap:6px;background:#ffffff;padding:4px;border-radius:999px;border:1px solid rgba(17,74,122,0.15);width:fit-content">
+          <span style="flex:1;padding:8px 20px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;background:#114A7A;color:#ffffff">Tagebuch</span>
+          <a href="#" id="austauschToggleLink" style="flex:1;padding:8px 20px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;text-decoration:none;background:#ffffff;color:#114A7A">Austausch</a>
+        </div>
+
+        <div id="trainerKindPicker" hidden class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <label style="font-size:13px;font-weight:600" for="trainerKindSelect">Athlet*in auswählen:</label>
+          <select class="input" id="trainerKindSelect" style="max-width:280px"></select>
         </div>
 
         <div id="wochenListe" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -50,7 +64,7 @@
   <div style="padding:14px 20px 0;flex-shrink:0">
     <div style="display:flex;gap:6px;background:#ffffff;padding:4px;border-radius:999px;border:1px solid rgba(17,74,122,0.15)">
       <span style="flex:1;padding:8px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;background:#114A7A;color:#ffffff">Tagebuch</span>
-      <a href="austausch.html" style="flex:1;padding:8px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;text-decoration:none;background:#ffffff;color:#114A7A">Austausch</a>
+      <a href="austausch.html?rolle=kind" style="flex:1;padding:8px;border-radius:999px;font-size:12.5px;font-weight:700;text-align:center;text-decoration:none;background:#ffffff;color:#114A7A">Austausch</a>
     </div>
   </div>
   <div id="kLoading" style="padding:14px 20px;font-size:14px;color:#407397">Lädt …</div>
@@ -131,25 +145,74 @@
   }
 
   (async function () {
-    const { client: elternClient } = window.ekGetClient('eltern');
-    const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+    // Wie austausch.html: drei unabhängige Sessions können gleichzeitig auf
+    // einem Gerät bestehen, darum wird bei vorhandenem "rolle"-Hinweis aus
+    // der Linkherkunft nur die passende Session geprüft (siehe dortiger
+    // Kommentar) statt sich auf eine feste Rangfolge zu verlassen.
+    const rolleHint = new URLSearchParams(location.search).get('rolle');
+    let elternClient = null, elternSession = null;
+    if (!rolleHint || rolleHint === 'eltern') {
+      elternClient = window.ekGetClient('eltern').client;
+      elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+    }
 
     if (elternSession) {
       await ladeEltern(elternClient, elternSession);
-    } else {
-      const kindCtx = await window.ekShell.requireKind('athlet-login.html');
-      if (!kindCtx) return;
+      return;
+    }
+
+    let kindClient = null, kindSession = null, kindRow = null;
+    if (!rolleHint || rolleHint === 'kind') {
+      kindClient = window.ekGetClient('kind').client;
+      kindSession = kindClient ? (await kindClient.auth.getSession()).data.session : null;
+      if (kindSession) {
+        const { data } = await kindClient.from('ek_kind').select('id, vorname, nachname').eq('auth_user_id', kindSession.user.id).maybeSingle();
+        kindRow = data;
+      }
+    }
+
+    if (kindSession && kindRow) {
       document.getElementById('elternShell').hidden = true;
       document.getElementById('kindShell').hidden = false;
       document.body.style.background = '#EEF3F2';
       window.ekShell.renderKindTabBar('tagebuch');
-      await ladeKind(kindCtx.client, kindCtx.kind);
+      await ladeKind(kindClient, kindRow);
+      return;
     }
+
+    const trainerCtx = await window.ekShell.requireTrainer('login.html');
+    if (!trainerCtx) return;
+    await ladeTrainer(trainerCtx);
   })();
 
   async function ladeEinheiten(client, kindId) {
     const { data } = await client.from('ek_trainingseinheit').select('id, datum, titel, dauer_sekunden, intensitaet, zufriedenheit_emoji, notiz').eq('kind_id', kindId).order('datum', { ascending: false });
     return data || [];
+  }
+
+  // Rendert die Wochen-Balken in #wochenListe inkl. Aufklapp-Logik; wird von
+  // der Eltern- und der Trainer-Ansicht gemeinsam genutzt (identisches
+  // Markup, nur die Datengrundlage/Shell drumherum unterscheidet sich).
+  function renderWochenKarten(wochen, expandedWeekId, onToggle) {
+    document.getElementById('wochenListe').innerHTML = wochen.map((w) => {
+      const expanded = w.id === expandedWeekId;
+      return '<div class="daycard' + (expanded ? ' ek-expanded' : '') + '" data-week="' + w.id + '">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px">' +
+          '<div style="display:flex;align-items:center;gap:10px">' +
+            '<span style="font-size:14px;font-weight:600">' + w.label + '</span>' +
+            (w.aktuell ? '<span class="pill" style="background:#FDE6DF;color:#FF6B4A">Aktuell</span>' : '') +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<span style="font-size:12px;color:#407397">' + w.einheiten.length + ' Training' + (w.einheiten.length === 1 ? '' : 's') + '</span>' +
+            '<svg class="daycard-chevron" viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M9 18l6-6-6-6"/></svg>' +
+          '</div>' +
+        '</div>' +
+        (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
+          w.einheiten.map(einheitCardHtml).join('') +
+        '</div>' : '') +
+      '</div>';
+    }).join('');
+    document.querySelectorAll('[data-week]').forEach((card) => card.addEventListener('click', () => onToggle(card.dataset.week)));
   }
 
   async function ladeEltern(client, elternSession) {
@@ -189,31 +252,79 @@
         return;
       }
       if (expandedWeekId === null) expandedWeekId = wochen[0].id;
-      document.getElementById('wochenListe').innerHTML = wochen.map((w) => {
-        const expanded = w.id === expandedWeekId;
-        return '<div class="daycard' + (expanded ? ' ek-expanded' : '') + '" data-week="' + w.id + '">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:14px">' +
-            '<div style="display:flex;align-items:center;gap:10px">' +
-              '<span style="font-size:14px;font-weight:600">' + w.label + '</span>' +
-              (w.aktuell ? '<span class="pill" style="background:#FDE6DF;color:#FF6B4A">Aktuell</span>' : '') +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:8px">' +
-              '<span style="font-size:12px;color:#407397">' + w.einheiten.length + ' Training' + (w.einheiten.length === 1 ? '' : 's') + '</span>' +
-              '<svg class="daycard-chevron" viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M9 18l6-6-6-6"/></svg>' +
-            '</div>' +
-          '</div>' +
-          (expanded ? '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
-            w.einheiten.map(einheitCardHtml).join('') +
-          '</div>' : '') +
-        '</div>';
-      }).join('');
-      document.querySelectorAll('[data-week]').forEach((card) => card.addEventListener('click', () => {
-        expandedWeekId = card.dataset.week === expandedWeekId ? null : card.dataset.week;
+      renderWochenKarten(wochen, expandedWeekId, (weekId) => {
+        expandedWeekId = weekId === expandedWeekId ? null : weekId;
         ladeUndRender();
-      }));
+      });
     }
 
     renderTabs();
+    await ladeUndRender();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  }
+
+  async function ladeTrainer(trainerCtx) {
+    const { client, trainer } = trainerCtx;
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html', 'Trainingstagebuch');
+    document.getElementById('ekSidebar').style.display = 'none';
+
+    let athleten;
+    if (trainer.ist_regionaltrainer) {
+      const { data } = await client.from('ek_kind').select('id, vorname, nachname').order('vorname');
+      athleten = data || [];
+    } else {
+      const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname)').eq('trainer_id', trainer.id);
+      athleten = (data || []).map((z) => z.ek_kind).filter(Boolean);
+    }
+    if (!athleten.length) {
+      document.getElementById('content').innerHTML = '<a href="regionaltrainer.html" style="font-size:13px;font-weight:600">← Zurück zur Übersichtsseite</a><p style="font-size:14px;color:#407397">Dir sind noch keine Athlet*innen zugeordnet.</p>';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
+      return;
+    }
+    const vonUrl = new URLSearchParams(location.search).get('kind');
+    let aktivesKind = athleten.find((k) => k.id === vonUrl) || athleten[0];
+    let expandedWeekId = null;
+
+    document.getElementById('zurueckLink').hidden = false;
+    document.getElementById('tagebuchAustauschToggle').hidden = false;
+
+    function aktualisiereLinksUndTitel() {
+      document.getElementById('zurueckLink').href = 'athlet-unterseite.html?kind=' + aktivesKind.id;
+      document.getElementById('zurueckText').textContent = 'Zurück zu ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+      document.getElementById('austauschToggleLink').href = 'austausch.html?kind=' + aktivesKind.id + '&rolle=trainer';
+      const topbarTitelEl = document.getElementById('ekTopbarTitel');
+      if (topbarTitelEl) topbarTitelEl.textContent = 'Tagebuch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+    }
+
+    const picker = document.getElementById('trainerKindPicker');
+    picker.hidden = athleten.length <= 1;
+    const select = document.getElementById('trainerKindSelect');
+    select.innerHTML = athleten.map((k) => '<option value="' + k.id + '">' + k.vorname + ' ' + k.nachname + '</option>').join('');
+    select.value = aktivesKind.id;
+    select.addEventListener('change', () => {
+      aktivesKind = athleten.find((k) => k.id === select.value);
+      expandedWeekId = null;
+      aktualisiereLinksUndTitel();
+      ladeUndRender();
+    });
+
+    async function ladeUndRender() {
+      const einheiten = await ladeEinheiten(client, aktivesKind.id);
+      const wochen = gruppiereNachWoche(einheiten);
+      if (!wochen.length) {
+        document.getElementById('wochenListe').innerHTML = '<p style="font-size:13px;color:#407397">' + aktivesKind.vorname + ' hat noch keine Trainingseinheit im Tagebuch festgehalten.</p>';
+        return;
+      }
+      if (expandedWeekId === null) expandedWeekId = wochen[0].id;
+      renderWochenKarten(wochen, expandedWeekId, (weekId) => {
+        expandedWeekId = weekId === expandedWeekId ? null : weekId;
+        ladeUndRender();
+      });
+    }
+
+    aktualisiereLinksUndTitel();
     await ladeUndRender();
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
