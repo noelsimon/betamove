@@ -33,15 +33,16 @@
 
   // Dieselbe farbige Seitenleiste wie bei den Eltern-Seiten (oben), aber für
   // die Trainer*innen-Seiten (regionaltrainer/athleten-uebersicht/
-  // trainingsplan-bearbeiten/trainer-termine) — dieselbe volle Liste auf
-  // jeder dieser Seiten, damit man von überall aus überallhin kommt.
+  // dokumente/termine/trainer-termine/kommunikation) — dieselbe volle Liste
+  // auf jeder dieser Seiten, damit man von überall aus überallhin kommt.
+  // "Trainingsplan bearbeiten" ist bewusst KEIN eigener Menüpunkt mehr: wie
+  // Statistik und Austausch ist es nur noch über die Kachel einer Athletin
+  // auf athleten-uebersicht.html -> athlet-unterseite.html erreichbar.
   const TRAINER_NAV_ITEMS = [
     { key: 'dashboard', href: 'regionaltrainer.html', label: 'Übersicht', bg: '#DEE4EC', fg: '#114A7A',
       icon: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>' },
-    { key: 'athleten', href: 'athleten-uebersicht.html', label: 'Athlet*innenübersicht', bg: '#DCEEE5', fg: '#2F6A54',
+    { key: 'athleten', href: 'athleten-uebersicht.html', label: 'Kader-Athletinnen', bg: '#DCEEE5', fg: '#2F6A54',
       icon: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' },
-    { key: 'trainingsplan', href: 'trainingsplan-bearbeiten.html', label: 'Trainingsplan bearbeiten', bg: '#DCEEE5', fg: '#2F6A54',
-      icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/>' },
     { key: 'dokumente', href: 'dokumente.html', label: 'Dokumente', bg: '#F3E8CF', fg: '#9C6B1F',
       icon: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>' },
     { key: 'termine', href: 'termine.html', label: 'Termine', bg: '#F0DDD6', fg: '#A85D49',
@@ -272,6 +273,34 @@
     return (data || []).map((z) => z.ek_trainer).filter(Boolean);
   }
 
+  // Löst eine einzelne Athletin/einen Athleten für die Trainer*innen-
+  // Unterseiten (athlet-unterseite/athlet-statistik/
+  // athlet-trainingsplan-uebersicht) aus dem ?kind=-Parameter auf. Die
+  // Regionaltrainerin sieht jede*n; eine zugeordnete Trainer*in nur über
+  // ek_zuordnung — ein fremdes Kind liefert dadurch automatisch null
+  // (RLS-sicher, kein eigener Berechtigungs-Check nötig). Gibt null zurück,
+  // wenn die id fehlt, nicht existiert oder nicht zugeordnet ist.
+  async function ladeAthletFuerTrainer(client, trainer, kindId) {
+    if (!kindId) return null;
+    if (trainer.ist_regionaltrainer) {
+      const { data } = await client.from('ek_kind').select('id, vorname, nachname').eq('id', kindId).maybeSingle();
+      return data || null;
+    }
+    const { data } = await client
+      .from('ek_zuordnung').select('ek_kind(id, vorname, nachname)').eq('trainer_id', trainer.id).eq('kind_id', kindId).maybeSingle();
+    return (data && data.ek_kind) || null;
+  }
+
+  // Gemeinsamer "← Zurück zu {Name}"-Link für die drei chromelosen
+  // Athlet*innen-Unterseiten (kein Sidebar/Nav dort, analog zum genehmigten
+  // Mockup AthletUnterseite/AthletStatistik/TrainerTrainingsplanUebersicht).
+  function zurueckZuAthletHtml(athlet) {
+    return '<a href="athlet-unterseite.html?kind=' + athlet.id + '" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>' +
+      'Zurück zu ' + athlet.vorname + ' ' + athlet.nachname +
+    '</a>';
+  }
+
   // Minimale Topbar für Trainer*innen-Seiten (noch keine eigene Sidebar/Nav
   // wie bei den Eltern-Seiten, da regionaltrainer.html/
   // trainingsplan-bearbeiten.html erst noch gebaut werden — hier schon mal
@@ -417,6 +446,8 @@
     renderKindTabBar,
     ladeStreakUndLevel,
     ladeTrainerFuerKind,
+    ladeAthletFuerTrainer,
+    zurueckZuAthletHtml,
     renderTrainerTopbar,
     requireTrainer,
     requireElternOderTrainer,

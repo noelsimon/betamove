@@ -9,42 +9,30 @@
 <link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
-  .navlink2 { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; font-weight: 500; color: #114A7A; }
-  .navlink2.active { background: #DCEEE5; color: #2F6A54; font-weight: 600; }
   .daycard { border: 1px solid rgba(47,106,84,0.30); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #407397; text-transform: uppercase; letter-spacing: 0.03em; }
   .combo-custom { margin-top: 6px; }
   .uebung-row { display: flex; flex-direction: column; border: 1px solid rgba(47,106,84,0.20); border-radius: 10px; padding: 10px; background: #FAFCFB; }
-  .rt-body { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
-  .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
-  .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-  @media (max-width: 760px) { .rt-body { flex-direction: column; padding: 16px 16px 108px; } .rt-sidebar { min-width: 0 !important; } .rt-sidebar > nav { display: none !important; } }
+  .at-body { max-width: 760px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 20px; }
+  @media (max-width: 760px) { .at-body { padding: 16px 16px 108px; } }
 </style>
 </head>
 <body class="ek-body">
 <div style="width:100%;min-height:100vh;box-sizing:border-box;background:var(--ek-bg)">
   <div class="ek-topbar" id="ekTopbar"></div>
   <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
-  <div class="rt-body" id="content" hidden>
-
-    <div class="rt-sidebar">
-      <div class="card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">
-        <span style="font-size:15px;font-weight:600">Meine Athlet*innen</span>
-        <span style="font-size:13px;color:#407397" id="athletenLabel">–</span>
-      </div>
-      <div id="athletAuswahlFeld" hidden class="field"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
-      <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
-      <div class="card" style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
-        Hinweis: Du siehst hier nur deine zugeordneten Athlet*innen. Die Regionaltrainerin sieht hier den gesamten Kader.
-      </div>
-    </div>
-
-    <div class="rt-main">
+  <div class="at-body" id="content" hidden>
 
       <div>
+        <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+          <span id="zurueckText">Zurück</span>
+        </a>
         <h1 style="font-size:26px" id="pageTitle">Trainingsplan bearbeiten</h1>
         <p style="margin:6px 0 0;font-size:15px;color:#407397">Änderungen erscheinen sofort bei der Athletin/dem Athleten und den Eltern unter „Trainingsplan".</p>
       </div>
+
+      <div id="athletAuswahlFeld" hidden class="field" style="max-width:320px"><label>Athlet*in</label><select class="input" id="athletAuswahl"></select></div>
 
       <div class="card" style="display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;flex-wrap:wrap;gap:14px">
@@ -70,9 +58,7 @@
         <button class="btn" id="speichern" style="background:#2F6A54">Änderungen speichern</button>
       </div>
 
-    </div>
   </div>
-  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -180,8 +166,6 @@
     const { client, trainer } = ctx;
     const istRegio = !!trainer.ist_regionaltrainer;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
-    document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('trainingsplan');
-    document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('trainingsplan');
 
     let athleten;
     if (istRegio) {
@@ -197,7 +181,6 @@
       document.getElementById('content').hidden = false;
       return;
     }
-    document.getElementById('athletenLabel').textContent = athleten.length + ' zugeordnet: ' + athleten.map((a) => a.vorname + ' ' + a.nachname).join(', ');
     document.getElementById('athletAuswahlFeld').hidden = athleten.length <= 1;
     const auswahl = document.getElementById('athletAuswahl');
     auswahl.innerHTML = athleten.map((a) => '<option value="' + a.id + '">' + a.vorname + ' ' + a.nachname + '</option>').join('');
@@ -259,6 +242,8 @@
 
     async function ladeAthlet() {
       document.getElementById('pageTitle').textContent = 'Trainingsplan von ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname + ' bearbeiten';
+      document.getElementById('zurueckText').textContent = 'Zurück zu ' + aktiverAthlet.vorname + ' ' + aktiverAthlet.nachname;
+      document.getElementById('zurueckLink').href = 'athlet-trainingsplan-uebersicht.html?kind=' + aktiverAthlet.id;
       geloeschteUebungIds = [];
       const { data: gefundenerPlan } = await client.from('ek_trainingsplan').select('id, name, phase_text').eq('kind_id', aktiverAthlet.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       plan = gefundenerPlan;

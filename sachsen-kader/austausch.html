@@ -31,7 +31,7 @@
           <div>
             <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
-              Zurück zur Übersichtsseite
+              <span id="zurueckText">Zurück zur Übersichtsseite</span>
             </a>
             <h1 id="pageTitle" style="font-size:26px">Austausch mit Trainer*in</h1>
           </div>
@@ -189,8 +189,13 @@
     const canPost = true; // Kind, Trainer*in und Eltern dürfen alle schreiben
     document.getElementById('neuerBeitragBtn').hidden = !canPost;
 
-    const zurueckHref = rolle === 'eltern' ? 'uebersicht.html' : rolle === 'kind' ? 'kind-start.html' : 'regionaltrainer.html';
-    document.getElementById('zurueckLink').href = zurueckHref;
+    function aktualisiereZurueckLink() {
+      const href = rolle === 'eltern' ? 'uebersicht.html' : rolle === 'kind' ? 'kind-start.html' : ('athlet-unterseite.html?kind=' + aktivesKind.id);
+      document.getElementById('zurueckLink').href = href;
+      if (rolle === 'trainer') {
+        document.getElementById('zurueckText').textContent = 'Zurück zu ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+      }
+    }
 
     function renderTabs() {
       if (rolle !== 'eltern') return;
@@ -368,6 +373,7 @@
 
     async function ladeAlles() {
       document.getElementById('pageTitle').textContent = 'Austausch: ' + aktivesKind.vorname + (aktivesKind.nachname ? ' ' + aktivesKind.nachname : '');
+      aktualisiereZurueckLink();
       trainerListe = await window.ekShell.ladeTrainerFuerKind(client, aktivesKind.id);
       if (rolle === 'eltern') {
         familieVonKind = familie;

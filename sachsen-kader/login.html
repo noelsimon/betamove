@@ -230,7 +230,7 @@
       trainer = { ist_regionaltrainer: false };
     }
     btn.disabled = false; btn.textContent = 'Anmelden';
-    location.href = trainer.ist_regionaltrainer ? 'regionaltrainer.html' : 'trainingsplan-bearbeiten.html';
+    location.href = 'regionaltrainer.html';
   });
 
   trRegisterForm.addEventListener('submit', async (e) => {
@@ -258,7 +258,7 @@
         errEl.textContent = 'Konto konnte nicht eingerichtet werden: ' + upsertError.message;
         return;
       }
-      location.href = 'trainingsplan-bearbeiten.html';
+      location.href = 'regionaltrainer.html';
       return;
     }
     btn.disabled = false; btn.textContent = 'Konto anlegen';

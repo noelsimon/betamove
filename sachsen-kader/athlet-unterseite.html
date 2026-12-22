@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Athletin — Sachsen-Kader</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .at-body { max-width: 640px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 20px; }
+  .entrycard { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+  @media (max-width: 760px) { .at-body { padding: 16px 16px 108px; } }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:var(--ek-bg)">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="at-body" id="content" hidden>
+
+    <div>
+      <a href="athleten-uebersicht.html" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+        Zurück zu Kader-Athletinnen
+      </a>
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="width:56px;height:56px;border-radius:999px;background:#5B4B8A;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;flex-shrink:0" id="athletAvatar"></div>
+        <div>
+          <h1 style="font-size:24px" id="athletName"></h1>
+          <p style="margin:4px 0 0;font-size:13px;color:#407397" id="athletTrainerLabel"></p>
+        </div>
+      </div>
+    </div>
+
+    <a href="#" id="linkStatistik" class="card entrycard">
+      <span style="width:42px;height:42px;border-radius:12px;background:#E6E1F2;color:#8456CE;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+      </span>
+      <span style="flex:1">
+        <span style="display:block;font-weight:600;font-size:15px;color:#114A7A">Statistik</span>
+        <span style="display:block;font-size:12.5px;color:#407397">Kennzahlen, Trainingsarten &amp; Zufriedenheit</span>
+      </span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#AAB4BE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+
+    <a href="#" id="linkTrainingsplan" class="card entrycard">
+      <span style="width:42px;height:42px;border-radius:12px;background:#DCEEE5;color:#2F6A54;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h6"/></svg>
+      </span>
+      <span style="flex:1">
+        <span style="display:block;font-weight:600;font-size:15px;color:#114A7A">Trainingsplan</span>
+        <span style="display:block;font-size:12.5px;color:#407397">Übersicht ansehen, bei Bedarf anpassen</span>
+      </span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#AAB4BE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+
+    <a href="#" id="linkAustausch" class="card entrycard">
+      <span style="width:42px;height:42px;border-radius:12px;background:#DCEEF0;color:#1F6E7A;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 19c.1-2.2 1.6-3.8 3.6-4.1"/></svg>
+      </span>
+      <span style="flex:1">
+        <span style="display:block;font-weight:600;font-size:15px;color:#114A7A">Austausch</span>
+        <span style="display:block;font-size:12.5px;color:#407397">Beiträge &amp; Direktnachricht</span>
+      </span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#AAB4BE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  (async function () {
+    const ctx = await window.ekShell.requireTrainer('login.html');
+    if (!ctx) return;
+    const { client, trainer } = ctx;
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+
+    const kindId = new URLSearchParams(location.search).get('kind');
+    const athlet = await window.ekShell.ladeAthletFuerTrainer(client, trainer, kindId);
+    if (!athlet) {
+      document.getElementById('content').innerHTML = '<a href="athleten-uebersicht.html" style="font-size:13px;font-weight:600">← Zurück zu Kader-Athletinnen</a><p style="font-size:14px;color:#407397">Diese Athletin ist dir nicht zugeordnet oder existiert nicht.</p>';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
+      return;
+    }
+
+    document.title = athlet.vorname + ' ' + athlet.nachname + ' — Sachsen-Kader';
+    document.getElementById('athletAvatar').textContent = window.ekShell.initialenAus(athlet.vorname + ' ' + athlet.nachname);
+    document.getElementById('athletName').textContent = athlet.vorname + ' ' + athlet.nachname;
+    const trainerListe = await window.ekShell.ladeTrainerFuerKind(client, athlet.id);
+    document.getElementById('athletTrainerLabel').textContent = trainerListe.length
+      ? trainerListe.map((t) => t.vorname + ' ' + t.nachname).join(', ')
+      : 'Noch keine Trainer*in zugeordnet';
+
+    document.getElementById('linkStatistik').href = 'athlet-statistik.html?kind=' + athlet.id;
+    document.getElementById('linkTrainingsplan').href = 'athlet-trainingsplan-uebersicht.html?kind=' + athlet.id;
+    document.getElementById('linkAustausch').href = 'austausch.html?kind=' + athlet.id;
+
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>

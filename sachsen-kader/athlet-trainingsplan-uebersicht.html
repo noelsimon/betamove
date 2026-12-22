@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingsplan — Sachsen-Kader</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets-min/favicon-32.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/sachsenkader.css">
+<style>
+  .at-body { max-width: 640px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 18px; }
+  .k-tag-card { border-radius: 14px; overflow: hidden; }
+  .k-tag-head { display: flex; align-items: center; gap: 14px; border: none; padding: 11px 14px; background: transparent; cursor: pointer; width: 100%; box-sizing: border-box; text-align: left; font: inherit; }
+  .k-monat-cell { aspect-ratio: 1; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; font: inherit; }
+  @media (max-width: 760px) { .at-body { padding: 16px 16px 108px; } }
+</style>
+</head>
+<body class="ek-body">
+<div style="width:100%;min-height:100vh;box-sizing:border-box;background:var(--ek-bg)">
+  <div class="ek-topbar" id="ekTopbar"></div>
+  <div id="loading" style="padding:32px;font-size:14px;color:#407397">Lädt …</div>
+  <div class="at-body" id="content" hidden>
+
+    <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between">
+      <div>
+        <a href="#" id="zurueckLink" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:8px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
+          <span id="zurueckText">Zurück</span>
+        </a>
+        <h1 style="font-size:24px" id="pageTitle">Trainingsplan</h1>
+      </div>
+      <a href="#" id="anpassenBtn" class="btn" style="background:#2F6A54">Anpassen</a>
+    </div>
+
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Aktueller Plan</div>
+        <div style="font-size:18px;font-weight:600;margin-top:2px" id="planName"></div>
+      </div>
+      <span class="pill" style="background:#DCEEE5;color:#2F6A54" id="planPhase"></span>
+    </div>
+
+    <div style="padding:14px 0;flex-shrink:0">
+      <div style="display:flex;gap:6px;background:#ffffff;padding:4px;border-radius:999px;border:1px solid rgba(17,74,122,0.15)">
+        <button type="button" id="wocheTab" style="flex:1;padding:8px;border:none;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">Woche</button>
+        <button type="button" id="monatTab" style="flex:1;padding:8px;border:none;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">Monat</button>
+      </div>
+    </div>
+    <div id="wocheView"></div>
+    <div id="monatView" hidden></div>
+
+  </div>
+</div>
+<script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="../js/sachsenkader-client.js"></script>
+<script src="../js/sachsenkader-shell.js"></script>
+<script>
+(function () {
+  function uebungenHtml(uebungenDesTags) {
+    if (!uebungenDesTags.length) return '';
+    return '<div style="display:flex;flex-direction:column;gap:6px">' + uebungenDesTags.map((u) =>
+      '<div style="font-size:12px;background:#F4F6F9;border-radius:8px;padding:6px 10px"><strong>' + u.name + '</strong>' + (u.anzahl_text ? ' · ' + u.anzahl_text : '') + (u.spezifikation ? '<div style="color:#407397;font-size:11.5px;margin-top:2px">' + u.spezifikation + '</div>' : '') + '</div>'
+    ).join('') + '</div>';
+  }
+
+  (async function () {
+    const ctx = await window.ekShell.requireTrainer('login.html');
+    if (!ctx) return;
+    const { client, trainer } = ctx;
+    window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+
+    const kindId = new URLSearchParams(location.search).get('kind');
+    const athlet = await window.ekShell.ladeAthletFuerTrainer(client, trainer, kindId);
+    if (!athlet) {
+      document.getElementById('content').innerHTML = '<a href="athleten-uebersicht.html" style="font-size:13px;font-weight:600">← Zurück zu Kader-Athletinnen</a><p style="font-size:14px;color:#407397">Diese Athletin ist dir nicht zugeordnet oder existiert nicht.</p>';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
+      return;
+    }
+
+    document.title = 'Trainingsplan von ' + athlet.vorname + ' — Sachsen-Kader';
+    document.getElementById('pageTitle').textContent = 'Trainingsplan von ' + athlet.vorname;
+    document.getElementById('zurueckText').textContent = 'Zurück zu ' + athlet.vorname + ' ' + athlet.nachname;
+    document.getElementById('zurueckLink').href = 'athlet-unterseite.html?kind=' + athlet.id;
+    document.getElementById('anpassenBtn').href = 'trainingsplan-bearbeiten.html?kind=' + athlet.id;
+
+    const { data: plan } = await client.from('ek_trainingsplan').select('id, name, phase_text').eq('kind_id', athlet.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    document.getElementById('planName').textContent = plan ? plan.name : 'Noch kein Trainingsplan hinterlegt';
+    document.getElementById('planPhase').textContent = plan ? (plan.phase_text || '') : '';
+    document.getElementById('planPhase').hidden = !plan || !plan.phase_text;
+
+    let tage = [], uebungenMap = {};
+    if (plan) {
+      const { data: tageData } = await client.from('ek_trainingstag').select('id, wochentag, datum, titel, dauer_text, ist_ruhetag, ist_kadertraining, fokus, hinweis').eq('trainingsplan_id', plan.id).order('datum');
+      tage = tageData || [];
+      const tagIds = tage.map((t) => t.id);
+      const { data: uebungen } = tagIds.length
+        ? await client.from('ek_uebung').select('id, trainingstag_id, name, anzahl_text, spezifikation').in('trainingstag_id', tagIds).order('reihenfolge')
+        : { data: [] };
+      (uebungen || []).forEach((u) => { (uebungenMap[u.trainingstag_id] = uebungenMap[u.trainingstag_id] || []).push(u); });
+    }
+
+    const heute = window.ekHeute();
+    let ansicht = 'woche';
+    let expandedTagId = tage.find((t) => t.datum === heute) ? tage.find((t) => t.datum === heute).id : null;
+    let selectedMonatDatum = heute;
+    let monatBezugsdatum = new Date();
+    const heuteJahrMonat = heute.slice(0, 7);
+    if (tage.length && !tage.some((t) => t.datum.slice(0, 7) === heuteJahrMonat)) {
+      const naechster = tage.slice().sort((a, b) =>
+        Math.abs(new Date(a.datum + 'T00:00:00') - new Date(heute + 'T00:00:00')) -
+        Math.abs(new Date(b.datum + 'T00:00:00') - new Date(heute + 'T00:00:00'))
+      )[0];
+      monatBezugsdatum = new Date(naechster.datum + 'T00:00:00');
+      selectedMonatDatum = naechster.datum;
+    }
+
+    function setAnsicht(a) {
+      ansicht = a;
+      document.getElementById('wocheTab').style.cssText = 'flex:1;padding:8px;border:none;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;background:' + (a === 'woche' ? '#114A7A' : '#ffffff') + ';color:' + (a === 'woche' ? '#ffffff' : '#114A7A');
+      document.getElementById('monatTab').style.cssText = 'flex:1;padding:8px;border:none;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;background:' + (a === 'monat' ? '#114A7A' : '#ffffff') + ';color:' + (a === 'monat' ? '#ffffff' : '#114A7A');
+      document.getElementById('wocheView').hidden = a !== 'woche';
+      document.getElementById('monatView').hidden = a !== 'monat';
+    }
+    document.getElementById('wocheTab').addEventListener('click', () => setAnsicht('woche'));
+    document.getElementById('monatTab').addEventListener('click', () => setAnsicht('monat'));
+
+    function renderWoche() {
+      if (!tage.length) {
+        document.getElementById('wocheView').innerHTML = '<p style="font-size:13px;color:#407397">Noch kein Trainingsplan hinterlegt.</p>';
+        return;
+      }
+      const planWoche = plan && plan.phase_text ? plan.phase_text : (plan ? plan.name : '');
+      document.getElementById('wocheView').innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:8px">' +
+          (planWoche ? '<div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + planWoche + '</div>' : '') +
+          tage.map((t) => {
+            const expanded = t.id === expandedTagId;
+            const istHeute = t.datum === heute;
+            const border = istHeute ? '2px solid #FF6B4A' : (t.ist_ruhetag ? '1px solid transparent' : '1px solid rgba(17,74,122,0.2)');
+            const bg = t.ist_ruhetag ? '#DEE4EC' : '#ffffff';
+            const farbe = t.ist_ruhetag ? '#407397' : '#114A7A';
+            const titelFarbe = t.ist_ruhetag ? '#407397' : '#2F6A54';
+            const tagtypLabel = t.ist_ruhetag ? '–' : ((t.dauer_text || '–') + (t.ist_kadertraining ? ' · Kadertraining' : ' · Eigenständiges Training'));
+            return '<div class="k-tag-card" style="border:' + border + ';background:' + bg + '" data-ktag="' + t.id + '">' +
+              '<button type="button" class="k-tag-head" data-ktoggle="' + t.id + '">' +
+                '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:38px;flex-shrink:0">' +
+                  '<span style="font-weight:600;font-size:12.5px;color:' + farbe + '">' + t.wochentag.slice(0, 2) + '</span>' +
+                  '<span style="font-size:10.5px;color:#407397">' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</span>' +
+                '</div>' +
+                '<div style="flex:1;min-width:0">' +
+                  '<div style="display:flex;align-items:center;gap:8px">' +
+                    '<div style="font-size:13.5px;font-weight:600;color:' + titelFarbe + '">' + t.titel + '</div>' +
+                    (istHeute ? '<span style="font-size:9.5px;font-weight:700;color:#FF6B4A;background:#FDE6DF;padding:2px 7px;border-radius:999px">HEUTE</span>' : '') +
+                  '</div>' +
+                  '<div style="font-size:11.5px;color:#407397">' + tagtypLabel + '</div>' +
+                '</div>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="#407397" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;transform:' + (expanded ? 'rotate(90deg)' : 'rotate(0deg)') + '" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>' +
+              '</button>' +
+              (expanded ? '<div style="background:#ffffff;padding:2px 14px 14px;display:flex;flex-direction:column;gap:7px">' +
+                (t.hinweis ? '<p style="margin:0;font-size:11.5px;color:#407397">' + t.hinweis + '</p>' : '') +
+                uebungenHtml(uebungenMap[t.id] || []) +
+              '</div>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>';
+      document.querySelectorAll('[data-ktoggle]').forEach((btn) => btn.addEventListener('click', () => {
+        expandedTagId = btn.dataset.ktoggle === expandedTagId ? null : btn.dataset.ktoggle;
+        renderWoche();
+      }));
+    }
+
+    const WOCHENTAG_KURZ = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    function renderMonat() {
+      const jahr = monatBezugsdatum.getFullYear();
+      const monat = monatBezugsdatum.getMonth();
+      const monatLabel = monatBezugsdatum.toLocaleDateString('de-DE', { month: 'long' });
+      const ersterDesMonats = new Date(jahr, monat, 1);
+      const montagsOffset = (ersterDesMonats.getDay() + 6) % 7;
+      const gridStart = new Date(jahr, monat, 1 - montagsOffset);
+      const letzterDesMonats = new Date(jahr, monat + 1, 0);
+      const tageGesamt = montagsOffset + letzterDesMonats.getDate();
+      const wochenAnzahl = Math.ceil(tageGesamt / 7);
+
+      const tageByDatum = {};
+      tage.forEach((t) => { tageByDatum[t.datum] = t; });
+
+      let monatDetailTag = null;
+      const wochenHtml = [];
+      for (let w = 0; w < wochenAnzahl; w++) {
+        let zellen = '';
+        for (let d = 0; d < 7; d++) {
+          const datumObj = new Date(gridStart.getTime() + (w * 7 + d) * 86400000);
+          const datumStr = window.ekDatumStr(datumObj);
+          const ausserhalb = datumObj.getMonth() !== monat;
+          const istHeute = datumStr === heute;
+          const t = tageByDatum[datumStr];
+          const selected = datumStr === selectedMonatDatum;
+          if (selected && t) monatDetailTag = t;
+          const punktFarbe = t ? (t.ist_ruhetag ? '#AAB4BE' : '#2EC4B6') : null;
+          const border = istHeute ? '2px solid #FF6B4A' : (selected && t ? '2px solid ' + punktFarbe : '1px solid rgba(17,74,122,0.15)');
+          const bg = selected && t ? punktFarbe + '22' : '#ffffff';
+          zellen += '<button type="button" class="k-monat-cell" style="border:' + border + ';background:' + bg + ';opacity:' + (ausserhalb ? 0.4 : 1) + '" data-mdatum="' + datumStr + '">' +
+            '<span style="font-size:11.5px;font-weight:700;color:#114A7A">' + datumObj.getDate() + '</span>' +
+            (punktFarbe ? '<span style="width:5px;height:5px;border-radius:999px;background:' + punktFarbe + '"></span>' : '<span style="width:5px;height:5px"></span>') +
+          '</button>';
+        }
+        wochenHtml.push('<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px">' + zellen + '</div>');
+      }
+
+      const detailHtml = monatDetailTag ? (function (t) {
+        const titelFarbe = t.ist_ruhetag ? '#407397' : '#2F6A54';
+        const info = t.ist_ruhetag ? '–' : ((t.dauer_text || '–') + (t.ist_kadertraining ? ' · Kadertraining' : ' · Eigenständiges Training'));
+        return '<div style="background:#ffffff;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:7px">' +
+          '<div style="display:flex;align-items:center;gap:8px">' +
+            '<span style="font-size:12px;font-weight:700;color:#407397">' + t.wochentag + ', ' + new Date(t.datum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '</span>' +
+            (t.datum === heute ? '<span style="font-size:9.5px;font-weight:700;color:#FF6B4A;background:#FDE6DF;padding:2px 7px;border-radius:999px">HEUTE</span>' : '') +
+          '</div>' +
+          '<div style="font-size:14.5px;font-weight:700;color:' + titelFarbe + '">' + t.titel + '</div>' +
+          '<div style="font-size:11.5px;color:#407397">' + info + '</div>' +
+          (t.hinweis ? '<p style="margin:0;font-size:11.5px;color:#407397">' + t.hinweis + '</p>' : '') +
+          uebungenHtml(uebungenMap[t.id] || []) +
+        '</div>';
+      })(monatDetailTag) : (selectedMonatDatum && !tageByDatum[selectedMonatDatum] ? '<p style="font-size:12px;color:#407397">Kein Eintrag für diesen Tag.</p>' : '');
+
+      document.getElementById('monatView').innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:10px">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+            '<button type="button" class="btn-ghost" id="monatVor" style="padding:6px 14px">←</button>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">' + monatLabel + '</div>' +
+            '<button type="button" class="btn-ghost" id="monatNaech" style="padding:6px 14px">→</button>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font-size:10.5px;font-weight:600;color:#407397;text-align:center">' +
+            WOCHENTAG_KURZ.map((w) => '<div>' + w + '</div>').join('') +
+          '</div>' +
+          wochenHtml.join('') +
+          '<div style="display:flex;flex-wrap:wrap;gap:10px;padding:2px 2px 0">' +
+            '<div style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:999px;background:#2EC4B6;flex-shrink:0"></span><span style="font-size:10.5px;color:#407397">Training</span></div>' +
+            '<div style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:999px;background:#AAB4BE;flex-shrink:0"></span><span style="font-size:10.5px;color:#407397">Ruhetag</span></div>' +
+          '</div>' +
+          detailHtml +
+        '</div>';
+      document.getElementById('monatVor').addEventListener('click', () => {
+        monatBezugsdatum = new Date(jahr, monat - 1, 1);
+        renderMonat();
+      });
+      document.getElementById('monatNaech').addEventListener('click', () => {
+        monatBezugsdatum = new Date(jahr, monat + 1, 1);
+        renderMonat();
+      });
+      document.querySelectorAll('[data-mdatum]').forEach((btn) => btn.addEventListener('click', () => {
+        selectedMonatDatum = btn.dataset.mdatum;
+        renderMonat();
+      }));
+    }
+
+    setAnsicht('woche');
+    renderWoche();
+    renderMonat();
+    document.getElementById('loading').hidden = true;
+    document.getElementById('content').hidden = false;
+  })();
+})();
+</script>
+</body>
+</html>
