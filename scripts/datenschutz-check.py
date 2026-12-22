@@ -32,6 +32,7 @@ os.chdir(ROOT)
 # datenschutz.html beschrieben sein (siehe REQUIRED_IN_POLICY).
 ALLOWED_RESOURCE_HOSTS = {
     "nzmszupobienfwjaqcmw.supabase.co",  # Supabase (Auftragsverarbeiter)
+    "widgets.yolawo.de",  # Yolawo-Buchungswidget, siehe datenschutz.html Abschnitt 4a
 }
 # Begriffe, die in der Datenschutzerklärung vorkommen müssen, weil der
 # jeweilige Dienst im Code verwendet wird (Muster im Code -> Begriff)
@@ -39,6 +40,7 @@ REQUIRED_IN_POLICY = {
     r"supabase": "Supabase",
     r"api\.resend\.com": "Resend",
     r"localStorage": "Local Storage",
+    r"widgets\.yolawo\.de": "Yolawo",
 }
 LEGAL_PAGES = ["impressum", "datenschutz", "agb", "widerruf"]
 TRACKING = re.compile(
