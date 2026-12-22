@@ -96,10 +96,23 @@
   // ergibt sich daraus, welcher der drei Clients gerade eine Session hat,
   // statt (wie im Mockup) über einen Demo-Umschalter. Reihenfolge Eltern ->
   // Kind -> Trainer, analog zu trainingsplan.html.
+  //
+  // Eltern/Trainer/Kind nutzen bewusst drei unabhängige Supabase-Sessions
+  // (eigene storageKeys), damit sie auf einem gemeinsamen Familiengerät
+  // nebeneinander bestehen können. Ohne einen expliziten Hinweis, über
+  // welchen Link diese Seite aufgerufen wurde, würde eine zufällig noch
+  // offene Eltern- oder Kind-Session einer Trainer*in untergeschoben
+  // werden — die Linkziele hängen deshalb ein "&rolle=…" an, und nur wenn
+  // das fehlt (z. B. direkter Aufruf/Lesezeichen), wird wie bisher der
+  // Reihe nach geprüft.
   (async function () {
    try {
-    const { client: elternClient } = window.ekGetClient('eltern');
-    const elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+    const rolleHint = new URLSearchParams(location.search).get('rolle');
+    let elternClient = null, elternSession = null;
+    if (!rolleHint || rolleHint === 'eltern') {
+      elternClient = window.ekGetClient('eltern').client;
+      elternSession = elternClient ? (await elternClient.auth.getSession()).data.session : null;
+    }
 
     let client, kinder, aktivesKind, rolle, familie; // rolle: 'eltern' | 'kind' | 'trainer'
     let trainerSelbst = null; // nur bei rolle === 'trainer'
@@ -123,12 +136,14 @@
       const vonUrl = new URLSearchParams(location.search).get('kind');
       aktivesKind = kinder.find((k) => k.id === vonUrl) || kinder[0];
     } else {
-      const { client: kindClient } = window.ekGetClient('kind');
-      const kindSession = kindClient ? (await kindClient.auth.getSession()).data.session : null;
-      let kindRow = null;
-      if (kindSession) {
-        const { data } = await kindClient.from('ek_kind').select('id, vorname, nachname').eq('auth_user_id', kindSession.user.id).maybeSingle();
-        kindRow = data;
+      let kindClient = null, kindSession = null, kindRow = null;
+      if (!rolleHint || rolleHint === 'kind') {
+        kindClient = window.ekGetClient('kind').client;
+        kindSession = kindClient ? (await kindClient.auth.getSession()).data.session : null;
+        if (kindSession) {
+          const { data } = await kindClient.from('ek_kind').select('id, vorname, nachname').eq('auth_user_id', kindSession.user.id).maybeSingle();
+          kindRow = data;
+        }
       }
 
       if (kindSession && kindRow) {

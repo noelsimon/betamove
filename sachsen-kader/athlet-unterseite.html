@@ -102,7 +102,7 @@
 
     document.getElementById('linkStatistik').href = 'athlet-statistik.html?kind=' + athlet.id;
     document.getElementById('linkTrainingsplan').href = 'athlet-trainingsplan-uebersicht.html?kind=' + athlet.id;
-    document.getElementById('linkAustausch').href = 'austausch.html?kind=' + athlet.id;
+    document.getElementById('linkAustausch').href = 'austausch.html?kind=' + athlet.id + '&rolle=trainer';
     document.getElementById('linkTrainerVerwalten').href = 'athlet-trainer-verwalten.html?kind=' + athlet.id;
     document.getElementById('trainerVerwaltenSub').textContent = trainerListe.length
       ? trainerListe.map((t) => t.vorname + ' ' + t.nachname).join(', ')
