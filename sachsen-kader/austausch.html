@@ -172,6 +172,7 @@
         trainerSelbstUserId = trainerCtx.session.user.id;
         window.ekShell.renderTrainerTopbar(trainerSelbst, client, 'login.html', 'Austausch mit Trainer*in');
         document.getElementById('ekSidebar').style.display = 'none';
+        document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('athleten');
 
         if (trainerSelbst.ist_regionaltrainer) {
           const { data } = await client.from('ek_kind').select('id, vorname, nachname, auth_user_id').order('vorname');
