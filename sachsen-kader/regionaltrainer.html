@@ -27,14 +27,7 @@
   <div class="rt-body" id="content" hidden>
 
     <div class="rt-sidebar">
-      <div class="card" style="background:#DEE4EC;border:none;padding:18px 20px;display:flex;flex-direction:column;gap:2px;box-shadow:none">
-        <span style="font-size:15px;font-weight:600">DAV Landesverband Sachsen</span>
-        <span style="font-size:13px;color:#407397" id="kaderCountLabel">– Athlet*innen im Kader</span>
-      </div>
       <nav id="trainerNav" style="display:flex;flex-direction:column;gap:4px"></nav>
-      <div class="card" id="nichtRegioHinweis" hidden style="background:#F3E8CF;color:#9C6B1F;border:none;box-shadow:none;font-size:12px;line-height:1.5">
-        Du siehst dieses Dashboard eingeschränkt auf deine eigenen Athlet*innen – Dokumente, Kader-weite Termine, Ankündigungen und Registrierungen verwaltet die Regionaltrainerin.
-      </div>
     </div>
 
     <div class="rt-main">
@@ -186,7 +179,6 @@
     document.getElementById('trainerNav').innerHTML = window.ekShell.trainerNavHtml('dashboard');
     document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('dashboard');
 
-    document.getElementById('nichtRegioHinweis').hidden = istRegio;
     ['dokCard', 'terminCard', 'regCard', 'ankuendigungCard'].forEach((id) => { document.getElementById(id).hidden = !istRegio; });
 
     document.getElementById('regLink').value = location.origin + '/sachsen-kader/registrieren.html';
@@ -205,7 +197,6 @@
       const { data } = await client.from('ek_zuordnung').select('ek_kind(id, vorname, nachname, familie_id)').eq('trainer_id', trainer.id);
       athleten = (data || []).map((z) => z.ek_kind).filter(Boolean);
     }
-    document.getElementById('kaderCountLabel').textContent = athleten.length + ' Athlet*in' + (athleten.length === 1 ? '' : 'nen') + ' im Kader';
     document.getElementById('statAthleten').textContent = String(athleten.length);
 
     document.getElementById('tFuerWen').innerHTML = '<option value="">Gesamter Kader</option>' + athleten.map((a) => '<option value="' + a.id + '">Nur ' + a.vorname + ' ' + a.nachname + '</option>').join('');
