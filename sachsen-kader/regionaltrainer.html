@@ -17,6 +17,11 @@
   .rt-sidebar { flex: 1 1 240px; min-width: 220px; display: flex; flex-direction: column; gap: 18px; }
   .rt-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
   .chip-x { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; font-weight: 700; }
+  .events-scroll { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 6px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
+  .event-card { flex: 0 0 230px; scroll-snap-align: start; border: 1px solid rgba(17,74,122,0.14); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #ffffff; }
+  .event-daybadge { width: 40px; height: 40px; border-radius: 10px; background: #E6E1F2; color: #5B4B8A; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; line-height: 1.1; flex-shrink: 0; }
+  .event-daybadge span { font-size: 10px; font-weight: 600; text-transform: uppercase; }
+  .rsvp-icon-btn { width: 32px; height: 32px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 </style>
 </head>
 <body class="ek-body">
@@ -40,7 +45,7 @@
         </div>
         <div class="card" style="display:flex;flex-direction:column;gap:6px">
           <span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:#F0DDD6;color:#A85D49"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
-          <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">RSVPs nächste Sichtung</span>
+          <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Termine</span>
           <span style="font-size:16px;font-weight:600" id="statRsvp">–</span>
         </div>
         <div class="card" style="display:flex;flex-direction:column;gap:6px">
@@ -48,6 +53,16 @@
           <span style="font-size:12px;font-weight:600;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Neue Elternfragen (7 Tage)</span>
           <span style="font-size:20px;font-weight:600" id="statFragen">–</span>
         </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <h3 style="font-size:17px">Nächste Termine</h3>
+        <div class="events-scroll" id="naechsteTermine"><p style="margin:0;font-size:13px;color:#407397">Lädt …</p></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:16px">
+        <h3 style="font-size:17px">Ankündigungen</h3>
+        <div id="dashAnkuendigungen" style="display:flex;flex-direction:column;gap:16px"><p style="margin:0;font-size:13px;color:#407397">Lädt …</p></div>
       </div>
 
       <div class="card" id="dokCard" style="display:flex;flex-direction:column;gap:16px">
@@ -110,12 +125,6 @@
         </div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:16px">
-        <h3 style="font-size:17px">Trainer-Zuordnung verwalten</h3>
-        <p style="margin:0;font-size:13px;color:#407397">Welche Trainerin bzw. welcher Trainer ist für welche Athletin zuständig – eine Athletin kann mehrere Trainer*innen haben.</p>
-        <div id="zuordnungListe" style="display:flex;flex-direction:column;gap:10px"></div>
-      </div>
-
       <div class="card" id="regCard" style="display:flex;flex-direction:column;gap:16px">
         <h3 style="font-size:17px">Eltern-Registrierungslink</h3>
         <p style="margin:0;font-size:13px;color:#407397">Ein einziger Link für den gesamten Kader. Eltern wählen beim Registrieren ihre Athletin bzw. ihren Athleten aus einer Liste – jede Anmeldung landet danach unten zur kurzen manuellen Bestätigung, auch bei eindeutigem Namen (so wird nie aus Versehen das falsche Kind zugeordnet).</p>
@@ -135,9 +144,24 @@
       </div>
 
       <div class="card" id="ankuendigungCard" style="display:flex;flex-direction:column;gap:14px">
-        <h3 style="font-size:17px">Neue Ankündigung an alle Eltern</h3>
+        <h3 style="font-size:17px">Neue Ankündigung</h3>
         <div class="field"><label>Titel</label><input class="input" id="aTitel" placeholder="z. B. Änderung Trainingszeiten"></div>
-        <div class="field"><label>Text</label><textarea class="input" id="aText" placeholder="Nachricht an alle Kader-Eltern" style="min-height:140px;resize:vertical"></textarea></div>
+        <div class="field"><label>Text</label><textarea class="input" id="aText" placeholder="Nachricht an die Zielgruppe" style="min-height:140px;resize:vertical"></textarea></div>
+        <div class="field"><label>Zielgruppe</label>
+          <select class="input" id="aZielgruppe">
+            <option value="alle">Alle (Eltern, Trainer*innen &amp; Kinder)</option>
+            <option value="eltern">Nur Eltern</option>
+            <option value="trainer">Nur Trainer*innen</option>
+            <option value="kind">Nur Kinder</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+          <input type="checkbox" id="aIstUmfrage"> Als Umfrage anlegen (Antwortoptionen statt Kommentare)
+        </label>
+        <div id="aUmfrageBox" hidden style="display:flex;flex-direction:column;gap:8px;background:var(--ek-bg);border-radius:12px;padding:12px">
+          <div id="aUmfrageOptionenListe" style="display:flex;flex-direction:column;gap:8px"></div>
+          <button class="btn-ghost" id="aUmfrageOptionHinzu" type="button" style="border-color:#5B4B8A;color:#5B4B8A;align-self:flex-start">+ Option hinzufügen</button>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
           <div class="field"><label>Termine verknüpfen (optional, mehrere möglich)</label>
             <div id="aTermineListe" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;border:1px solid rgba(17,74,122,0.20);border-radius:10px;padding:10px;font-size:13px">– keine Termine vorhanden –</div>
@@ -230,6 +254,132 @@
       const abgesagt = relevante.filter((r) => r.status === 'abgesagt').length;
       const offen = Math.max(0, athleten.length - zugesagt - abgesagt);
       document.getElementById('statRsvp').textContent = zugesagt + ' Zusagen · ' + abgesagt + ' Absagen · ' + offen + ' offen';
+    })();
+
+    // --- Nächste Termine (swipeable, mit direkter Zu-/Absage) ---
+    (async () => {
+      const BESTAETIGUNG_RELEVANTE_TYPEN = ['training', 'trainingslager', 'trainingscamp'];
+      function rsvpIconBtn(terminId, status, wert) {
+        const istZusage = wert === 'zugesagt';
+        const farbe = istZusage ? '#2F6A54' : '#A85D49';
+        const aktiv = status === wert;
+        const icon = istZusage ? '<path d="M5 12.5l4.5 4.5L19 7"/>' : '<path d="M6 6l12 12M18 6L6 18"/>';
+        return '<button class="rsvp-icon-btn" data-event-rsvp="' + terminId + ':' + wert + '" title="' + (istZusage ? 'Zusage' : 'Absage') + '" style="' +
+          (aktiv ? 'background:' + farbe + ';border-color:' + farbe + ';color:#ffffff' : 'color:' + farbe) + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">' + icon + '</svg>' +
+        '</button>';
+      }
+
+      const heute = window.ekHeute();
+      const athletenIds = athleten.map((a) => a.id);
+      let query = client.from('ek_termin').select('id, titel, typ, datum, enddatum, fuer_kind_id, rsvp_relevant').eq('storniert', false).gte('enddatum', heute).order('datum').limit(3);
+      if (!istRegio) {
+        query = athletenIds.length ? query.or('fuer_kind_id.is.null,fuer_kind_id.in.(' + athletenIds.join(',') + ')') : query.is('fuer_kind_id', null);
+      }
+      const { data: naechsteTermine } = await query;
+      const termine = naechsteTermine || [];
+      if (!termine.length) {
+        document.getElementById('naechsteTermine').innerHTML = '<p style="margin:0;font-size:13px;color:#407397">Keine anstehenden Termine.</p>';
+        return;
+      }
+
+      let eigeneRsvps = {};
+      const einTagigeIds = termine.filter((t) => t.datum === t.enddatum).map((t) => t.id);
+      if (einTagigeIds.length) {
+        const { data: rsvps } = await client.from('ek_termin_trainer_rsvp').select('termin_id, status').eq('trainer_id', trainer.id).in('termin_id', einTagigeIds);
+        (rsvps || []).forEach((r) => { eigeneRsvps[r.termin_id] = r.status; });
+      }
+
+      function renderEvents() {
+        document.getElementById('naechsteTermine').innerHTML = termine.map((t) => {
+          const d = new Date(t.datum + 'T00:00:00');
+          const mehrtaegig = t.datum !== t.enddatum;
+          const dateText = mehrtaegig
+            ? d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' – ' + new Date(t.enddatum + 'T00:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
+            : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+          const zeigeRsvp = !mehrtaegig && t.rsvp_relevant && BESTAETIGUNG_RELEVANTE_TYPEN.includes(t.typ);
+          return '<a href="termine.html" class="event-card" style="text-decoration:none">' +
+            '<div style="display:flex;align-items:center;gap:10px">' +
+              '<div class="event-daybadge">' + d.getDate() + '<span>' + d.toLocaleDateString('de-DE', { month: 'short' }) + '</span></div>' +
+              '<div style="flex:1;min-width:0">' +
+                '<div style="font-weight:700;font-size:14px;color:#114A7A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + t.titel + '</div>' +
+                '<div style="font-size:12px;color:#407397">' + dateText + '</div>' +
+              '</div>' +
+            '</div>' +
+            (zeigeRsvp ? '<div style="display:flex;gap:8px">' + rsvpIconBtn(t.id, eigeneRsvps[t.id], 'zugesagt') + rsvpIconBtn(t.id, eigeneRsvps[t.id], 'abgesagt') + '</div>' : '') +
+          '</a>';
+        }).join('');
+
+        document.querySelectorAll('[data-event-rsvp]').forEach((btn) => btn.addEventListener('click', async (ev) => {
+          ev.preventDefault();
+          const [terminId, status] = btn.dataset.eventRsvp.split(':');
+          const t = termine.find((x) => x.id === terminId);
+          if (!t) return;
+          if (eigeneRsvps[terminId] === status) {
+            await client.from('ek_termin_trainer_rsvp').delete().eq('termin_id', terminId).eq('trainer_id', trainer.id).eq('tag_datum', t.datum);
+            delete eigeneRsvps[terminId];
+          } else {
+            await client.from('ek_termin_trainer_rsvp').upsert({ termin_id: terminId, trainer_id: trainer.id, tag_datum: t.datum, status, bestaetigt: status === 'abgesagt' ? false : undefined });
+            eigeneRsvps[terminId] = status;
+          }
+          renderEvents();
+        }));
+      }
+      renderEvents();
+    })();
+
+    // --- Ankündigungen (letzte 2, mit direkter Abstimmung bei Umfragen) ---
+    (async () => {
+      const meineId = session.user.id;
+      function umfrageHtml(ankId, optionen, stimmen) {
+        const gesamt = stimmen.length;
+        const meineStimme = stimmen.find((s) => s.user_id === meineId);
+        return '<div style="display:flex;flex-direction:column;gap:8px">' +
+          optionen.map((o) => {
+            const anzahl = stimmen.filter((s) => s.option_id === o.id).length;
+            const prozent = gesamt ? Math.round((anzahl / gesamt) * 100) : 0;
+            const aktiv = !!meineStimme && meineStimme.option_id === o.id;
+            return '<button data-dash-umfrage-stimme data-ank-id="' + ankId + '" data-option-id="' + o.id + '" style="position:relative;text-align:left;border:2px solid ' + (aktiv ? '#114A7A' : 'rgba(17,74,122,0.20)') + ';background:#ffffff;border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;overflow:hidden">' +
+              '<div style="position:absolute;inset:0;background:#DEE4EC;width:' + prozent + '%"></div>' +
+              '<div style="position:relative;display:flex;justify-content:space-between;gap:10px;font-size:14px;' + (aktiv ? 'font-weight:700;color:#114A7A' : '') + '"><span>' + (aktiv ? '✓ ' : '') + o.text + '</span><span style="color:#407397;font-size:12.5px;flex-shrink:0">' + anzahl + ' · ' + prozent + '%</span></div>' +
+            '</button>';
+          }).join('') +
+          '<span style="font-size:12px;color:#407397">' + gesamt + ' Stimme' + (gesamt === 1 ? '' : 'n') + '</span>' +
+        '</div>';
+      }
+
+      async function renderAnkuendigungen() {
+        const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ist_umfrage, ek_trainer(vorname, nachname)').order('created_at', { ascending: false }).limit(2);
+        const liste = ankuendigungen || [];
+        const el = document.getElementById('dashAnkuendigungen');
+        if (!liste.length) { el.innerHTML = '<p style="margin:0;font-size:13px;color:#407397">Noch keine Ankündigungen.</p>'; return; }
+
+        const cardsHtml = await Promise.all(liste.map(async (a) => {
+          let umfrage = null;
+          if (a.ist_umfrage) {
+            const [{ data: optionen }, { data: stimmen }] = await Promise.all([
+              client.from('ek_umfrage_option').select('id, text, reihenfolge').eq('ankuendigung_id', a.id).order('reihenfolge'),
+              client.from('ek_umfrage_stimme').select('option_id, user_id').eq('ankuendigung_id', a.id),
+            ]);
+            umfrage = { optionen: optionen || [], stimmen: stimmen || [] };
+          }
+          return '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:14px;display:flex;flex-direction:column;gap:10px">' +
+            '<div>' +
+              '<div style="font-weight:600;font-size:14.5px">' + a.titel + '</div>' +
+              '<div style="font-size:12px;color:#407397">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + ' · ' + new Date(a.created_at).toLocaleDateString('de-DE') + '</div>' +
+            '</div>' +
+            '<div style="font-size:13.5px;line-height:1.5">' + a.text + '</div>' +
+            (umfrage ? umfrageHtml(a.id, umfrage.optionen, umfrage.stimmen) : '') +
+          '</div>';
+        }));
+        el.innerHTML = cardsHtml.join('');
+
+        el.querySelectorAll('[data-dash-umfrage-stimme]').forEach((btn) => btn.addEventListener('click', async () => {
+          await client.from('ek_umfrage_stimme').upsert({ ankuendigung_id: btn.dataset.ankId, option_id: btn.dataset.optionId, user_id: meineId }, { onConflict: 'ankuendigung_id,user_id' });
+          renderAnkuendigungen();
+        }));
+      }
+      await renderAnkuendigungen();
     })();
 
     // Stat: neue Elternfragen (Direktnachrichten an die Regionaltrainerin) —
@@ -354,47 +504,6 @@
       });
     }
 
-    // --- Trainer-Zuordnung verwalten ---
-    let alleTrainer = [];
-    {
-      const { data } = await client.from('ek_trainer').select('id, vorname, nachname').order('vorname');
-      alleTrainer = data || [];
-    }
-    async function renderZuordnungen() {
-      const { data: zuordnungen } = await client.from('ek_zuordnung').select('id, kind_id, trainer_id, ek_trainer(vorname, nachname)').in('kind_id', athleten.map((a) => a.id));
-      document.getElementById('zuordnungListe').innerHTML = athleten.map((a) => {
-        const eigene = (zuordnungen || []).filter((z) => z.kind_id === a.id);
-        const zugewieseneIds = eigene.map((z) => z.trainer_id);
-        const verfuegbar = alleTrainer.filter((t) => !zugewieseneIds.includes(t.id));
-        return '<div style="border-top:1px solid rgba(17,74,122,0.20);padding-top:14px;display:flex;flex-direction:column;gap:10px">' +
-          '<span style="font-weight:600;font-size:14px">' + a.vorname + ' ' + a.nachname + '</span>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            eigene.map((z) => '<span class="pill" style="background:#DCEEF0;color:#1F6E7A;gap:8px">' + z.ek_trainer.vorname + ' ' + z.ek_trainer.nachname +
-              (istRegio ? ' <button class="chip-x" style="color:#1F6E7A" data-entfernen="' + z.id + '">×</button>' : '') + '</span>').join('') +
-            (!eigene.length ? '<span style="font-size:13px;color:#407397">Noch keine Trainer*in zugeordnet</span>' : '') +
-          '</div>' +
-          (istRegio ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<select class="input" style="max-width:220px" data-trainer-auswahl="' + a.id + '">' + verfuegbar.map((t) => '<option value="' + t.id + '">' + t.vorname + ' ' + t.nachname + '</option>').join('') + '</select>' +
-            '<button class="btn-ghost" style="border-color:#1F6E7A;color:#1F6E7A" data-zuweisen="' + a.id + '">+ Zuweisen</button>' +
-          '</div>' : '') +
-        '</div>';
-      }).join('') || '<p style="font-size:13px;color:#407397">Keine Athlet*innen.</p>';
-
-      document.querySelectorAll('[data-entfernen]').forEach((btn) => btn.addEventListener('click', async () => {
-        await client.from('ek_zuordnung').delete().eq('id', btn.dataset.entfernen);
-        await renderZuordnungen();
-      }));
-      document.querySelectorAll('[data-zuweisen]').forEach((btn) => btn.addEventListener('click', async () => {
-        const kindId = btn.dataset.zuweisen;
-        const select = document.querySelector('[data-trainer-auswahl="' + kindId + '"]');
-        if (!select || !select.value) return;
-        const { error } = await client.from('ek_zuordnung').insert({ kind_id: kindId, trainer_id: select.value });
-        if (error) { alert('Konnte Zuordnung nicht speichern: ' + error.message); return; }
-        await renderZuordnungen();
-      }));
-    }
-    await renderZuordnungen();
-
     // --- Offene Registrierungen (nur Regio) ---
     if (istRegio) {
       async function renderOffeneRegistrierungen() {
@@ -438,16 +547,45 @@
 
     // --- Ankündigung (nur Regio) ---
     if (istRegio) {
+      function umfrageOptionZeile(wert) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;align-items:center';
+        row.innerHTML = '<input class="input" data-umfrage-option placeholder="Antwortoption" style="flex:1">' +
+          '<button class="chip-x" type="button" data-umfrage-option-entfernen style="font-size:18px">×</button>';
+        row.querySelector('[data-umfrage-option]').value = wert || '';
+        row.querySelector('[data-umfrage-option-entfernen]').addEventListener('click', () => row.remove());
+        return row;
+      }
+      const umfrageListeEl = document.getElementById('aUmfrageOptionenListe');
+      document.getElementById('aIstUmfrage').addEventListener('change', (ev) => {
+        document.getElementById('aUmfrageBox').hidden = !ev.target.checked;
+        if (ev.target.checked && !umfrageListeEl.children.length) {
+          umfrageListeEl.appendChild(umfrageOptionZeile());
+          umfrageListeEl.appendChild(umfrageOptionZeile());
+        }
+      });
+      document.getElementById('aUmfrageOptionHinzu').addEventListener('click', () => { umfrageListeEl.appendChild(umfrageOptionZeile()); });
+
       document.getElementById('aVeroeffentlichen').addEventListener('click', async () => {
         const fehlerEl = document.getElementById('aFehler');
         fehlerEl.style.display = 'none';
         const titel = document.getElementById('aTitel').value.trim();
         const text = document.getElementById('aText').value.trim();
         if (!titel || !text) { fehlerEl.textContent = 'Titel und Text sind Pflichtfelder.'; fehlerEl.style.display = 'block'; return; }
+        const istUmfrage = document.getElementById('aIstUmfrage').checked;
+        const optionTexte = istUmfrage
+          ? Array.from(document.querySelectorAll('[data-umfrage-option]')).map((el) => el.value.trim()).filter(Boolean)
+          : [];
+        if (istUmfrage && optionTexte.length < 2) { fehlerEl.textContent = 'Eine Umfrage braucht mindestens 2 Antwortoptionen.'; fehlerEl.style.display = 'block'; return; }
+        const zielgruppe = document.getElementById('aZielgruppe').value;
         const gewaehlteTermine = Array.from(document.querySelectorAll('[data-ank-termin]:checked')).map((c) => c.value);
         const gewaehlteDokumente = Array.from(document.querySelectorAll('[data-ank-dokument]:checked')).map((c) => c.value);
-        const { data: neueAnk, error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text }).select('id').single();
+        const { data: neueAnk, error } = await client.from('ek_ankuendigung').insert({ autor_trainer_id: trainer.id, titel, text, zielgruppe, ist_umfrage: istUmfrage }).select('id').single();
         if (error) { fehlerEl.textContent = 'Konnte Ankündigung nicht veröffentlichen: ' + error.message; fehlerEl.style.display = 'block'; return; }
+        if (istUmfrage) {
+          const { error: optError } = await client.from('ek_umfrage_option').insert(optionTexte.map((optText, i) => ({ ankuendigung_id: neueAnk.id, text: optText, reihenfolge: i })));
+          if (optError) { fehlerEl.textContent = 'Ankündigung gespeichert, aber Umfrage-Optionen fehlgeschlagen: ' + optError.message; fehlerEl.style.display = 'block'; return; }
+        }
         if (gewaehlteTermine.length) {
           await client.from('ek_ankuendigung_termin').insert(gewaehlteTermine.map((termin_id) => ({ ankuendigung_id: neueAnk.id, termin_id })));
         }
@@ -456,6 +594,10 @@
         }
         document.getElementById('aTitel').value = '';
         document.getElementById('aText').value = '';
+        document.getElementById('aZielgruppe').value = 'alle';
+        document.getElementById('aIstUmfrage').checked = false;
+        document.getElementById('aUmfrageBox').hidden = true;
+        umfrageListeEl.innerHTML = '';
         document.querySelectorAll('[data-ank-termin], [data-ank-dokument]').forEach((c) => { c.checked = false; });
         alert('Ankündigung veröffentlicht.');
       });

@@ -1478,6 +1478,111 @@ create policy "ek_austausch_gesehen_update"
 
 
 -- ============================================================================
+-- 22) Zielgruppe für Ankündigungen + Umfragen (Ankündigung mit Abstimmung)
+-- ============================================================================
+-- Eine Ankündigung kann sich jetzt an alle, nur Eltern, nur Trainer*innen
+-- oder nur Kinder richten (zielgruppe) statt immer an alle. Zusätzlich kann
+-- eine Ankündigung eine Umfrage sein: dann hat sie Antwortoptionen
+-- (ek_umfrage_option) und Stimmen (ek_umfrage_stimme) statt nur Kommentare.
+-- Die Umfrage selbst zählt weiterhin als Ankündigung (kommunikation.html und
+-- das Dashboard zeigen sie dort), nur mit zusätzlicher Abstimmungs-UI.
+
+alter table public.ek_ankuendigung add column if not exists zielgruppe text not null default 'alle';
+alter table public.ek_ankuendigung drop constraint if exists ek_ankuendigung_zielgruppe_check;
+alter table public.ek_ankuendigung add constraint ek_ankuendigung_zielgruppe_check check (zielgruppe in ('alle', 'eltern', 'trainer', 'kind'));
+alter table public.ek_ankuendigung add column if not exists ist_umfrage boolean not null default false;
+
+comment on column public.ek_ankuendigung.zielgruppe is 'An wen sich die Ankündigung richtet: alle, nur Eltern, nur Trainer*innen oder nur Kinder.';
+comment on column public.ek_ankuendigung.ist_umfrage is 'true = diese Ankündigung ist eine Umfrage mit Antwortoptionen (siehe ek_umfrage_option/ek_umfrage_stimme).';
+
+-- Sichtbarkeit jetzt zielgruppen-abhängig statt pauschal "true".
+drop policy if exists "ek_ankuendigung_select" on public.ek_ankuendigung;
+create policy "ek_ankuendigung_select"
+  on public.ek_ankuendigung for select
+  to authenticated
+  using (
+    zielgruppe = 'alle'
+    or (zielgruppe = 'eltern' and exists (select 1 from public.ek_familie f where f.eltern_user_id = auth.uid()))
+    or (zielgruppe = 'trainer' and exists (select 1 from public.ek_trainer t where t.user_id = auth.uid()))
+    or (zielgruppe = 'kind' and exists (select 1 from public.ek_kind k where k.auth_user_id = auth.uid()))
+  );
+
+create table if not exists public.ek_umfrage_option (
+  id              uuid primary key default gen_random_uuid(),
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  text            text not null,
+  reihenfolge     int not null default 0,
+
+  constraint ek_umfrage_option_len check (char_length(trim(text)) between 1 and 200)
+);
+
+comment on table public.ek_umfrage_option is 'Antwortoptionen einer Umfrage-Ankündigung.';
+
+create index if not exists ek_umfrage_option_ank_idx on public.ek_umfrage_option (ankuendigung_id);
+
+alter table public.ek_umfrage_option enable row level security;
+
+drop policy if exists "ek_umfrage_option_select" on public.ek_umfrage_option;
+create policy "ek_umfrage_option_select"
+  on public.ek_umfrage_option for select
+  to authenticated
+  using (exists (select 1 from public.ek_ankuendigung a where a.id = ankuendigung_id));
+-- Die exists-Prüfung läuft selbst unter RLS: wessen Zielgruppe nicht passt,
+-- sieht die Ankündigung in ek_ankuendigung_select schon nicht — und damit
+-- hier auch keine Optionen dazu.
+
+drop policy if exists "ek_umfrage_option_insert" on public.ek_umfrage_option;
+create policy "ek_umfrage_option_insert"
+  on public.ek_umfrage_option for insert
+  to authenticated
+  with check (public.ek_is_regionaltrainer());
+
+create table if not exists public.ek_umfrage_stimme (
+  id              uuid primary key default gen_random_uuid(),
+  ankuendigung_id uuid not null references public.ek_ankuendigung(id) on delete cascade,
+  option_id       uuid not null references public.ek_umfrage_option(id) on delete cascade,
+  user_id         uuid not null references auth.users(id) on delete cascade,
+  created_at      timestamptz not null default now(),
+
+  constraint ek_umfrage_stimme_unique unique (ankuendigung_id, user_id)
+);
+
+comment on table public.ek_umfrage_stimme is 'Eine Stimme pro Nutzer*in (Eltern/Trainer*in/Kind) und Umfrage — erneutes Abstimmen ersetzt die vorherige Stimme.';
+
+create index if not exists ek_umfrage_stimme_ank_idx on public.ek_umfrage_stimme (ankuendigung_id);
+create index if not exists ek_umfrage_stimme_option_idx on public.ek_umfrage_stimme (option_id);
+
+alter table public.ek_umfrage_stimme enable row level security;
+
+drop policy if exists "ek_umfrage_stimme_select" on public.ek_umfrage_stimme;
+create policy "ek_umfrage_stimme_select"
+  on public.ek_umfrage_stimme for select
+  to authenticated
+  using (exists (select 1 from public.ek_ankuendigung a where a.id = ankuendigung_id));
+-- Stimmenzahl je Option ist für alle sichtbar, die die Umfrage selbst sehen
+-- dürfen — wie bei einer echten Abstimmung üblich.
+
+drop policy if exists "ek_umfrage_stimme_insert" on public.ek_umfrage_stimme;
+create policy "ek_umfrage_stimme_insert"
+  on public.ek_umfrage_stimme for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "ek_umfrage_stimme_update" on public.ek_umfrage_stimme;
+create policy "ek_umfrage_stimme_update"
+  on public.ek_umfrage_stimme for update
+  to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "ek_umfrage_stimme_delete" on public.ek_umfrage_stimme;
+create policy "ek_umfrage_stimme_delete"
+  on public.ek_umfrage_stimme for delete
+  to authenticated
+  using (user_id = auth.uid());
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).
@@ -1489,9 +1594,9 @@ create policy "ek_austausch_gesehen_update"
 --
 -- Prüfen, ob dieser komplette Stand bereits ausgeführt wurde (falls ein
 -- Fehler/Verhalten auftritt, das nach einer veralteten Kopie aussieht):
---   select table_name from information_schema.tables where table_name = 'ek_psg_meldung';
--- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 20 (Meldung an die
--- PSG-Beauftragte) aktiv. Kommt nichts zurück, bitte die GESAMTE Datei
+--   select table_name from information_schema.tables where table_name = 'ek_umfrage_option';
+-- Kommt eine Zeile zurück, ist der Stand ab Abschnitt 22 (Zielgruppe +
+-- Umfragen) aktiv. Kommt nichts zurück, bitte die GESAMTE Datei
 -- (nicht nur einen Ausschnitt) neu aus GitHub kopieren und im SQL Editor
 -- ausführen — der Editor cacht sonst leicht eine ältere Version in einem
 -- offenen Tab.

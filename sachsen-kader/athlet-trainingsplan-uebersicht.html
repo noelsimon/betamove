@@ -48,6 +48,7 @@
     <div id="monatView" hidden></div>
 
   </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -67,6 +68,7 @@
     if (!ctx) return;
     const { client, trainer } = ctx;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('athleten');
 
     const kindId = new URLSearchParams(location.search).get('kind');
     const athlet = await window.ekShell.ladeAthletFuerTrainer(client, trainer, kindId);

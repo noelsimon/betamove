@@ -25,7 +25,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg>
         Zurück zu Kader-Athletinnen
       </a>
-      <p style="margin:0;font-size:13px;color:#407397" id="athletTrainerLabel"></p>
     </div>
 
     <a href="#" id="linkStatistik" class="card entrycard">
@@ -61,7 +60,19 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="#AAB4BE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>
     </a>
 
+    <a href="#" id="linkTrainerVerwalten" class="card entrycard">
+      <span style="width:42px;height:42px;border-radius:12px;background:#F0DDD6;color:#A85D49;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></svg>
+      </span>
+      <span style="flex:1">
+        <span style="display:block;font-weight:600;font-size:15px;color:#114A7A">Trainer*innen</span>
+        <span style="display:block;font-size:12.5px;color:#407397" id="trainerVerwaltenSub">Zuständigkeit verwalten</span>
+      </span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#AAB4BE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+
   </div>
+  <div class="ek-bottom-tabs" id="ekBottomTabs"></div>
 </div>
 <script src="../js/vendor/supabase-js-2.45.4/supabase.js"></script>
 <script src="../js/supabase-config.js"></script>
@@ -74,6 +85,7 @@
     if (!ctx) return;
     const { client, trainer } = ctx;
     window.ekShell.renderTrainerTopbar(trainer, client, 'login.html');
+    document.getElementById('ekBottomTabs').innerHTML = window.ekShell.trainerBottomTabsHtml('athleten');
 
     const kindId = new URLSearchParams(location.search).get('kind');
     const athlet = await window.ekShell.ladeAthletFuerTrainer(client, trainer, kindId);
@@ -94,6 +106,10 @@
     document.getElementById('linkStatistik').href = 'athlet-statistik.html?kind=' + athlet.id;
     document.getElementById('linkTrainingsplan').href = 'athlet-trainingsplan-uebersicht.html?kind=' + athlet.id;
     document.getElementById('linkAustausch').href = 'austausch.html?kind=' + athlet.id;
+    document.getElementById('linkTrainerVerwalten').href = 'athlet-trainer-verwalten.html?kind=' + athlet.id;
+    document.getElementById('trainerVerwaltenSub').textContent = trainerListe.length
+      ? trainerListe.map((t) => t.vorname + ' ' + t.nachname).join(', ')
+      : 'Noch keine Trainer*in zugeordnet';
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;

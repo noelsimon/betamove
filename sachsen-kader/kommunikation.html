@@ -86,6 +86,31 @@
       return data || [];
     }
 
+    async function ladeUmfrage(ankuendigungId) {
+      const [{ data: optionen }, { data: stimmen }] = await Promise.all([
+        client.from('ek_umfrage_option').select('id, text, reihenfolge').eq('ankuendigung_id', ankuendigungId).order('reihenfolge'),
+        client.from('ek_umfrage_stimme').select('option_id, user_id').eq('ankuendigung_id', ankuendigungId),
+      ]);
+      return { optionen: optionen || [], stimmen: stimmen || [] };
+    }
+
+    function umfrageHtml(ankId, optionen, stimmen) {
+      const gesamt = stimmen.length;
+      const meineStimme = stimmen.find((s) => s.user_id === meineId);
+      return '<div style="display:flex;flex-direction:column;gap:8px">' +
+        optionen.map((o) => {
+          const anzahl = stimmen.filter((s) => s.option_id === o.id).length;
+          const prozent = gesamt ? Math.round((anzahl / gesamt) * 100) : 0;
+          const aktiv = !!meineStimme && meineStimme.option_id === o.id;
+          return '<button data-umfrage-stimme data-ank-id="' + ankId + '" data-option-id="' + o.id + '" style="position:relative;text-align:left;border:2px solid ' + (aktiv ? '#114A7A' : 'rgba(17,74,122,0.20)') + ';background:#ffffff;border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;overflow:hidden">' +
+            '<div style="position:absolute;inset:0;background:#DEE4EC;width:' + prozent + '%"></div>' +
+            '<div style="position:relative;display:flex;justify-content:space-between;gap:10px;font-size:14px;' + (aktiv ? 'font-weight:700;color:#114A7A' : '') + '"><span>' + (aktiv ? '✓ ' : '') + o.text + '</span><span style="color:#407397;font-size:12.5px;flex-shrink:0">' + anzahl + ' · ' + prozent + '%</span></div>' +
+          '</button>';
+        }).join('') +
+        '<span style="font-size:12px;color:#407397">' + gesamt + ' Stimme' + (gesamt === 1 ? '' : 'n') + '</span>' +
+      '</div>';
+    }
+
     const REAKTIONEN = [
       { typ: 'daumen', emoji: '👍', titel: 'Daumen hoch' },
       { typ: 'herz', emoji: '❤️', titel: 'Herz' },
@@ -101,7 +126,7 @@
     }
 
     async function renderAnk() {
-      const { data: ankuendigungen, error: ankFehler } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
+      const { data: ankuendigungen, error: ankFehler } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ist_umfrage, zielgruppe, ek_trainer(vorname, nachname), ek_ankuendigung_termin(ek_termin(titel, datum)), ek_ankuendigung_dokument(ek_dokument(titel, dateipfad))').order('created_at', { ascending: false });
       const view = document.getElementById('ankView');
       if (ankFehler) {
         console.error('Ankündigungen konnten nicht geladen werden:', ankFehler);
@@ -119,8 +144,10 @@
         const proAnk = reaktionenByAnk[r.ankuendigung_id] = reaktionenByAnk[r.ankuendigung_id] || {};
         (proAnk[r.reaktion] = proAnk[r.reaktion] || []).push(r.user_id);
       });
+      const ZIELGRUPPE_LABEL = { eltern: 'Nur Eltern', trainer: 'Nur Trainer*innen', kind: 'Nur Kinder' };
       const cardsHtml = await Promise.all(ankuendigungen.map(async (a) => {
-        const kommentare = await ladeKommentare(a.id);
+        const kommentare = a.ist_umfrage ? [] : await ladeKommentare(a.id);
+        const umfrage = a.ist_umfrage ? await ladeUmfrage(a.id) : null;
         const reaktionenDesPosts = reaktionenByAnk[a.id] || {};
         const reaktionenHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           REAKTIONEN.map((r) => {
@@ -150,10 +177,13 @@
               '<span style="font-size:12px;color:#407397">' + relativ(a.created_at) + '</span>' +
             '</div>' +
           '</div>' +
+          (ZIELGRUPPE_LABEL[a.zielgruppe] ? '<span class="pill" style="background:#F3E8CF;color:#9C6B1F;width:fit-content">' + ZIELGRUPPE_LABEL[a.zielgruppe] + '</span>' : '') +
           '<div style="font-weight:600;font-size:16px">' + a.titel + '</div>' +
           '<div style="font-size:14px;line-height:1.5">' + a.text + '</div>' +
+          (umfrage ? umfrageHtml(a.id, umfrage.optionen, umfrage.stimmen) : '') +
           verknuepftHtml +
           reaktionenHtml +
+          (a.ist_umfrage ? '' :
           '<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(17,74,122,0.20);padding-top:12px">' +
             kommentareHtml +
             (role === 'eltern'
@@ -162,7 +192,7 @@
                   '<button class="sendbtn" data-kommentar-send style="padding:8px 16px">Senden</button>' +
                 '</div>'
               : '') +
-          '</div>' +
+          '</div>') +
         '</div>';
       }));
       view.innerHTML = cardsHtml.join('');
@@ -189,6 +219,10 @@
         } else {
           await client.from('ek_ankuendigung_reaktion').insert({ ankuendigung_id: ankId, user_id: meineId, reaktion: typ });
         }
+        renderAnk();
+      }));
+      view.querySelectorAll('[data-umfrage-stimme]').forEach((btn) => btn.addEventListener('click', async () => {
+        await client.from('ek_umfrage_stimme').upsert({ ankuendigung_id: btn.dataset.ankId, option_id: btn.dataset.optionId, user_id: meineId }, { onConflict: 'ankuendigung_id,user_id' });
         renderAnk();
       }));
       if (role === 'eltern') {

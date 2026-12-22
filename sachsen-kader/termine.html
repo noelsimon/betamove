@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/sachsenkader.css">
 <style>
-  .rsvpbtn { border: 2px solid var(--ek-divider); background: #ffffff; color: #407397; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
   .rsvp-icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 2px solid rgba(17,74,122,0.20); background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
   .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
   .k-monat-cell { aspect-ratio: 1; border-radius: 10px; cursor: default; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; font: inherit; }
@@ -221,10 +220,6 @@
           }).join('');
           rsvpHtml = '<div style="display:flex;flex-direction:column;gap:8px;background:var(--ek-bg);border-radius:12px;padding:10px 12px">' +
             '<span style="font-size:11px;font-weight:700;color:#407397;text-transform:uppercase;letter-spacing:0.04em">Als Trainer*in</span>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':zugesagt">Alle Tage zusagen</button>' +
-              '<button class="rsvpbtn" data-trainer-rsvp-alle="' + t.id + ':abgesagt">Alle Tage absagen</button>' +
-            '</div>' +
             '<div style="display:flex;flex-direction:column;gap:4px">' + tageRows + '</div>' +
           '</div>';
         }
@@ -349,17 +344,6 @@
           trainerRsvpByTerminTag[key] = status;
           aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, status);
         }
-        refreshAlles();
-      }));
-
-      container.querySelectorAll('[data-trainer-rsvp-alle]').forEach((btn) => btn.addEventListener('click', async () => {
-        const [terminId, status] = btn.dataset.trainerRsvpAlle.split(':');
-        const t = termine.find((x) => x.id === terminId);
-        if (!t) return;
-        const tage = terminTageListe(t);
-        const zeilen = tage.map((tagDatum) => ({ termin_id: terminId, trainer_id: ctx.trainer.id, tag_datum: tagDatum, status, bestaetigt: status === 'abgesagt' ? false : undefined }));
-        await client.from('ek_termin_trainer_rsvp').upsert(zeilen);
-        tage.forEach((tagDatum) => { trainerRsvpByTerminTag[terminId + ':' + tagDatum] = status; aktualisiereEigeneUebersichtsZeile(terminId, tagDatum, status); });
         refreshAlles();
       }));
 

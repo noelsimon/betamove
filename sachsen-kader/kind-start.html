@@ -57,6 +57,8 @@
 
     <div style="display:flex;flex-direction:column;gap:10px" id="dreiTageListe"></div>
 
+    <div style="display:flex;flex-direction:column;gap:12px" id="kindAnkuendigungen"></div>
+
     <div style="display:flex;gap:8px">
       <a href="trainingsplan.html" style="flex:1;text-decoration:none;display:flex;align-items:center;gap:8px;background:#ffffff;border-radius:12px;padding:9px 12px;color:#114A7A">
         <span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#DCEEE5;color:#2F6A54;flex-shrink:0;font-size:13px">📅</span>
@@ -186,6 +188,54 @@
     const neuGesamt = (neueBeitraege || 0) + neueKommentare;
     document.getElementById('austauschSubtitle').textContent = neuGesamt ? neuGesamt + ' neue Antwort' + (neuGesamt === 1 ? '' : 'en') : 'Keine neuen Antworten';
     if (neuGesamt) { document.getElementById('austauschBadge').hidden = false; document.getElementById('austauschBadge').textContent = String(neuGesamt); }
+
+    function umfrageHtml(ankId, optionen, stimmen) {
+      const gesamt = stimmen.length;
+      const meineStimme = stimmen.find((s) => s.user_id === session.user.id);
+      return '<div style="display:flex;flex-direction:column;gap:8px">' +
+        optionen.map((o) => {
+          const anzahl = stimmen.filter((s) => s.option_id === o.id).length;
+          const prozent = gesamt ? Math.round((anzahl / gesamt) * 100) : 0;
+          const aktiv = !!meineStimme && meineStimme.option_id === o.id;
+          return '<button data-kind-umfrage-stimme data-ank-id="' + ankId + '" data-option-id="' + o.id + '" style="position:relative;text-align:left;border:2px solid ' + (aktiv ? '#114A7A' : 'rgba(17,74,122,0.20)') + ';background:#ffffff;border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;overflow:hidden">' +
+            '<div style="position:absolute;inset:0;background:#DEE4EC;width:' + prozent + '%"></div>' +
+            '<div style="position:relative;display:flex;justify-content:space-between;gap:10px;font-size:13.5px;' + (aktiv ? 'font-weight:700;color:#114A7A' : '') + '"><span>' + (aktiv ? '✓ ' : '') + o.text + '</span><span style="color:#407397;font-size:12px;flex-shrink:0">' + anzahl + ' · ' + prozent + '%</span></div>' +
+          '</button>';
+        }).join('') +
+        '<span style="font-size:11.5px;color:#407397">' + gesamt + ' Stimme' + (gesamt === 1 ? '' : 'n') + '</span>' +
+      '</div>';
+    }
+
+    async function renderAnkuendigungen() {
+      const { data: ankuendigungen } = await client.from('ek_ankuendigung').select('id, titel, text, created_at, ist_umfrage, ek_trainer(vorname, nachname)').order('created_at', { ascending: false }).limit(2);
+      const liste = ankuendigungen || [];
+      const el = document.getElementById('kindAnkuendigungen');
+      if (!liste.length) { el.innerHTML = ''; return; }
+      const cardsHtml = await Promise.all(liste.map(async (a) => {
+        let umfrage = null;
+        if (a.ist_umfrage) {
+          const [{ data: optionen }, { data: stimmen }] = await Promise.all([
+            client.from('ek_umfrage_option').select('id, text, reihenfolge').eq('ankuendigung_id', a.id).order('reihenfolge'),
+            client.from('ek_umfrage_stimme').select('option_id, user_id').eq('ankuendigung_id', a.id),
+          ]);
+          umfrage = { optionen: optionen || [], stimmen: stimmen || [] };
+        }
+        return '<div style="background:#ffffff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">' +
+          '<div>' +
+            '<div style="font-size:14px;font-weight:700;color:#114A7A">' + a.titel + '</div>' +
+            '<div style="font-size:11.5px;color:#407397">' + (a.ek_trainer ? a.ek_trainer.vorname + ' ' + a.ek_trainer.nachname : '') + '</div>' +
+          '</div>' +
+          '<div style="font-size:13px;line-height:1.5;color:#114A7A">' + a.text + '</div>' +
+          (umfrage ? umfrageHtml(a.id, umfrage.optionen, umfrage.stimmen) : '') +
+        '</div>';
+      }));
+      el.innerHTML = cardsHtml.join('');
+      el.querySelectorAll('[data-kind-umfrage-stimme]').forEach((btn) => btn.addEventListener('click', async () => {
+        await client.from('ek_umfrage_stimme').upsert({ ankuendigung_id: btn.dataset.ankId, option_id: btn.dataset.optionId, user_id: session.user.id }, { onConflict: 'ankuendigung_id,user_id' });
+        renderAnkuendigungen();
+      }));
+    }
+    await renderAnkuendigungen();
 
     document.getElementById('loading').hidden = true;
     document.getElementById('content').hidden = false;
