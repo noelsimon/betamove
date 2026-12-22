@@ -137,6 +137,9 @@
         rolle = 'kind';
         aktivesKind = { id: kindRow.id, vorname: kindRow.vorname, nachname: kindRow.nachname, auth_user_id: kindSession.user.id };
         kinder = [aktivesKind];
+        // Markiert den Austausch als gelesen, sobald das Kind diese Seite öffnet —
+        // Grundlage für das Badge auf kind-start.html (siehe schema-eltern-kader.sql Abschnitt 21).
+        kindClient.from('ek_austausch_gesehen').upsert({ kind_id: kindRow.id, zuletzt_gesehen: new Date().toISOString() }).then(() => {}, () => {});
         document.getElementById('ekTopbar').style.display = 'none';
         document.getElementById('ekSidebar').style.display = 'none';
         document.getElementById('ekBottomTabs').style.display = 'none';

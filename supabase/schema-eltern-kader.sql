@@ -1439,6 +1439,45 @@ create policy "ek_psg_meldung_insert"
 
 
 -- ============================================================================
+-- 21) Lesestatus Austausch (für das Benachrichtigungs-Badge auf kind-start.html)
+-- ============================================================================
+-- Vorher wurde "neu" rein zeitbasiert ermittelt (alles aus den letzten 7
+-- Tagen, unabhängig davon, ob das Kind es schon gelesen hatte) — dadurch
+-- blieb das Badge bis zu einer Woche lang sichtbar, auch direkt nachdem das
+-- Kind den Austausch bereits geöffnet hatte. Jetzt wird pro Kind gespeichert,
+-- wann es den Austausch zuletzt geöffnet hat; alles danach Erstellte zählt
+-- als neu. austausch.html trägt bei jedem Öffnen (Kind-Ansicht) den
+-- aktuellen Zeitpunkt ein.
+create table if not exists public.ek_austausch_gesehen (
+  kind_id         uuid primary key references public.ek_kind(id) on delete cascade,
+  zuletzt_gesehen timestamptz not null default now()
+);
+
+comment on table public.ek_austausch_gesehen is 'Je Kind der Zeitpunkt, zu dem es den Austausch zuletzt geöffnet hat — Grundlage für das "X neue Antworten"-Badge auf kind-start.html.';
+
+alter table public.ek_austausch_gesehen enable row level security;
+
+drop policy if exists "ek_austausch_gesehen_select" on public.ek_austausch_gesehen;
+create policy "ek_austausch_gesehen_select"
+  on public.ek_austausch_gesehen for select
+  to authenticated
+  using (public.ek_is_kind_selbst(kind_id));
+
+drop policy if exists "ek_austausch_gesehen_insert" on public.ek_austausch_gesehen;
+create policy "ek_austausch_gesehen_insert"
+  on public.ek_austausch_gesehen for insert
+  to authenticated
+  with check (public.ek_is_kind_selbst(kind_id));
+
+drop policy if exists "ek_austausch_gesehen_update" on public.ek_austausch_gesehen;
+create policy "ek_austausch_gesehen_update"
+  on public.ek_austausch_gesehen for update
+  to authenticated
+  using (public.ek_is_kind_selbst(kind_id))
+  with check (public.ek_is_kind_selbst(kind_id));
+
+
+-- ============================================================================
 -- Nach dem Ausführen prüfen (im Dashboard):
 -- Table Editor -> alle ek_*-Tabellen vorhanden, leer, RLS enabled.
 -- Storage -> Bucket "ek-dokumente" einmalig manuell anlegen (privat).

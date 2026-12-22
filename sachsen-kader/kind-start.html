@@ -167,15 +167,20 @@
     const trainerName = trainerListe.length ? trainerListe[0].vorname : null;
     document.getElementById('austauschTitel').textContent = 'Austausch' + (trainerName ? ' mit ' + trainerName : ' mit Trainer*in');
 
-    const vorEinerWoche = new Date(Date.now() - 7 * 86400000).toISOString();
+    // "Neu" = seit dem letzten Öffnen des Austauschs durch das Kind (siehe
+    // ek_austausch_gesehen, schema-eltern-kader.sql Abschnitt 21), nicht mehr
+    // zeitbasiert über die letzten 7 Tage — sonst bliebe das Badge bis zu
+    // einer Woche sichtbar, auch direkt nachdem das Kind schon gelesen hat.
+    const { data: gesehenRow } = await client.from('ek_austausch_gesehen').select('zuletzt_gesehen').eq('kind_id', kind.id).maybeSingle();
+    const seit = (gesehenRow && gesehenRow.zuletzt_gesehen) || '1970-01-01T00:00:00Z';
     const [{ count: neueBeitraege }, { data: eigeneBeitraege }] = await Promise.all([
-      client.from('ek_beitrag').select('id', { count: 'exact', head: true }).eq('kind_id', kind.id).neq('autor_user_id', session.user.id).gte('created_at', vorEinerWoche),
+      client.from('ek_beitrag').select('id', { count: 'exact', head: true }).eq('kind_id', kind.id).neq('autor_user_id', session.user.id).gt('created_at', seit),
       client.from('ek_beitrag').select('id').eq('kind_id', kind.id),
     ]);
     let neueKommentare = 0;
     if (eigeneBeitraege && eigeneBeitraege.length) {
       const { count } = await client.from('ek_beitrag_kommentar').select('id', { count: 'exact', head: true })
-        .in('beitrag_id', eigeneBeitraege.map((b) => b.id)).neq('autor_user_id', session.user.id).gte('created_at', vorEinerWoche);
+        .in('beitrag_id', eigeneBeitraege.map((b) => b.id)).neq('autor_user_id', session.user.id).gt('created_at', seit);
       neueKommentare = count || 0;
     }
     const neuGesamt = (neueBeitraege || 0) + neueKommentare;
