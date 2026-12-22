@@ -99,9 +99,6 @@
     document.title = athlet.vorname + ' ' + athlet.nachname + ' — Sachsen-Kader';
     document.getElementById('ekTopbarTitel').textContent = athlet.vorname + ' ' + athlet.nachname;
     const trainerListe = await window.ekShell.ladeTrainerFuerKind(client, athlet.id);
-    document.getElementById('athletTrainerLabel').textContent = trainerListe.length
-      ? trainerListe.map((t) => t.vorname + ' ' + t.nachname).join(', ')
-      : 'Noch keine Trainer*in zugeordnet';
 
     document.getElementById('linkStatistik').href = 'athlet-statistik.html?kind=' + athlet.id;
     document.getElementById('linkTrainingsplan').href = 'athlet-trainingsplan-uebersicht.html?kind=' + athlet.id;
